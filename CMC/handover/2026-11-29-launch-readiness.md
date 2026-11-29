@@ -64,3 +64,10 @@ tests/university-client.test.mjs was already failing (3/3) before these changes 
 - Supabase: no edge function deployed and no migration since 27 Nov 21:38Z (Codex ERP foundation migrations, preserved).
 - Still missing: omsaze-staging-backend (Codex "supplemental suite and synthetic SQL validation", dad3c8c), not readable.
 - New, not run: CMC/run/OMS-MND-261129-12-RUN.sql gives legacy codes to 204 approved questions so they can be issued.
+
+## Update 29 Nov 20:50Z: omsaze-staging-backend (access granted by owner)
+- Codex 29 Nov work found: recovery/2026-11-29-qa cd15b60 (OMSAZE-QA-01..05) and recovery/omsaze-certificates-20261129 f4002f5 (OMS-CERT-261129-01). Base: development dad3c8c.
+- Claude re-ran: deno check 6 functions OK, deno test 25/25, node 48/48, certificate suite 8/8. All match Codex's recorded results.
+- These branches target the legacy pipeline (start/submit-university-test, `submissions`, `staging_email_outbox`), which has 0 rows on omsaze-staging. The live University flow is iq-screening-test-paid (university-challenge + exam-payment). No file overlap; nothing overwritten.
+- Two certificate systems now exist (Codex issue-certificate vs exam-payment certificate). Owner decision needed: one authoritative path. Claude recommends exam-payment for launch.
+- No Codex branch has an 80-question IQ configuration.
