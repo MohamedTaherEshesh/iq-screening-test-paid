@@ -3,7 +3,7 @@ import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
-import {PER_DOMAIN, conceptKey, domainsFor, pickSection, policyFor, policyForSession, usableInLanguage} from './_shared/university-policy.ts';
+import {conceptKey, defaultSettings, pickSection, policyForSession, policyFromSettings, sectionQuotas, settingsFromRow, usableInLanguage, type Settings} from './_shared/university-policy.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation'] as const;
 type ExamTag = typeof KNOWN_EXAM_TAGS[number];
@@ -14,6 +14,18 @@ function resolveExamTag(raw: unknown): ExamTag {
 
 function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
+}
+
+// OMS-MND-261129-14: current exam settings from the database (one source of truth). Falls back to the
+// approved defaults only while the exam_settings migration is not applied (function missing).
+async function loadSettings(sb: ReturnType<typeof stagingDb>, examTag: string): Promise<Settings | 'error'> {
+  const { data, error } = await sb.rpc('exam_settings_current', {p_exam_tag: examTag});
+  if (error) {
+    const missing = /exam_settings_current|does not exist|PGRST202/i.test(String(error.message ?? '') + String((error as any).code ?? ''));
+    return missing ? defaultSettings(examTag) : 'error';
+  }
+  if (data == null) return defaultSettings(examTag);
+  return settingsFromRow(examTag, data) ?? 'error';
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -99,6 +111,14 @@ Deno.serve(async (req) => {
     const action = b.action;
     const EXAM_TAG = resolveExamTag(b.examTag);
 
+    // OMS-MND-261129-14: public read of the current settings so the exam page shows the real count and time.
+    if (action === 'settings') {
+      const st = await loadSettings(stagingDb(), EXAM_TAG);
+      if (st === 'error') return reply({error:'Exam settings unavailable'}, 503);
+      return reply({examTag: EXAM_TAG, active: st.active, questionCount: st.questionCount, durationSeconds: st.durationSeconds,
+        sections: st.domains, version: st.version}, 200);
+    }
+
     let candidateId: string; let emailVerificationId: string | null = null;
     const testToken = req.headers.get('x-omsaze-challenge-test-token');
     const configuredTestToken = Deno.env.get('OMSAZE_UNIVERSITY_CHALLENGE_TEST_TOKEN');
@@ -168,7 +188,7 @@ Deno.serve(async (req) => {
         if (!questions) return reply({error:'Unable to resume session'}, 503);
         return reply({
           testId: existing.id,
-          policy: policyForSession(existing.item_codes?.length ?? 0),
+          policy: policyForSession(existing),
           questions,
           answers: existing.answers,
           expiresAt: existing.expires_at,
@@ -219,8 +239,12 @@ Deno.serve(async (req) => {
         (fps ?? []).forEach((f: any) => { if (f.idea_fingerprint) seenIdeas.add(f.idea_fingerprint); });
       }
       const wasSeen = (q: any) => seen.has(q.legacy_id) || (!!q.idea_fingerprint && seenIdeas.has(q.idea_fingerprint));
-      const POLICY = policyFor(EXAM_TAG);
-      const DOMAINS = domainsFor(EXAM_TAG);
+      const SETTINGS = await loadSettings(sb, EXAM_TAG);
+      if (SETTINGS === 'error') return reply({error:'Exam settings unavailable'}, 503);
+      if (!SETTINGS.active) return reply({error: language === 'ar' ? 'هذا الاختبار غير متاح حاليا.' : 'This exam is not open right now.'}, 409);
+      const POLICY = policyFromSettings(SETTINGS);
+      const DOMAINS = SETTINGS.domains;
+      const QUOTA = sectionQuotas(DOMAINS, POLICY.questionCount, shuffle(DOMAINS));
       const usedConcepts = new Set<string>();
       const selectedByDomain: Record<string, any[]> = {};
       for (const domain of DOMAINS) {
@@ -239,14 +263,14 @@ Deno.serve(async (req) => {
         // OMS-MND-261129-10: in Arabic, drop non-verbal questions whose "Arabic" text is really English, and
         // any question with a broken answer key or repeated options.
         const usable = (pool ?? []).filter((q: any) => usableInLanguage(q, language));
-        if (usable.length < PER_DOMAIN) {
-          return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${usable.length} available, ${PER_DOMAIN} required`}, 503);
+        if (usable.length < QUOTA[domain]) {
+          return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${usable.length} available, ${QUOTA[domain]} required`}, 503);
         }
         // Owner rule 2026-11-26: no repeats at all. If a section has fewer than 10 questions this candidate
         // has never seen, no new exam is issued (the page already says so) instead of reusing questions.
         // OMS-MND-261129-10: no two questions of the same idea inside one exam, and a balanced difficulty mix.
-        const unseen = pickSection(shuffle(usable.filter((q: any) => !wasSeen(q) && !usedConcepts.has(conceptKey(q)))), PER_DOMAIN, usedConcepts);
-        if (unseen.length < PER_DOMAIN) {
+        const unseen = pickSection(shuffle(usable.filter((q: any) => !wasSeen(q) && !usedConcepts.has(conceptKey(q)))), QUOTA[domain], usedConcepts);
+        if (unseen.length < QUOTA[domain]) {
           return reply({error: language === 'ar'
             ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
             : 'There are not enough new questions for you right now. New exams will open as new questions are added.'}, 409);
@@ -284,6 +308,7 @@ Deno.serve(async (req) => {
           answer_key: answerKey,
           answers: answersInit,
           expires_at: expiresAt,
+          ...(POLICY.settingsVersion ? {settings_version: POLICY.settingsVersion} : {}),
         })
         .select('id')
         .single();
@@ -310,7 +335,7 @@ Deno.serve(async (req) => {
 
     if (action === 'answer') {
       const testId = b.testId; const index = b.index; const answer = b.answer;
-      if (typeof testId !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 79) {
+      if (typeof testId !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 299) {
         return reply({error:'Invalid answer request'}, 400);
       }
       if (answer !== null && (!Number.isInteger(answer) || (answer as number) < 0 || (answer as number) > 3)) {
@@ -354,17 +379,27 @@ Deno.serve(async (req) => {
       const answerKey: number[] = sess.answer_key;
       const domains: string[] = sess.domains;
       let correct = 0; let unanswered = 0;
-      const perDomain: Record<string, {correct:number}> = {};
-      for (const d of new Set([...domainsFor(sess.exam_tag ?? ''), ...domains])) perDomain[d] = {correct:0};
+      // OMS-MND-261129-14: sections and their sizes come from the session itself (any question count).
+      const perDomain: Record<string, {correct:number; total:number}> = {};
+      for (const d of domains) perDomain[d] = perDomain[d] ?? {correct:0, total:0};
       for (let i=0;i<answerKey.length;i++){
+        perDomain[domains[i]].total++;
         if (answers[i] === null || answers[i] === undefined) { unanswered++; continue; }
         if (answers[i] === answerKey[i]) { correct++; perDomain[domains[i]].correct++; }
       }
       const timedOut = new Date(sess.expires_at).getTime() <= Date.now();
+      const percentCorrect = Math.round((correct / answerKey.length) * 100);
+      // Passing score of the settings version this session was issued under (never a later version).
+      let passingPercent: number | null = null;
+      if (sess.settings_version) {
+        const { data: st } = await sb.from('exam_settings').select('passing_percent')
+          .eq('exam_tag', sess.exam_tag).eq('version', sess.settings_version).maybeSingle();
+        if (st?.passing_percent != null && Number.isFinite(Number(st.passing_percent))) passingPercent = Number(st.passing_percent);
+      }
       const result = {
-        correct, unanswered,
-        percentCorrect: Math.round((correct / answerKey.length) * 100),
-        perDomain, timedOut,
+        correct, unanswered, questionCount: answerKey.length, percentCorrect, perDomain, timedOut,
+        settingsVersion: sess.settings_version ?? null,
+        ...(passingPercent != null ? {passingPercent, passed: percentCorrect >= passingPercent} : {}),
       };
       const { error: updErr } = await sb.from('university_challenge_sessions')
         .update({submitted:true, result, submitted_at: new Date().toISOString()}).eq('id', testId);

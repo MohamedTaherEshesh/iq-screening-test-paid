@@ -38,8 +38,8 @@
   const LEVEL_NAME = { junior: ["Junior", "للناشئين"], university: ["for Universities", "للجامعات"], manager: ["for Managers", "للمديرين"], "senior-manager": ["for Senior Managers", "لكبار المديرين"], "c-level": ["for C-Level", "للإدارة العليا"] };
   // Live exams keep their original IDs (question banks, prices and certificates use them).
   const LIVE = {
-    "university-mrs": { id: "university-iq-preparation", previewHref: "./iq-prep.html", questionCount: 70, durationSeconds: 6300, domains: 7 },
-    "university-ca": { id: "university-cognitive-skills", previewHref: "./university.html", questionCount: 70, durationSeconds: 6300, domains: 7 }
+    "university-mrs": { id: "university-iq-preparation", previewHref: "./iq-prep.html" },
+    "university-ca": { id: "university-cognitive-skills", previewHref: "./university.html" }
   };
   const items = [];
   LEVELS.forEach(function (lv) {

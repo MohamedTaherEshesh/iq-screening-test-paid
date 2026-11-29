@@ -1,33 +1,71 @@
-// OMS-MND-261129-10: exam policy and question selection rules for the two University assessments.
+// OMS-MND-261129-10 / -14: exam policy and question selection rules for the University assessments.
 // Pure functions only (no Deno or database calls) so they can be unit tested with Node.
 //
-// University IQ (exam tag university-iq-preparation): 8 sections x 10 = 80 questions. The IQ bank has a
-//   "critical" (critical thinking) section that the 70-question engine never issued.
-// University Cognitive (university-cognitive-skills): 7 sections x 10 = 70 questions, unchanged.
-// Both keep the same pace as the approved 70-question exam: 90 seconds per question.
+// OMS-MND-261129-14 (Dynamic Exam Configuration): question count, total time, sections and activation come
+// from the database (public.exam_settings, read with exam_settings_current). The values below are used ONLY
+// when that table does not exist yet (before the migration is applied). They match the approved seed rows:
+//   University MRS (university-iq-preparation): 80 questions in 40 minutes, 8 sections incl. critical thinking.
+//   University Cognitive (university-cognitive-skills): 70 questions in 105 minutes, 7 sections.
+// A session's count and time limit are fixed when it starts (item_codes, expires_at); later changes never
+// affect it.
 
 export const BASE_DOMAINS = ['numerical','analytical','visual','spatial','logical','linguistic','creative'] as const;
-export const PER_DOMAIN = 10;
-export const SECONDS_PER_QUESTION = 90;
+export const PER_DOMAIN = 10; // legacy sessions only
+export const LIMITS = {minQuestions: 10, maxQuestions: 300, minSeconds: 60, maxSeconds: 21600} as const;
 
-export type Policy = {id: string; questionCount: number; durationSeconds: number};
+export type Policy = {id: string; questionCount: number; durationSeconds: number; settingsVersion?: number | null};
+export type Settings = {examTag: string; version: number | null; questionCount: number; durationSeconds: number;
+  domains: string[]; active: boolean; passingPercent: number | null; source: 'database' | 'default'};
 
-const LEGACY_70: Policy = {id:'university-advanced-70-v1', questionCount:70, durationSeconds:6300};
-const IQ_80: Policy = {id:'university-iq-80-v1', questionCount:80, durationSeconds:80 * SECONDS_PER_QUESTION};
+const DEFAULTS: Record<string, Omit<Settings, 'examTag'>> = {
+  'university-iq-preparation': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS, 'critical'], active: true, passingPercent: null, source: 'default'},
+  'university-cognitive-skills': {version: null, questionCount: 70, durationSeconds: 6300, domains: [...BASE_DOMAINS], active: true, passingPercent: null, source: 'default'},
+};
 
-export function domainsFor(examTag: string): string[] {
-  return examTag === 'university-iq-preparation' ? [...BASE_DOMAINS, 'critical'] : [...BASE_DOMAINS];
+export function defaultSettings(examTag: string): Settings {
+  const d = DEFAULTS[examTag] ?? DEFAULTS['university-cognitive-skills'];
+  return {examTag, ...d, domains: [...d.domains]};
 }
 
-/** Policy for a NEW session of this exam. */
-export function policyFor(examTag: string): Policy {
-  return examTag === 'university-iq-preparation' ? IQ_80 : LEGACY_70;
+/** Validate the database row (jsonb from exam_settings_current). Returns null for anything malformed, so a bad
+ *  row can never issue an exam with a broken count or timer. */
+export function settingsFromRow(examTag: string, row: any): Settings | null {
+  if (!row || typeof row !== 'object' || row.exam_tag !== examTag) return null;
+  const qc = Number(row.question_count), ds = Number(row.duration_seconds), v = Number(row.version);
+  const domains = Array.isArray(row.domains) ? row.domains.filter((d: unknown) => typeof d === 'string' && /^[a-z_]{2,40}$/.test(d as string)) : [];
+  if (!Number.isInteger(qc) || qc < LIMITS.minQuestions || qc > LIMITS.maxQuestions) return null;
+  if (!Number.isInteger(ds) || ds < LIMITS.minSeconds || ds > LIMITS.maxSeconds) return null;
+  if (!Number.isInteger(v) || v < 1 || !domains.length || domains.length !== new Set(domains).size || qc < domains.length) return null;
+  const pp = row.passing_percent == null ? null : Number(row.passing_percent);
+  return {examTag, version: v, questionCount: qc, durationSeconds: ds, domains, active: row.active !== false,
+    passingPercent: pp != null && Number.isFinite(pp) ? pp : null, source: 'database'};
 }
 
-/** Policy of an EXISTING session, taken from how many questions it was issued (70-question IQ sessions
- *  created before this change keep their own 70-question policy on resume, finish and result). */
-export function policyForSession(itemCount: number): Policy {
-  return itemCount === IQ_80.questionCount ? IQ_80 : LEGACY_70;
+export function policyFromSettings(s: Settings): Policy {
+  return {id: s.version ? `${s.examTag}-v${s.version}` : `${s.examTag}-default`, questionCount: s.questionCount,
+    durationSeconds: s.durationSeconds, settingsVersion: s.version};
+}
+
+/** Questions per section for a total: as even as possible; the extra ones go to the sections listed first in
+ *  `order` (the caller shuffles it so no section is always favoured). */
+export function sectionQuotas(domains: string[], total: number, order: string[] = domains): Record<string, number> {
+  const base = Math.floor(total / domains.length);
+  let extra = total - base * domains.length;
+  const q: Record<string, number> = {};
+  for (const d of domains) q[d] = base;
+  for (const d of order) { if (extra <= 0) break; if (d in q) { q[d]++; extra--; } }
+  return q;
+}
+
+/** Policy of an EXISTING session, from what it was actually issued: its question count and its own time limit
+ *  (expires_at - started_at). Sessions from before OMS-MND-261129-14 keep their legacy policy id. */
+export function policyForSession(sess: {item_codes?: unknown[]; started_at?: string; expires_at?: string; exam_tag?: string; settings_version?: number | null}): Policy {
+  const count = Array.isArray(sess.item_codes) ? sess.item_codes.length : 70;
+  const secs = Math.round((Date.parse(String(sess.expires_at)) - Date.parse(String(sess.started_at))) / 1000);
+  const durationSeconds = Number.isFinite(secs) && secs > 0 ? secs : count * 90;
+  const v = sess.settings_version ?? null;
+  const id = v ? `${sess.exam_tag}-v${v}` : count === 80 ? 'university-iq-80-v1' : count === 70 ? 'university-advanced-70-v1' : `${sess.exam_tag}-legacy`;
+  return {id, questionCount: count, durationSeconds, settingsVersion: v};
 }
 
 const ARABIC = /[؀-ۿ]/;
@@ -62,10 +100,11 @@ export function conceptKey(q: any): string {
 }
 
 /** Pick `count` questions from an already shuffled pool: no two with the same concept, and a balanced
- *  difficulty mix for a university exam (at most 2 easy, up to 3 hard where the bank has them, the rest
+ *  difficulty mix for a university exam (at most 20% easy, up to 30% hard where the bank has them, the rest
  *  medium or not yet rated). Returns fewer than `count` only when the pool cannot fill the section. */
 export function pickSection(shuffledPool: any[], count: number, usedConcepts: Set<string>): any[] {
-  const caps: Record<string, number> = {easy: 2, hard: 3};
+  // Caps scale with the section size: 20% easy, 30% hard (2 and 3 in a 10-question section).
+  const caps: Record<string, number> = {easy: Math.max(1, Math.round(count * 0.2)), hard: Math.max(1, Math.round(count * 0.3))};
   const taken: any[] = [];
   const byDiff: Record<string, number> = {};
   const tryTake = (q: any, respectCaps: boolean) => {
