@@ -7,7 +7,7 @@ For ChatGPT Codex and the owner. Claude covered while Codex was out of credit. N
 | Branch | Head | Owner of files | Content |
 |---|---|---|---|
 | fix/oms-university-launch-readiness | 4fd3d32 | Claude (this handover) | OMS-MND-261129-10 and -11: university-challenge, university-client.js, tests |
-| feature/oms-dev-063-045-report-cert | 38460a7 | Claude, certificate thread | OMS-DEV-045 Arabic certificate, OMS-DEV-063 15-page report, report ID + QR, 80-question totals |
+| feature/oms-dev-063-045-report-cert | e8777e8 | Claude, certificate thread | OMS-DEV-045 Arabic certificate, OMS-DEV-063 15-page report, report ID + QR, 80-question totals |
 | fix/oms-dev-certificate-qr / fix/oms-release-report-safety-20261129 | e63eeef | Codex | base of both branches above (unchanged) |
 
 Register: /mnt/project-files/omsaze/OMSAZE_114_Register_2026-11-29.xlsx (Dashboard, Register, Launch fixes, Question bank).
@@ -71,3 +71,4 @@ tests/university-client.test.mjs was already failing (3/3) before these changes 
 - These branches target the legacy pipeline (start/submit-university-test, `submissions`, `staging_email_outbox`), which has 0 rows on omsaze-staging. The live University flow is iq-screening-test-paid (university-challenge + exam-payment). No file overlap; nothing overwritten.
 - Two certificate systems now exist (Codex issue-certificate vs exam-payment certificate). Owner decision needed: one authoritative path. Claude recommends exam-payment for launch.
 - No Codex branch has an 80-question IQ configuration.
+- 29 Nov 20:34Z: certificate thread head e8777e8 fixes the Paymob 'USD10' label and the quote default-exam fallback (OMS-DEV-036 record).
