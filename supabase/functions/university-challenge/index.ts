@@ -192,9 +192,12 @@ Deno.serve(async (req) => {
       } else if (whole < 18) {
         return reply({error:'This exam is for ages 18 and over. Under 18? Please choose a Junior exam.'}, 400);
       }
-      // OMS-MND-261126-16: gender is required for every exam taker (analytics only; never used for scoring or question selection).
-      const candidateGender = b.candidateGender === 'male' || b.candidateGender === 'female' ? b.candidateGender : '';
-      if (!candidateGender) return reply({error:'Select your gender.'}, 400);
+      // OMS-MND-261126-16 gender: the DB column university_challenge_sessions.candidate_gender does NOT exist on
+      // omsaze-staging (migration 202611260016 is held, checked 2026-11-29). Writing it made every new session
+      // insert fail (503 "Unable to create session"). OMS-MND-261129-11: gender is no longer written here; add it
+      // back to the insert only after the owner applies that migration.
+      const candidateGender = b.candidateGender === 'male' || b.candidateGender === 'female' ? b.candidateGender : null;
+      void candidateGender;
       // Optional pilot demographics only - never used for scoring, access control, or question selection.
       const candidateCountry = cleanOptionalText(b.candidateCountry, 64);
       const candidateCity = cleanOptionalText(b.candidateCity, 80);
@@ -274,7 +277,6 @@ Deno.serve(async (req) => {
           language,
           candidate_name: candidateName,
           candidate_birthdate: candidateBirthdate,
-          candidate_gender: candidateGender,
           candidate_country: candidateCountry,
           candidate_city: candidateCity,
           item_codes: itemCodes,
