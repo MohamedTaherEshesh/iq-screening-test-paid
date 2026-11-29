@@ -16,14 +16,18 @@ function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
 }
 
-// OMS-MND-261129-14: current exam settings from the database (one source of truth). Falls back to the
-// approved defaults only while the exam_settings migration is not applied (function missing).
+// OMS-MND-261129-14 / OMS-MND-261130-01: current exam settings from the database (one source of truth).
+// assessment_resolve merges the Individual level (count, time, availability dates, category distribution);
+// exam_settings_current is used while the 261130 migration is not applied; the approved defaults only while
+// neither exists (function missing). Company-level settings apply once corporate bookings start exams
+// (dependency registered under OMS-MND-261130-01).
+const isMissing = (error: any) => /does not exist|PGRST202|Could not find the function/i.test(String(error?.message ?? '') + String(error?.code ?? ''));
 async function loadSettings(sb: ReturnType<typeof stagingDb>, examTag: string): Promise<Settings | 'error'> {
+  const resolved = await sb.rpc('assessment_resolve', {p_exam_tag: examTag, p_company: null});
+  if (!resolved.error) return resolved.data == null ? defaultSettings(examTag) : settingsFromRow(examTag, resolved.data) ?? 'error';
+  if (!isMissing(resolved.error)) return 'error';
   const { data, error } = await sb.rpc('exam_settings_current', {p_exam_tag: examTag});
-  if (error) {
-    const missing = /exam_settings_current|does not exist|PGRST202/i.test(String(error.message ?? '') + String((error as any).code ?? ''));
-    return missing ? defaultSettings(examTag) : 'error';
-  }
+  if (error) return isMissing(error) ? defaultSettings(examTag) : 'error';
   if (data == null) return defaultSettings(examTag);
   return settingsFromRow(examTag, data) ?? 'error';
 }
@@ -244,7 +248,7 @@ Deno.serve(async (req) => {
       if (!SETTINGS.active) return reply({error: language === 'ar' ? 'هذا الاختبار غير متاح حاليا.' : 'This exam is not open right now.'}, 409);
       const POLICY = policyFromSettings(SETTINGS);
       const DOMAINS = SETTINGS.domains;
-      const QUOTA = sectionQuotas(DOMAINS, POLICY.questionCount, shuffle(DOMAINS));
+      const QUOTA = sectionQuotas(DOMAINS, POLICY.questionCount, shuffle(DOMAINS), SETTINGS.sectionCounts);
       const usedConcepts = new Set<string>();
       const selectedByDomain: Record<string, any[]> = {};
       for (const domain of DOMAINS) {

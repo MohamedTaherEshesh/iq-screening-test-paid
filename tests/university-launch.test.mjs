@@ -139,3 +139,15 @@ test('page shows the server settings; engine defaults only when settings cannot 
   assert.equal(vm.runInContext('QN()', c), 60);
   assert.equal(vm.runInContext('examDomains().length', c), 6);
 });
+
+test('OMS-MND-261130-01: merged settings from assessment_resolve, availability and category distribution', () => {
+  const r = row({version: undefined, settings_version: 4, available_now: true, active: true,
+    section_counts: {numerical:17, analytical:9, visual:9, spatial:9, logical:9, linguistic:9, creative:9, critical:9}});
+  const s = settingsFromRow('university-iq-preparation', r);
+  assert.equal(s.version, 4); assert.equal(s.active, true); assert.equal(s.sectionCounts.numerical, 17);
+  assert.deepEqual(sectionQuotas(s.domains, 80, s.domains, s.sectionCounts), s.sectionCounts);
+  assert.equal(settingsFromRow('university-iq-preparation', row({available_now: false})).active, false);       // outside availability dates
+  assert.equal(settingsFromRow('university-iq-preparation', row({section_counts: {numerical: 80}})), null);     // broken distribution refused
+  const even = sectionQuotas(s.domains, 80, s.domains, null);
+  assert.equal(Object.values(even).every((n) => n === 10), true);
+});

@@ -15,7 +15,9 @@ export const LIMITS = {minQuestions: 10, maxQuestions: 300, minSeconds: 60, maxS
 
 export type Policy = {id: string; questionCount: number; durationSeconds: number; settingsVersion?: number | null};
 export type Settings = {examTag: string; version: number | null; questionCount: number; durationSeconds: number;
-  domains: string[]; active: boolean; passingPercent: number | null; source: 'database' | 'default'};
+  domains: string[]; active: boolean; passingPercent: number | null; source: 'database' | 'default';
+  /** OMS-MND-261130-01: questions per section set by the admin (category distribution); null = as even as possible. */
+  sectionCounts?: Record<string, number> | null};
 
 const DEFAULTS: Record<string, Omit<Settings, 'examTag'>> = {
   'university-iq-preparation': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS, 'critical'], active: true, passingPercent: null, source: 'default'},
@@ -31,14 +33,25 @@ export function defaultSettings(examTag: string): Settings {
  *  row can never issue an exam with a broken count or timer. */
 export function settingsFromRow(examTag: string, row: any): Settings | null {
   if (!row || typeof row !== 'object' || row.exam_tag !== examTag) return null;
-  const qc = Number(row.question_count), ds = Number(row.duration_seconds), v = Number(row.version);
+  // exam_settings_current gives `version` + `active`; assessment_resolve (OMS-MND-261130-01) gives
+  // `settings_version` + `available_now` (activation and availability dates already applied).
+  const qc = Number(row.question_count), ds = Number(row.duration_seconds), v = Number(row.version ?? row.settings_version);
   const domains = Array.isArray(row.domains) ? row.domains.filter((d: unknown) => typeof d === 'string' && /^[a-z_]{2,40}$/.test(d as string)) : [];
   if (!Number.isInteger(qc) || qc < LIMITS.minQuestions || qc > LIMITS.maxQuestions) return null;
   if (!Number.isInteger(ds) || ds < LIMITS.minSeconds || ds > LIMITS.maxSeconds) return null;
   if (!Number.isInteger(v) || v < 1 || !domains.length || domains.length !== new Set(domains).size || qc < domains.length) return null;
   const pp = row.passing_percent == null ? null : Number(row.passing_percent);
-  return {examTag, version: v, questionCount: qc, durationSeconds: ds, domains, active: row.active !== false,
-    passingPercent: pp != null && Number.isFinite(pp) ? pp : null, source: 'database'};
+  let sectionCounts: Record<string, number> | null = null;
+  if (row.section_counts && typeof row.section_counts === 'object') {
+    const sc = row.section_counts as Record<string, unknown>, keys = Object.keys(sc);
+    const ok = keys.length === domains.length && domains.every((d: string) => Number.isInteger(sc[d]) && (sc[d] as number) >= 1)
+      && domains.reduce((a: number, d: string) => a + (sc[d] as number), 0) === qc;
+    if (!ok) return null;   // a broken distribution never issues an exam
+    sectionCounts = Object.fromEntries(domains.map((d: string) => [d, sc[d] as number]));
+  }
+  const active = 'available_now' in row ? row.available_now === true : row.active !== false;
+  return {examTag, version: v, questionCount: qc, durationSeconds: ds, domains, active,
+    passingPercent: pp != null && Number.isFinite(pp) ? pp : null, source: 'database', sectionCounts};
 }
 
 export function policyFromSettings(s: Settings): Policy {
@@ -48,7 +61,10 @@ export function policyFromSettings(s: Settings): Policy {
 
 /** Questions per section for a total: as even as possible; the extra ones go to the sections listed first in
  *  `order` (the caller shuffles it so no section is always favoured). */
-export function sectionQuotas(domains: string[], total: number, order: string[] = domains): Record<string, number> {
+export function sectionQuotas(domains: string[], total: number, order: string[] = domains, counts?: Record<string, number> | null): Record<string, number> {
+  if (counts && domains.every((d) => Number.isInteger(counts[d]) && counts[d] >= 1) && domains.reduce((a, d) => a + counts[d], 0) === total) {
+    return Object.fromEntries(domains.map((d) => [d, counts[d]]));
+  }
   const base = Math.floor(total / domains.length);
   let extra = total - base * domains.length;
   const q: Record<string, number> = {};
