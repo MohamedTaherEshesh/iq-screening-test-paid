@@ -5,7 +5,7 @@ import {requireVerifiedSession, EmailVerificationRequired} from './_shared/payme
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {paymentTestConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
-import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged, DEFAULT_EXAM_TAG} from './_shared/usd-egp-price.ts';
+import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged} from './_shared/usd-egp-price.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
@@ -60,7 +60,9 @@ Deno.serve(async (req) => {
     };
 
     if (b.action === 'quote') {
-      const examTag = (await examTagOf(b.testId)) ?? DEFAULT_EXAM_TAG;
+      // OMS-DEV-036: never show another exam's price; same answer as create for an unknown session.
+      const examTag = await examTagOf(b.testId);
+      if (!examTag) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
       try { return reply({price: await currentSignedPrice(db, examTag)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
     }
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
         return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/', quote.usdCents);
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);
