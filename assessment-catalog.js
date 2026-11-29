@@ -28,7 +28,7 @@
       difficultyEn: "Very high", difficultyAr: "عالٍ جدًا" }
   ];
   const TYPES = {
-    mrs: { en: "MindProof Reasoning Score", ar: "مؤشر MindProof للاستدلال",
+    mrs: { en: "MindProof Reasoning Score (MRS)", ar: "مؤشر MindProof للاستدلال (MRS)",
       sumEn: "Measures how you reason and solve new problems: logical, numerical, abstract and critical thinking. Timed. Gives one index score and a band (A to E), used to compare and select.",
       sumAr: "يقيس طريقة تفكيرك وحلك لمشكلات جديدة: تفكير منطقي وعددي ومجرد ونقدي. محدد بوقت. يعطي درجة واحدة (مؤشر) ومستوى من A إلى E، ويُستخدم للمقارنة والاختيار." },
     ca: { en: "Cognitive Assessment", ar: "التقييم المعرفي",

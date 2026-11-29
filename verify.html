@@ -51,7 +51,7 @@ dt{color:var(--muted);font-size:14.5px}dd{margin:0;font-weight:600}
   var API = 'https://cbklbucvidcutshhmwjy.supabase.co/rest/v1/rpc/verify_certificate';
   var KEY = 'sb_publishable_Xg48L8YEyp6wLSgDo4_7ww_ljIgB3H_';
   var EXAMS = {
-    'university-iq-preparation': ['MindProof Reasoning Score for Universities', 'مؤشر MindProof للاستدلال للجامعات'],
+    'university-iq-preparation': ['MindProof Reasoning Score (MRS) for Universities', 'مؤشر MindProof للاستدلال (MRS) للجامعات'],
     'university-cognitive-skills': ['Cognitive Assessment for Universities', 'التقييم المعرفي للجامعات']
   };
   var T = {
@@ -66,7 +66,7 @@ dt{color:var(--muted);font-size:14.5px}dd{margin:0;font-weight:600}
     error: ['The verification service is not reachable right now. Please try again in a minute.', 'خدمة التحقق غير متاحة الآن. حاول مرة أخرى بعد دقيقة.'],
     exam: ['Assessment', 'الاختبار'], score: ['Score', 'الدرجة'], examDate: ['Exam date', 'تاريخ الاختبار'],
     issued: ['Issued', 'تاريخ الإصدار'], validUntil: ['Valid until', 'صالحة حتى'], code: ['Certificate code', 'رمز الشهادة'],
-    note: ['Completion record issued by OMSAZE Digital Labs. Not a standardized IQ score, professional qualification or accredited credential.', 'سجل إتمام صادر عن OMSAZE Digital Labs. ليس درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.']
+    note: ['Completion record issued by OMSAZE Digital Labs. Not a standardized intelligence test score, professional qualification or accredited credential.', 'سجل إتمام صادر عن OMSAZE Digital Labs. ليس درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.']
   };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
