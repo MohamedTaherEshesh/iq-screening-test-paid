@@ -55,3 +55,12 @@ certificate emails, certificate QR opens /verify.html with the right code, repor
 204 approved bank rows have no legacy_id (never issued); ~31% of rows have difficulty "unrated"; Arabic capacity is
 about 4 Arabic IQ exams per person before the no-repeat rule stops new ones (smallest Arabic IQ section: 42 questions);
 tests/university-client.test.mjs was already failing (3/3) before these changes because it predates the module import.
+
+## Update 29 Nov 20:30Z: reconciliation with the latest Codex checkpoint
+- Newest Codex commits on GitHub: omsaze-corporate recovery/2026-11-29-cmc-sign-in (c6209a8, c80ed3e, 17:57Z), test-only.
+  Claude re-ran them: OMS-MND-261127-04 7/7 and -08 4/4 PASS locally; hosted DEV services.js carries the same contract.
+- iq-screening-test-paid: no Codex commit after e63eeef (27 Nov). Owner PC copy (C:\Users\DELL\iq-screening-test-paid)
+  is on feature/corporate-services 0cd4367 with no file changed after 27 Nov 13:27Z, so no uncommitted Codex work there.
+- Supabase: no edge function deployed and no migration since 27 Nov 21:38Z (Codex ERP foundation migrations, preserved).
+- Still missing: omsaze-staging-backend (Codex "supplemental suite and synthetic SQL validation", dad3c8c), not readable.
+- New, not run: CMC/run/OMS-MND-261129-12-RUN.sql gives legacy codes to 204 approved questions so they can be issued.
