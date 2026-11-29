@@ -64,6 +64,17 @@ for (const fn of ['exam-payment', 'exam-payment-webhook']) {
   let threw = false;
   try { await renderReportPdfForTest({ email: 'x@example.com', name: 'Long Case', runId: 'r2', correct: 8, total: 40, attempted: 32, skipped: 8, submittedAt: '2026-11-29T18:00:00Z', domainStats: many, certificateBytes: new Uint8Array(), lang: 'ar', examTag: null }); } catch (e) { threw = true; console.log(String(e)); }
   ok(!threw, `${fn} report with 8 weak domains and no verify code renders without overflow error`);
+  // 80-question University exam (OMS-MND-261129-10): 8 sections incl. critical thinking.
+  const eighty = ['numerical', 'analytical', 'visual', 'spatial', 'logical', 'linguistic', 'creative', 'critical'].map((d, i) => ({ domain: d, correct: 3 + i, attempted: 9, skipped: 1, total: 10 }));
+  for (const lang of ['en', 'ar'] as const) {
+    let b: Uint8Array | null = null, c: Uint8Array | null = null;
+    try {
+      b = await renderReportPdfForTest({ email: 'x@example.com', name: 'Eighty Case', runId: 'r80', correct: 52, total: 80, attempted: 72, skipped: 8, submittedAt: '2026-11-29T18:00:00Z', domainStats: eighty, certificateBytes: new Uint8Array(), lang, examTag: 'university-iq-preparation', verifyCode: code, verifyUrl: url });
+      c = await certificatePdfBytes({ name: 'Eighty Case', date: '2026-11-29', correct: 52, total: 80, pctl: 0, iq: 0, lang, verifyCode: code, verifyUrl: url, examTag: 'university-iq-preparation' });
+    } catch (e) { console.log(String(e)); }
+    const n = b ? (await PDFDocument.load(b)).getPageCount() : 0;
+    ok(!!b && !!c && n >= 14 && n <= 15, `${fn} ${lang} 80-question / 8-domain report (${n} pages) and certificate render`);
+  }
 }
 console.log(fails ? `${fails} FAILED` : 'ALL TESTS PASSED');
 Deno.exit(fails ? 1 : 0);

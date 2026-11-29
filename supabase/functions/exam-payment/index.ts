@@ -112,11 +112,15 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
       const correct = Number(r.correct);
-      const total = 70;
+      // OMS-DEV-045: real question count of this session (70 or 80 since OMS-MND-261129-10), not a fixed 70.
+      const keyLen = Array.isArray(session.answer_key) ? (session.answer_key as unknown[]).length : 0;
+      const codeLen = Array.isArray(session.item_codes) ? (session.item_codes as unknown[]).length : 0;
+      const rTotal = Number(r.total);
+      const total = keyLen || codeLen || (Number.isInteger(rTotal) && rTotal > 0 ? rTotal : 70);
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;

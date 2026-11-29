@@ -9,6 +9,13 @@ Status: BUILT on DEV branch feature/oms-dev-063-045-report-cert, AI tests passed
 ## Root cause and fix (2026-11-29, Claude)
 Deno 2 removed `Object.prototype.__proto__`. @pdf-lib/fontkit builds its class inheritance with `subClass.__proto__ = superClass`, so the Arabic shaper loses its `plan()` method and every Arabic PDF fails. New file `_shared/proto-shim.ts` restores the standard accessor (as in Node and browsers) and is imported in omsaze-pdf-brand.ts before fontkit. Same file in both functions.
 
+## Follow-up 2026-11-29 (coordination with thread "Recover and test 114 enhancements")
+- exam-payment `certificate` action used a fixed `total = 70`. New University sessions have 80 questions (OMS-MND-261129-10, branch fix/oms-university-launch-readiness). The total now comes from the session (answer_key length, then item_codes length, then result.total; 70 only as a last resort). The webhook and resend paths already used answer_key length.
+- Report labels and methods now include the 8th domain `critical` (Critical thinking / التفكير النقدي).
+
+## Deploy note
+Deployed exam-payment v22 still hard-codes PRICE_USD_CENTS=1000 (an IQ payment on 28 Nov 10:22Z was charged USD 10 while the price table said 15). The base of this branch (e63eeef) already reads the price from current_exam_price, so deploying exam-payment from this branch also fixes that price mismatch.
+
 ## Value added
 Arabic certificates and reports render on any Deno version, including future Supabase Edge runtime upgrades; QR codes scan reliably; no duplicate signature.
 
@@ -20,7 +27,7 @@ Redeploy both functions from fix/oms-dev-certificate-qr (e63eeef) or the previou
 
 ## Test script
 `bash CMC/tests/OMS-DEV-045-063.sh` (plain Deno, no --unsafe-proto, no network except npm, no DB, no mail).
-AI results 2026-11-29: 34/34 PASS.
+AI results 2026-11-29: 38/38 PASS (26 render/page/signature/80-question checks + 12 QR decodes).
 1. EN and AR certificate render from both functions' copies: 4/4 PASS.
 2. Only the matching signature is placed (EN 700x273, AR 700x414): 4/4 PASS.
 3. QR on every certificate and report decodes to the verify URL: 12/12 PASS (jsQR on 150 dpi renders).

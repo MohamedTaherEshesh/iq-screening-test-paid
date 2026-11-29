@@ -12,7 +12,7 @@ export type DomainStat = { domain: string; correct: number; attempted: number; s
 
 const DOMAIN_LABEL: Record<string, string> = {
   numerical: 'Numerical', analytical: 'Analytical', visual: 'Visual', spatial: 'Spatial',
-  logical: 'Logical', linguistic: 'Linguistic', creative: 'Creative problem solving',
+  logical: 'Logical', linguistic: 'Linguistic', creative: 'Creative problem solving', critical: 'Critical thinking',
 };
 const DOMAIN_LABEL_AR: Record<string, string> = {
   numerical: 'الاستدلال العددي', analytical: 'الاستدلال التحليلي', visual: 'الاستدلال البصري', spatial: 'التخيل المكاني',
@@ -26,6 +26,7 @@ const DOMAIN_TECHNIQUE_AR: Record<string, string> = {
   logical: 'افصل النتائج المؤكدة عن الاحتمالات، وابحث عن مثال مضاد.',
   linguistic: 'اقرأ الصياغة بدقة، واجعل كل استنتاج واضحا ومكتوبا.',
   creative: 'جرب طريقة تمثيل مختلفة أو مثالا مضادا صغيرا.',
+  critical: 'حدد الافتراض وراء كل حجة، واسأل ما الدليل الذي يدعمها.',
 };
 const DOMAIN_TECHNIQUE: Record<string, string> = {
   numerical: 'Rebuild the calculation, check units, and compare every alternative.',
@@ -35,6 +36,7 @@ const DOMAIN_TECHNIQUE: Record<string, string> = {
   logical: 'Separate guaranteed conclusions from possibilities; look for counterexamples.',
   linguistic: 'Read the wording closely and make each inference explicit.',
   creative: 'Try a different representation or a small counterexample.',
+  critical: 'Name the assumption behind each argument and ask what evidence supports it.',
 };
 
 export function computeDomainStats(answers: (number | null | undefined)[], domains: string[], answerKey: number[]): DomainStat[] {

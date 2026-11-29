@@ -25,7 +25,7 @@ Edge functions exam-payment and exam-payment-webhook: _shared/report-mail.ts, in
 Redeploy both functions from fix/oms-dev-certificate-qr (e63eeef) or the previously deployed branch.
 
 ## Test script
-`bash CMC/tests/OMS-DEV-045-063.sh`. AI results 2026-11-29: 34/34 PASS.
+`bash CMC/tests/OMS-DEV-045-063.sh`. AI results 2026-11-29: 38/38 PASS, including an 80-question / 8-domain run (15 pages, EN and AR).
 1. EN and AR report render from both functions: 4/4 PASS; 15 pages each: 4/4 PASS.
 2. Only the matching signature on the report: 4/4 PASS.
 3. 8 weak domains, no verify code, Arabic: renders without overflow (2/2 PASS).
