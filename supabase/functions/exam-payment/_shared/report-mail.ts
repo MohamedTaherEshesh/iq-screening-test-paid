@@ -284,7 +284,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const boxH = 50;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: PAGE_W - 2 * MARGIN, height: boxH, color: rgb(0.933, 0.949, 0.949) });
     page.drawText(t('READ THE PROFILE IN CONTEXT', 'اقرأ النتائج في سياقها'), { x: MARGIN + 16, y: y - 18, size: 8, font: bold, color: NAVY });
-    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an IQ score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
+    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an intelligence test score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
     footer(page);
   }
 
@@ -402,7 +402,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
 
     page.drawText(t('How to use your next attempt', 'كيف تستفيد من محاولتك القادمة'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
     y -= 18;
-    drawParagraph(page, t('Review the method first. Use new, reviewed questions rather than memorizing the same draft items. This run contains no response-time evidence, calibrated norms or validated IQ estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
+    drawParagraph(page, t('Review the method first. Use new, reviewed questions rather than memorizing the same draft items. This run contains no response-time evidence, calibrated norms or validated intelligence estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
     footer(page);
   }
 
@@ -544,7 +544,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const boxY = 150;
     page.drawRectangle({ x: MARGIN, y: boxY - 62, width: W_, height: 62, color: GRAY_BG });
     page.drawRectangle({ x: MARGIN, y: boxY - 62, width: 4, height: 62, color: OMS.GOLD });
-    drawParagraph(page, t('This report describes one practice attempt on a draft question bank. It is a learning tool for preparation, not an IQ score, a percentile, a hiring decision or an accredited credential.', 'يصف هذا التقرير محاولة تدريب واحدة على بنك أسئلة تجريبي. هو أداة تعلم للاستعداد، وليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار توظيف ولا شهادة معتمدة.'), MARGIN + 16, boxY - 20, W_ - 32, 9, font, SUB, 12.5);
+    drawParagraph(page, t('This report describes one practice attempt on a draft question bank. It is a learning tool for preparation, not an intelligence test score, a percentile, a hiring decision or an accredited credential.', 'يصف هذا التقرير محاولة تدريب واحدة على بنك أسئلة تجريبي. هو أداة تعلم للاستعداد، وليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار توظيف ولا شهادة معتمدة.'), MARGIN + 16, boxY - 20, W_ - 32, 9, font, SUB, 12.5);
     footer(page);
   }
 
@@ -784,7 +784,7 @@ function reportSummaryHtml(d: ReportMail): string {
   <p>Hi ${esc(d.name)},</p>
   <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Your saved draft-key agreement: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
   <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR) and your completion certificate are both attached to this email as PDF files.</p>
-  <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated IQ assessment, percentile, pass/fail decision, or accredited credential.</p>
+  <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated intelligence assessment, percentile, pass/fail decision, or accredited credential.</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
     <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh, Founder &amp; CEO - OMSAZE" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div><div style="font-size:11px;color:#5B6B7B">Founder &amp; CEO - OMSAZE</div></td>
     <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="المؤسس والرئيس التنفيذي - OMSAZE" width="120" style="display:block;max-width:120px;height:auto"></td>
