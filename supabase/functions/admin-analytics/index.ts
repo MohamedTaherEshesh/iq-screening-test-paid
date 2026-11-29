@@ -92,6 +92,14 @@ async function emailsById(sb: ReturnType<typeof stagingDb>, ids: Set<string>): P
   return out;
 }
 
+// OMS-MND-261129-01: optional start date for a new price ('YYYY-MM-DD' or ISO time). Empty = now.
+function validFrom(v: unknown): string | null | 'bad' {
+  if (v == null || v === '') return null;
+  const t = Date.parse(String(v));
+  if (!Number.isFinite(t) || t > Date.now() + 2 * 366 * 864e5) return 'bad';
+  return t <= Date.now() ? null : new Date(t).toISOString();
+}
+
 async function loadData(sb: ReturnType<typeof stagingDb>) {
   const [pay, sessions, visits, results, prices, genders, corp, corpReq, corpPrices, corpBal, corpLedger, svcReq, svcLines, corpAdmins, svcBal] = await Promise.all([
     sb.from('exam_payments')
@@ -191,6 +199,8 @@ async function loadData(sb: ReturnType<typeof stagingDb>) {
       country_age: 'Country and age are self-reported by the candidate at registration (age from birth date at payment time).',
     },
     serverNow: new Date().toISOString(),
+    // OMS-MND-261129-01: this version accepts a start date (validFrom) on setPrice / setCorporatePrice.
+    priceScheduling: true,
   };
 }
 
@@ -280,7 +290,10 @@ Deno.serve(async (req: Request) => {
       if (!/^[a-z0-9-]{3,80}$/.test(exam)) return reply({ error: 'Unknown exam.' }, 400);
       if (!Number.isFinite(usd) || Math.abs(usd * 100 - cents) > 1e-6 || cents < 100 || cents > 100000) return reply({ error: 'Enter a price between 1 and 1000 USD, with at most 2 decimals.' }, 400);
       const note = String(body.note ?? '').slice(0, 300);
-      const { data, error } = await sb.rpc('set_exam_price', { p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note || null });
+      const vf = validFrom(body.validFrom);
+      if (vf === 'bad') return reply({ error: 'Pick a start date within the next 2 years.' }, 400);
+      const { data, error } = await sb.rpc('set_exam_price', vf ? { p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note || null, p_valid_from: vf }
+                                                               : { p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note || null });
       if (error) return reply({ error: /Unknown exam/.test(error.message) ? 'Unknown exam.' : 'The price could not be saved.' }, 400);
       return reply({ ok: true, result: data });
     }
@@ -359,7 +372,10 @@ Deno.serve(async (req: Request) => {
           cents = Math.round(usd * 100);
           if (!Number.isFinite(usd) || Math.abs(usd * 100 - cents) > 1e-6 || cents < 100 || cents > 100000) return reply({ error: 'Enter a price between 1 and 1000 USD, with at most 2 decimals.' }, 400);
         }
-        const { data, error } = await sb.rpc('set_corporate_price', { p_company: company, p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note });
+        const vf = validFrom(body.validFrom);
+        if (vf === 'bad') return reply({ error: 'Pick a start date within the next 2 years.' }, 400);
+        const { data, error } = await sb.rpc('set_corporate_price', vf ? { p_company: company, p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note, p_valid_from: vf }
+                                                                   : { p_company: company, p_exam_tag: exam, p_amount_cents: cents, p_changed_by: ADMIN_EMAIL, p_note: note });
         if (error) return reply({ error: /Unknown/.test(error.message) ? 'Unknown company or exam.' : 'The price could not be saved.' }, 400);
         return reply({ ok: true, result: data });
       }
