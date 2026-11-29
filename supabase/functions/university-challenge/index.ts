@@ -3,15 +3,14 @@ import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
+import {PER_DOMAIN, conceptKey, domainsFor, pickSection, policyFor, policyForSession, usableInLanguage} from './_shared/university-policy.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation'] as const;
 type ExamTag = typeof KNOWN_EXAM_TAGS[number];
 function resolveExamTag(raw: unknown): ExamTag {
   return (KNOWN_EXAM_TAGS as readonly string[]).includes(raw as string) ? (raw as ExamTag) : 'university-cognitive-skills';
 }
-const POLICY = {id:'university-advanced-70-v1', questionCount:70, durationSeconds:6300} as const;
-const DOMAINS = ['numerical','analytical','visual','spatial','logical','linguistic','creative'] as const;
-const PER_DOMAIN = 10;
+// OMS-MND-261129-10: policy (question count, time) and sections now depend on the exam; see university-policy.ts.
 
 function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
@@ -44,13 +43,13 @@ async function isPaid(sb: ReturnType<typeof stagingDb>, testId: string, candidat
     .eq('test_id', testId).eq('candidate_id', candidateId).maybeSingle();
   return !error && data?.state === 'paid';
 }
-function lockedResult(result: Record<string, any>) {
+function lockedResult(result: Record<string, any>, questionCount: number) {
   const unanswered = Number(result?.unanswered ?? 0);
-  return {locked: true, answered: POLICY.questionCount - unanswered, unanswered, timedOut: !!result?.timedOut};
+  return {locked: true, answered: questionCount - unanswered, unanswered, timedOut: !!result?.timedOut};
 }
-async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null) {
+async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, questionCount: number) {
   if (!result) return null;
-  return (await isPaid(sb, testId, candidateId)) ? {...result, locked: false} : lockedResult(result);
+  return (await isPaid(sb, testId, candidateId)) ? {...result, locked: false} : lockedResult(result, questionCount);
 }
 
 async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, language: string) {
@@ -169,12 +168,12 @@ Deno.serve(async (req) => {
         if (!questions) return reply({error:'Unable to resume session'}, 503);
         return reply({
           testId: existing.id,
-          policy: POLICY,
+          policy: policyForSession(existing.item_codes?.length ?? 0),
           questions,
           answers: existing.answers,
           expiresAt: existing.expires_at,
           serverNow: new Date().toISOString(),
-          result: await visibleResult(sb, existing.id, candidateId, existing.result ?? null),
+          result: await visibleResult(sb, existing.id, candidateId, existing.result ?? null, existing.item_codes?.length ?? 70),
         }, 200);
       }
 
@@ -217,6 +216,9 @@ Deno.serve(async (req) => {
         (fps ?? []).forEach((f: any) => { if (f.idea_fingerprint) seenIdeas.add(f.idea_fingerprint); });
       }
       const wasSeen = (q: any) => seen.has(q.legacy_id) || (!!q.idea_fingerprint && seenIdeas.has(q.idea_fingerprint));
+      const POLICY = policyFor(EXAM_TAG);
+      const DOMAINS = domainsFor(EXAM_TAG);
+      const usedConcepts = new Set<string>();
       const selectedByDomain: Record<string, any[]> = {};
       for (const domain of DOMAINS) {
         // legacy_id doubles as this session's item code, so rows without one
@@ -224,25 +226,29 @@ Deno.serve(async (req) => {
         // otherwise two different questions collapse to the same "null" code,
         // corrupting both the 70-unique-item invariant and session resume.
         const { data: pool, error: poolErr } = await sb.from('question_bank')
-          .select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint')
+          .select('legacy_id, domain, difficulty, english_only, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint')
           .eq('status', 'reviewed_approved')
           .eq('domain', domain)
           .contains('exam_tags', [EXAM_TAG])
           .not('legacy_id', 'is', null)
           .not(promptCol, 'is', null);
         if (poolErr) return reply({error:'Question bank unavailable'}, 503);
-        if (!pool || pool.length < PER_DOMAIN) {
-          return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${pool?.length ?? 0} available, ${PER_DOMAIN} required`}, 503);
+        // OMS-MND-261129-10: in Arabic, drop non-verbal questions whose "Arabic" text is really English, and
+        // any question with a broken answer key or repeated options.
+        const usable = (pool ?? []).filter((q: any) => usableInLanguage(q, language));
+        if (usable.length < PER_DOMAIN) {
+          return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${usable.length} available, ${PER_DOMAIN} required`}, 503);
         }
         // Owner rule 2026-11-26: no repeats at all. If a section has fewer than 10 questions this candidate
         // has never seen, no new exam is issued (the page already says so) instead of reusing questions.
-        const unseen = shuffle(pool.filter((q: any) => !wasSeen(q)));
+        // OMS-MND-261129-10: no two questions of the same idea inside one exam, and a balanced difficulty mix.
+        const unseen = pickSection(shuffle(usable.filter((q: any) => !wasSeen(q) && !usedConcepts.has(conceptKey(q)))), PER_DOMAIN, usedConcepts);
         if (unseen.length < PER_DOMAIN) {
           return reply({error: language === 'ar'
             ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
             : 'There are not enough new questions for you right now. New exams will open as new questions are added.'}, 409);
         }
-        selectedByDomain[domain] = unseen.slice(0, PER_DOMAIN);
+        selectedByDomain[domain] = unseen;
       }
       const allSelected = shuffle(DOMAINS.flatMap((d) => selectedByDomain[d]));
       const itemCodes = allSelected.map((q) => q.legacy_id);
@@ -302,19 +308,21 @@ Deno.serve(async (req) => {
 
     if (action === 'answer') {
       const testId = b.testId; const index = b.index; const answer = b.answer;
-      if (typeof testId !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 69) {
+      if (typeof testId !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 79) {
         return reply({error:'Invalid answer request'}, 400);
       }
       if (answer !== null && (!Number.isInteger(answer) || (answer as number) < 0 || (answer as number) > 3)) {
         return reply({error:'Invalid answer value'}, 400);
       }
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
-        .select('id, candidate_id, submitted, expires_at, answers')
+        .select('id, candidate_id, submitted, expires_at, answers, item_codes')
         .eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
+      const sessCount = Array.isArray(sess.item_codes) ? sess.item_codes.length : 70;
+      if ((index as number) >= sessCount) return reply({error:'Invalid answer request'}, 400);
       if (sess.submitted) return reply({saved:false, error:'Session already submitted'}, 409);
       if (new Date(sess.expires_at).getTime() <= Date.now()) return reply({saved:false, error:'Session expired'}, 410);
-      const answers = Array.isArray(sess.answers) ? [...sess.answers] : new Array(POLICY.questionCount).fill(null);
+      const answers = Array.isArray(sess.answers) ? [...sess.answers] : new Array(sessCount).fill(null);
       answers[index as number] = answer;
       const { error: updErr } = await sb.from('university_challenge_sessions').update({answers}).eq('id', testId);
       if (updErr) return reply({saved:false}, 503);
@@ -326,9 +334,9 @@ Deno.serve(async (req) => {
       const testId = b.testId;
       if (typeof testId !== 'string') return reply({error:'Invalid result request'}, 400);
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
-        .select('id, submitted, result').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
+        .select('id, submitted, result, item_codes').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess || !sess.submitted || !sess.result) return reply({error:'Result not found'}, 404);
-      return reply({result: await visibleResult(sb, testId, candidateId, sess.result)}, 200);
+      return reply({result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes?.length ?? 70)}, 200);
     }
 
     if (action === 'finish') {
@@ -337,14 +345,15 @@ Deno.serve(async (req) => {
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
         .select('*').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
-      if (sess.submitted && sess.result) return reply({result: await visibleResult(sb, testId, candidateId, sess.result)}, 200);
+      const sessCount = Array.isArray(sess.item_codes) ? sess.item_codes.length : 70;
+      if (sess.submitted && sess.result) return reply({result: await visibleResult(sb, testId, candidateId, sess.result, sessCount)}, 200);
 
       const answers: (number|null)[] = Array.isArray(sess.answers) ? sess.answers : [];
       const answerKey: number[] = sess.answer_key;
       const domains: string[] = sess.domains;
       let correct = 0; let unanswered = 0;
       const perDomain: Record<string, {correct:number}> = {};
-      for (const d of DOMAINS) perDomain[d] = {correct:0};
+      for (const d of new Set([...domainsFor(sess.exam_tag ?? ''), ...domains])) perDomain[d] = {correct:0};
       for (let i=0;i<answerKey.length;i++){
         if (answers[i] === null || answers[i] === undefined) { unanswered++; continue; }
         if (answers[i] === answerKey[i]) { correct++; perDomain[domains[i]].correct++; }
@@ -358,7 +367,7 @@ Deno.serve(async (req) => {
       const { error: updErr } = await sb.from('university_challenge_sessions')
         .update({submitted:true, result, submitted_at: new Date().toISOString()}).eq('id', testId);
       if (updErr) return reply({error:'Unable to save result'}, 503);
-      return reply({result: await visibleResult(sb, testId, candidateId, result)}, 200);
+      return reply({result: await visibleResult(sb, testId, candidateId, result, sessCount)}, 200);
     }
 
     return reply({error:'Unknown action'}, 400);
