@@ -42,7 +42,7 @@ aliased to staging.omsaze.com (manual alias; human-check only accepts that origi
 
 ## Open owner decisions
 - Confirm the University IQ time for 80 questions. Implemented: 120 min (same 90 s per question as the approved 70/105).
-- 53 of the 114 IDs (OMS-DEV-002..008, 011..029, 031..033, 103..111) have no description in Master Register V1.2.
+- 38 of the 114 IDs (OMS-DEV-002..008, 011..029, 031..033, 103..111) have no description in Master Register V1.2 (corrected from 53). OMS-DEV-009 and 010 share one batch description and stay Blocked until real OTP and confirmation emails are shown.
   They cannot be built or tested until the original rows are supplied.
 - Grant the Claude GitHub App access to omsaze-staging-backend if Codex work there must be checked.
 
