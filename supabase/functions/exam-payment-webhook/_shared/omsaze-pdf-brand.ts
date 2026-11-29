@@ -2,6 +2,7 @@
 // Manrope for headings, Source Sans 3 for text, OMSAZE Next Rise logo, navy and gold.
 // Fonts, logo and both signatures are embedded in brand-assets.ts, so the PDFs never depend on a
 // network fetch. The Helvetica and fallback-logo path below is only a last resort if decoding fails.
+import './proto-shim.ts'; // must load before fontkit (OMS-DEV-045)
 import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
 import { StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { OMSAZE_LOGO_PNG_BASE64 } from './brand.ts';

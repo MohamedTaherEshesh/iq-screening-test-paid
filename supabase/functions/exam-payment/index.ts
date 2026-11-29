@@ -150,8 +150,10 @@ Deno.serve(async (req) => {
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       let certBytes: Uint8Array;
+      let verify: {code?: string; url?: string} = {};
       try {
         const v = await certificateVerification(db, b.testId as string, session);
+        verify = {code: v.code, url: v.url};
         certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
@@ -159,6 +161,7 @@ Deno.serve(async (req) => {
           email, name, runId: String(b.testId), correct, total, attempted, skipped,
           submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
           domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+          verifyCode: verify.code, verifyUrl: verify.url,
         });
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');

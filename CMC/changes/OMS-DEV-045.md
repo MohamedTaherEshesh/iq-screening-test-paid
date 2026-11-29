@@ -1,0 +1,30 @@
+# OMS-DEV-045: Language-specific certificate signature and scan-safe QR
+
+Status: BUILT on DEV branch feature/oms-dev-063-045-report-cert, AI tests passed 2026-11-29. Waiting for: owner deploys exam-payment and exam-payment-webhook from this branch, then owner human test (scan with a phone, open an Arabic and an English certificate). Nothing deployed, no database change.
+
+## History
+- 2026-11-27 (ChatGPT/Codex, commits dbbc4dd + 09ffb47 on fix/oms-dev-certificate-qr): one signature per language (EN certificate = EN signature, AR = AR signature) and a 4-module white quiet zone around the QR.
+- 2026-11-29 independent UAT (OMSAZE Independent AI UAT Results, row OMS-DEV-045): AI FAIL. The Arabic certificate threw `TypeError: this.shaper.plan is not a function` at certificate.ts:92 in default Deno.
+
+## Root cause and fix (2026-11-29, Claude)
+Deno 2 removed `Object.prototype.__proto__`. @pdf-lib/fontkit builds its class inheritance with `subClass.__proto__ = superClass`, so the Arabic shaper loses its `plan()` method and every Arabic PDF fails. New file `_shared/proto-shim.ts` restores the standard accessor (as in Node and browsers) and is imported in omsaze-pdf-brand.ts before fontkit. Same file in both functions.
+
+## Value added
+Arabic certificates and reports render on any Deno version, including future Supabase Edge runtime upgrades; QR codes scan reliably; no duplicate signature.
+
+## Impacted areas
+Edge functions exam-payment and exam-payment-webhook: _shared/proto-shim.ts (new), _shared/omsaze-pdf-brand.ts (one import line), _shared/certificate.ts (from 09ffb47, unchanged today).
+
+## Rollback
+Redeploy both functions from fix/oms-dev-certificate-qr (e63eeef) or the previous deployed branch. The shim has no data effect.
+
+## Test script
+`bash CMC/tests/OMS-DEV-045-063.sh` (plain Deno, no --unsafe-proto, no network except npm, no DB, no mail).
+AI results 2026-11-29: 34/34 PASS.
+1. EN and AR certificate render from both functions' copies: 4/4 PASS.
+2. Only the matching signature is placed (EN 700x273, AR 700x414): 4/4 PASS.
+3. QR on every certificate and report decodes to the verify URL: 12/12 PASS (jsQR on 150 dpi renders).
+Owner (human) after deploy:
+4. Pay or resend a staging exam in English and in Arabic; open both certificates; one signature each.
+5. Scan the QR with a phone; verify.html shows the same code as printed.
+6. Resend the same exam: the code on the certificate does not change.
