@@ -131,10 +131,11 @@ test('browser rejects sessions that do not match their own policy', () => {
   for (const k of ['b1','b2','b3','b4','b5']) assert.throws(()=>vm.runInContext(`validateSession(${k})`, c), undefined, k);
 });
 
-test('page shows no count or time until the server says so (nothing hard-coded)', () => {
-  const c = clientContext('university-cognitive-skills');
-  assert.equal(vm.runInContext('QN()', c), 0);
-  vm.runInContext("SETTINGS={questionCount:70,durationSeconds:6300,sections:['numerical','analytical','visual','spatial','logical','linguistic','creative'],active:true}", c);
-  assert.equal(vm.runInContext('QN()', c), 70);
-  assert.equal(vm.runInContext('examDomains().length', c), 7);
+test('page shows the server settings; engine defaults only when settings cannot be read', () => {
+  const c = clientContext('university-cognitive-skills'); // no network here: settings cannot be read
+  assert.equal(vm.runInContext('QN()', c), 70);            // same default the engine falls back to
+  assert.equal(vm.runInContext('SETTINGS.version', c), null);
+  vm.runInContext("SETTINGS={questionCount:60,durationSeconds:3000,sections:['numerical','analytical','visual','spatial','logical','linguistic'],active:true,version:4}", c);
+  assert.equal(vm.runInContext('QN()', c), 60);
+  assert.equal(vm.runInContext('examDomains().length', c), 6);
 });
