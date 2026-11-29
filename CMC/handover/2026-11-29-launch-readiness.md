@@ -7,7 +7,7 @@ For ChatGPT Codex and the owner. Claude covered while Codex was out of credit. N
 | Branch | Head | Owner of files | Content |
 |---|---|---|---|
 | fix/oms-university-launch-readiness | 4fd3d32 | Claude (this handover) | OMS-MND-261129-10 and -11: university-challenge, university-client.js, tests |
-| feature/oms-dev-063-045-report-cert | e8777e8 | Claude, certificate thread | OMS-DEV-045 Arabic certificate, OMS-DEV-063 15-page report, report ID + QR, 80-question totals |
+| feature/oms-dev-063-045-report-cert | d56980d | Claude, certificate thread | OMS-DEV-045 Arabic certificate, OMS-DEV-063 15-page report, report ID + QR, 80-question totals, MRS naming in PDFs and emails |
 | fix/oms-dev-certificate-qr / fix/oms-release-report-safety-20261129 | e63eeef | Codex | base of both branches above (unchanged) |
 
 Register: /mnt/project-files/omsaze/OMSAZE_114_Register_2026-11-29.xlsx (Dashboard, Register, Launch fixes, Question bank).
@@ -72,3 +72,7 @@ tests/university-client.test.mjs was already failing (3/3) before these changes 
 - Two certificate systems now exist (Codex issue-certificate vs exam-payment certificate). Owner decision needed: one authoritative path. Claude recommends exam-payment for launch.
 - No Codex branch has an 80-question IQ configuration.
 - 29 Nov 20:34Z: certificate thread head e8777e8 fixes the Paymob 'USD10' label and the quote default-exam fallback (OMS-DEV-036 record).
+- 29 Nov 20:50Z: OMS-MND-261129-13 (owner request 20:44Z) customer-facing "IQ" -> "MindProof Reasoning Score (MRS)", EN/AR, branding only.
+  MindProof web 4c231f2 (13/13 checks; hosted preview mindproof-staging-3gjxe1nlm-distressed-units.vercel.app verified: exam page title/label and verify page show MRS);
+  report/certificate/emails d56980d on feature/oms-dev-063-045-report-cert (38/38; Arabic bracket mirroring fixed) -> deploy exam-payment(+webhook) from d56980d;
+  corporate site PR #40 to develop (10/10; preview omsaze-corporate-navy-preview-22mtb7c7j-distressed-units.vercel.app verified). Not changed: exam names stored in the DB service catalog (needs approved SQL).
