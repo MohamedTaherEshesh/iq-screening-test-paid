@@ -50,3 +50,16 @@ Deno.test('CBE page reader (synthetic page: the real page refused automated read
   if (!refused) throw new Error('block page accepted');
   if (!plausible(47.5, 47.0) || plausible(60, 47) || plausible(0, null)) throw new Error('plausible');
 });
+Deno.test('OMS-MND-261130-07 cross-check: EUR-based rows give derived USD/EGP and SAR/EGP; gap in percent', async () => {
+  const { parseMirror, crossCheckGap } = await import('../supabase/functions/commerce-admin/cbe.ts');
+  // shape and values as served by api.frankfurter.dev/v2/providers/cbe/rates on 30 Nov 2026 (CBE table of 26 Nov)
+  const rows = [{ date: '2026-11-26', base: 'EUR', quote: 'EGP', rate: 60.17075 }, { date: '2026-11-26', base: 'EUR', quote: 'USD', rate: 1.0972 },
+    { date: '2026-11-26', base: 'EUR', quote: 'SAR', rate: 4.1156 }, { date: '2026-11-26', base: 'EUR', quote: 'EUR', rate: 1 }];
+  const m = parseMirror(rows);
+  if (m.date !== '2026-11-26' || Math.abs(m.usdEgp - 54.8403) > 0.001 || Math.abs((m.sarEgp ?? 0) - 14.6202) > 0.001) throw new Error(JSON.stringify(m));
+  if (crossCheckGap(55.94, 54.84) !== 2.01 || crossCheckGap(54.84, 54.84) !== 0) throw new Error('gap');
+  let bad = 0;
+  for (const r of [{}, [], [{ date: '2026-11-26', base: 'EUR', quote: 'EGP', rate: 60 }], [{ date: 'x', base: 'EUR', quote: 'EGP', rate: 60 }, { date: 'x', base: 'EUR', quote: 'USD', rate: 1 }],
+    [{ date: '2026-11-26', base: 'EUR', quote: 'EGP', rate: 60 }, { date: '2026-11-25', base: 'EUR', quote: 'USD', rate: 1 }]]) { try { parseMirror(r); } catch { bad++; } }
+  if (bad !== 5) throw new Error('accepted a bad answer');
+});
