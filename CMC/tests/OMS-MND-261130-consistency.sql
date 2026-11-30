@@ -77,6 +77,8 @@ do $$
 declare A uuid := 'aaaaaaaa-0000-0000-0000-000000000001'; c1 uuid := gen_random_uuid(); t1 uuid := gen_random_uuid();
         ov jsonb; row jsonb; q jsonb; r jsonb; lvl text; n int := 0;
 begin
+  if public.commerce_policy_get('checkout_engine') #>> '{}' <> 'legacy' then raise exception 'engine must start as legacy'; end if;
+  perform public.commerce_policy_set('checkout_engine', '"quotes"', 'admin');
   perform public.fx_rate_record('USD','EGP',54.84,'sell','CBE-manual','https://www.cbe.org.eg', now()-interval '2 hours','admin');
   perform public.fx_rate_record('SAR','EGP',14.62,'sell','CBE-manual','https://www.cbe.org.eg', now()-interval '2 hours','admin');
   perform public.commerce_price_set('corporate_default', null, 'university-iq-preparation', 1200, 'USD', 'admin');

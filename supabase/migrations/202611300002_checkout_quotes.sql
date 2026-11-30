@@ -21,7 +21,9 @@ create unique index if not exists exam_payments_quote_uq on public.exam_payments
 alter table public.exam_payments add column if not exists report_email_attempts int not null default 0;
 alter table public.exam_payments add column if not exists report_email_error text;
 
-insert into public.commerce_policy (key, value) values ('checkout_engine', '"quotes"') on conflict (key) do nothing;
+-- Starts as 'legacy' so checkout keeps working while exam-payment is redeployed and the first CBE rate is recorded.
+-- The administrator switches it to 'quotes' in the admin card (Rules) when both are done.
+insert into public.commerce_policy (key, value) values ('checkout_engine', '"legacy"') on conflict (key) do nothing;
 
 -- policy setter learns the new key (same body as 202611300001 plus one line)
 create or replace function public.commerce_policy_set(p_key text, p_value jsonb, p_by text) returns jsonb

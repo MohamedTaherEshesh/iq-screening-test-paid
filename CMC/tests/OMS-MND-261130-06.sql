@@ -80,6 +80,8 @@ begin
   insert into public.university_challenge_sessions (id, exam_tag, candidate_id, submitted, result) values
     (t1,'university-iq-preparation',c1,true,'{"correct":50}'), (t2,'university-iq-preparation',c2,true,'{"correct":40}'),
     (t3,'university-iq-preparation',c1,true,'{"correct":30}'), (t4,'university-iq-preparation',c2,false,null);
+  if public.commerce_policy_get('checkout_engine') #>> '{}' <> 'legacy' then raise exception 'engine must start as legacy'; end if;
+  perform public.commerce_policy_set('checkout_engine', '"quotes"', 'admin');
   perform public.fx_rate_record('USD','EGP',47.50,'sell','CBE-manual','https://www.cbe.org.eg', now()-interval '2 hours','admin');
   pr := public.promotion_save('{"name":"First 1","segment":"individual","discount_percent":50,"promo_type":"quantity","max_quantity":1}', 'admin');
 
