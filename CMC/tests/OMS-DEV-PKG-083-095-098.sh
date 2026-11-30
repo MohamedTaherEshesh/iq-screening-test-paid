@@ -7,9 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PSQL=${PSQL:-psql}
-DB=omsaze_q2c_$$
+DB=${KEEP_DB:-omsaze_q2c_$$}   # KEEP_DB=<name>: build the chain + 083/095/098 and keep it for the UI end-to-end (no tests, no rollback)
 TMP=$(mktemp -d)
-cleanup() { $PSQL -d postgres -qc "drop database if exists $DB" >/dev/null 2>&1 || true; $PSQL -d postgres -qc "drop database if exists ${DB}_d" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
+cleanup() { [ -n "${KEEP_DB:-}" ] && { rm -rf "$TMP"; return; }; $PSQL -d postgres -qc "drop database if exists $DB" >/dev/null 2>&1 || true; $PSQL -d postgres -qc "drop database if exists ${DB}_d" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 git show d7143e3:supabase/migrations/202611270009_service_role_grants_exam_prices.sql > "$TMP/u09.sql" 2>/dev/null \
   || git show origin/feature/corporate-services~2:supabase/migrations/202611270009_service_role_grants_exam_prices.sql > "$TMP/u09.sql"
@@ -54,6 +54,7 @@ for f in 202611300020_sr_acknowledgment 202611300021_corporate_paymob_checkout 2
   [ -f supabase/migrations/$f.sql ] || continue
   run -f supabase/migrations/$f.sql 2>&1 | grep -E "applied|ERROR" | sed 's/^.*NOTICE: *//'
 done
+[ -n "${KEEP_DB:-}" ] && { echo "kept database $DB for the UI end-to-end"; exit 0; }
 # one session: 098 uses the documents and helper functions of the 083/095 test
 run -f CMC/tests/OMS-DEV-083-095.sql -f CMC/tests/OMS-DEV-098.sql 2>&1 | grep -oE "NOTICE:  (PASS|NOTE|SETUP).*|ERROR:.*|ALL OMS-DEV-.*PASSED" | sed 's/^NOTICE:  //'
 # ---- OMS-DEV-095 concurrency (separate sessions) ----
