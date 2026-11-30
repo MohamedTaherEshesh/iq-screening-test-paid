@@ -13,6 +13,8 @@ do $$ declare t text; begin
     end if;
   end loop;
 end $$;
+-- 202611300012 must be rolled back first; this guard stops a half rollback.
+do $$ begin if to_regclass('public.corporate_email_outbox') is not null then raise exception 'Run 202611300012_rollback.sql first'; end if; end $$;
 drop view if exists public.corporate_receivables;
 drop function if exists public.corporate_q2c_view(text), public.corporate_document(text,text,text,int), public.q2c_document(text,text,int),
   public.q2c_admin_overview(), public.q2c_reminder_done(bigint,boolean,text,text), public.q2c_reminder_claim(int), public.q2c_reminders_enqueue(date),

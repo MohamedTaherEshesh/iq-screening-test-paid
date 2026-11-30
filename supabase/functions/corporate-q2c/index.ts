@@ -1,7 +1,9 @@
 // OMS-DEV-084..094, 099, 100: corporate quotation-to-cash API.
 //  * Administrator actions: the admin's 30-minute token from admin-analytics (header x-omsaze-admin-token), DEV and Preview only.
 //  * Company actions: the company admin session token from the email-code sign-in (header x-omsaze-company-token).
-//  * Daily job (expire quotations, queue and send reminders): header x-omsaze-cron-secret = secret Q2C_CRON_SECRET.
+//  * Scheduled jobs: header x-omsaze-cron-secret = secret Q2C_CRON_SECRET (pg_cron, 202611300013).
+//      body {"job":"daily"}    expire quotations, queue and send reminders, then deliver emails and ERP messages
+//      body {"job":"delivery"} deliver due quotation/invoice emails and ERP messages (retries), every 15 minutes
 // The database does every check and every amount; this function validates shapes, stores PO files and renders PDFs.
 // Deploy (owner, after the database file is applied):
 //   npx supabase functions deploy corporate-q2c --project-ref cbklbucvidcutshhmwjy --no-verify-jwt
@@ -10,6 +12,7 @@ import { resolveVerificationSecret, verificationHash } from './_shared/email-ver
 import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
 import { Bad, counterInput, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, quoteNo, reference, reminderMail, revision, safeName, sha256Hex, sniffMime, text } from './validate.ts';
 import { money, q2cPdf } from './q2c-pdf.ts';
+import { deliverErp, Deps, sendDocumentEmails, Settings } from './delivery.ts';
 
 const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const PO_BUCKET = 'corporate-po';
@@ -62,11 +65,27 @@ Deno.serve(async (req: Request) => {
         'cache-control': 'no-store', vary: 'origin', ...cors } });
     };
 
-    // ---------------- daily job (no browser)
+    // ---------------- delivery workers (emails with PDF, ERP) shared by the jobs and the admin "send now" button
+    const rawRpc = async (fn: string, args: Record<string, unknown>) => {
+      const { data, error } = await sb.rpc(fn, args);
+      if (error) throw new Error(String(error.message ?? 'database error'));
+      return data;
+    };
+    const deliver = async () => {
+      const deps: Deps = { rpc: rawRpc, fetch, env: (n) => Deno.env.get(n),
+        pdf: async (kind, no, rev) => { const doc = await rawRpc('q2c_document', { p_kind: kind, p_no: no, p_revision: rev }); return { doc, bytes: await q2cPdf(doc) }; } };
+      const s = (await rawRpc('q2c_settings_get', {})) as Settings;
+      return { email: await sendDocumentEmails(deps, s, money), erp: await deliverErp(deps, s) };
+    };
+
+    // ---------------- scheduled jobs (no browser)
     const cron = req.headers.get('x-omsaze-cron-secret');
     if (cron !== null) {
       const secret = Deno.env.get('Q2C_CRON_SECRET') ?? '';
       if (secret.length < 32 || !timingSafeEqual(cron, secret)) return reply({ error: 'Not allowed' }, 401);
+      const job = await req.json().then((j) => j?.job).catch(() => 'daily');
+      if (job === 'delivery') return reply({ job, ...(await deliver()) });
+      if (job !== 'daily') return reply({ error: 'Unknown job' }, 400);
       const expired = await rpc('q2c_expire_quotations', {});
       const queued = await rpc('q2c_reminders_enqueue', { p_today: null });
       const claimed = (await rpc('q2c_reminder_claim', { p_limit: 25 })) as Record<string, any>[];
@@ -91,7 +110,7 @@ Deno.serve(async (req: Request) => {
         await rpc('q2c_reminder_done', { p_id: r.reminder_id, p_ok: ok, p_provider_id: providerId, p_error: err });
         ok ? sent++ : failed++;
       }
-      return reply({ expired, queued, claimed: claimed.length, sent, failed });
+      return reply({ job, expired, reminders: { queued, claimed: claimed.length, sent, failed }, ...(await deliver()) });
     }
 
     if (!browser) return reply({ error: 'Origin not permitted' }, 403);
@@ -195,6 +214,14 @@ Deno.serve(async (req: Request) => {
         if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Bad('Promised date must be YYYY-MM-DD');
         return reply(await rpc('q2c_collection_note', { p_invoice_no: invoiceNo(b.invoice_no), p_note: text(b.note, 2000, 'Note'), p_promised_date: d, p_by: by }));
       }
+      case 'delivery': return reply(await rpc('q2c_delivery_overview', {}));
+      case 'deliverNow': return reply(await deliver());
+      case 'settingsSet': {
+        if (!b.settings || typeof b.settings !== 'object' || Array.isArray(b.settings)) throw new Bad('Settings must be an object');
+        return reply(await rpc('q2c_settings_set', { p: b.settings, p_by: by }));
+      }
+      case 'emailRequeue': return reply(await rpc('q2c_email_requeue', { p_id: id(b.id, 'Email'), p_by: by, p_to_email: text(b.to_email, 200, 'Email address', false) }));
+      case 'erpRequeue': return reply(await rpc('q2c_erp_requeue', { p_id: id(b.id, 'ERP message'), p_by: by }));
       case 'pdf': {
         const kind = b.kind === 'invoice' ? 'invoice' : 'quotation';
         return await pdfReply(await rpc('q2c_document', { p_kind: kind, p_no: kind === 'invoice' ? invoiceNo(b.no) : quoteNo(b.no),

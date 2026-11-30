@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 PSQL=${PSQL:-psql}
 DB=omsaze_q2c_$$
 TMP=$(mktemp -d)
-cleanup() { $PSQL -d postgres -qc "drop database if exists $DB" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
+cleanup() { $PSQL -d postgres -qc "drop database if exists $DB" >/dev/null 2>&1 || true; $PSQL -d postgres -qc "drop database if exists ${DB}_d" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 git show d7143e3:supabase/migrations/202611270009_service_role_grants_exam_prices.sql > "$TMP/u09.sql" 2>/dev/null \
   || git show origin/feature/corporate-services~2:supabase/migrations/202611270009_service_role_grants_exam_prices.sql > "$TMP/u09.sql"
@@ -42,8 +42,12 @@ for f in "$TMP/base.sql" supabase/migrations/202611260006_exam_price_variables.s
   run -f "$f" >/dev/null 2>&1 || { echo "FAIL chain at $f"; run -f "$f" 2>&1 | grep ERROR | head -3; exit 1; }
 done
 echo "chain built: 12 migrations up to 202611300001"
+$PSQL -d postgres -qc "create database ${DB}_d template $DB" >/dev/null   # clean copy for the delivery integration test
 run -f supabase/migrations/202611300010_corporate_quote_to_cash.sql 2>&1 | grep -E "applied|ERROR" | sed 's/^ *//'
 run -f CMC/tests/OMS-DEV-084-100-q2c.sql 2>&1 | grep -oE "NOTICE:  (PASS|SETUP).*|ERROR:.*|ALL Q2C TESTS PASSED" | sed 's/^NOTICE:  //'
+# round 2: quotation/invoice emails, ERP destinations (202611300012)
+run -f supabase/migrations/202611300012_q2c_delivery.sql 2>&1 | grep -E "applied|ERROR" | sed 's/^.*NOTICE: *//'
+run -f CMC/tests/OMS-Q2C-delivery.sql 2>&1 | grep -oE "NOTICE:  (PASS|SETUP).*|ERROR:.*|ALL Q2C DELIVERY DB TESTS PASSED" | sed 's/^NOTICE:  //'
 
 # ---- concurrency (separate sessions; the database test above left one sent quotation family to reuse) ----
 prep() { run -tA -c "$1" | tail -1; }
@@ -80,6 +84,37 @@ wait
 R1=$(grep -E '^[0-9]+$' "$TMP/r1" | head -1); R2=$(grep -E '^[0-9]+$' "$TMP/r2" | head -1)
 if [ "$((R1 + R2))" = "1" ]; then echo "PASS C3 two reminder workers at once: claims $R1 + $R2 = 1 (no duplicate email)"
 else echo "FAIL C3 $R1 $R2"; exit 1; fi
+
+# delivery integration: real database + real PDFs + the edge function's delivery workers (fake HTTP receivers)
+for f in supabase/migrations/202611300010_corporate_quote_to_cash.sql supabase/migrations/202611300012_q2c_delivery.sql CMC/tests/OMS-Q2C-delivery-fixture.sql; do
+  $PSQL -d ${DB}_d -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || { echo "FAIL delivery fixture at $f"; $PSQL -d ${DB}_d -q -f "$f" 2>&1 | grep ERROR | head -3; exit 1; }
+done
+if command -v deno >/dev/null && [ -n "${PGURL:-}" ]; then
+  NO_COLOR=1 Q2C_TEST_PG="${PGURL%/}/${DB}_d" deno test -A --no-check tests/q2c-delivery.test.ts 2>&1 | grep -E "^(ok|FAILED)|passed|failed|integration:|error" | sed 's/^/  /' | tee "$TMP/deno"
+  grep -q "integration: real DB.* ok" "$TMP/deno" && grep -q "| 0 failed" "$TMP/deno" && echo "PASS delivery integration (real DB, real PDFs, Resend and ERP receivers)" || { echo "FAIL delivery integration"; exit 1; }
+else echo "SKIP delivery integration (set PGURL=postgres://user@host:port and install deno)"; fi
+
+# C4: two email workers at the same moment -> each email claimed once (no duplicate mail)
+prep "update public.corporate_email_outbox set status = 'cancelled' where status in ('queued','failed')" >/dev/null
+prep "insert into public.corporate_email_outbox (kind, doc_no, invoice_no, company_id, to_email) select 'invoice_issued', 'C4-' || g, 'INV-C4', (select id from public.corporate_accounts limit 1), 'c4@t.example' from generate_series(1,6) g" >/dev/null
+( run -tA -c "begin; select count(*) from public.q2c_email_claim(4); select pg_sleep(2); commit;" > "$TMP/e1" 2>&1 || true ) &
+sleep 0.5
+run -tA -c "select count(*) from public.q2c_email_claim(4)" > "$TMP/e2" 2>&1 || true
+wait
+E1=$(grep -E '^[0-9]+$' "$TMP/e1" | head -1); E2=$(grep -E '^[0-9]+$' "$TMP/e2" | head -1)
+DUP=$(prep "select count(*) from public.corporate_email_outbox where doc_no like 'C4-%' and attempts > 1")
+if [ "$((E1 + E2))" = "6" ] && [ "$DUP" = "0" ]; then echo "PASS C4 two email workers at once: claims $E1 + $E2 = 6 emails (limit 4 each), none claimed twice"
+else echo "FAIL C4 $E1 $E2 dup=$DUP"; exit 1; fi
+
+# ---- rollback 202611300012 (must run before 202611300010's) ----
+if run -c "select 1" -f supabase/migrations/202611300010_rollback.sql >/dev/null 2>"$TMP/rbo"; then echo "FAIL 010 rollback ran before 012 rollback"; exit 1; fi
+grep -q "Run 202611300012_rollback.sql first" "$TMP/rbo" && echo "PASS rollback order guard: 010 rollback refuses while 012 objects exist"
+run -f supabase/migrations/202611300012_rollback.sql >/dev/null 2>&1
+R12=$(prep "select (to_regclass('public.corporate_email_outbox') is null)::text || '/' || (to_regclass('public.cmc_backup_q2c_delivery_corporate_email_outbox') is not null)::text
+            || '/' || (select count(*) from information_schema.columns where table_name = 'corporate_erp_outbox' and column_name in ('next_attempt_at','destination'))
+            || '/' || (select count(*) from pg_proc where proname = 'q2c_erp_done' and pronargs = 4)")
+if [ "$R12" = "true/true/0/1" ]; then echo "PASS rollback 012: email outbox and settings removed, backups kept, ERP outbox and worker functions back to 202611300010"
+else echo "FAIL rollback 012 $R12"; exit 1; fi
 
 # ---- rollback ----
 run -f supabase/migrations/202611300010_rollback.sql >/dev/null 2>&1
