@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
 const OUT = process.env.OUT || '/tmp/q2c-e2e'; fs.mkdirSync(OUT, { recursive: true });
 const db = new Client({ connectionString: process.env.PGURL }); await db.connect();
 const one = async (sql, args = []) => (await db.query(sql, args)).rows[0]?.r;
+const DELIVERED = [];
 const log = []; const step = (s) => { log.push(s); console.log(s); };
 
 // ---- seed: one active company with a session, Manager prices, CBE rate, one request
@@ -63,6 +64,16 @@ async function api(body, h, raw) {
     case 'invoiceVoid': return one(`select public.q2c_invoice_void($1,$2,$3) r`, [b.invoice_no, b.reason, BY]);
     case 'collectionNote': return one(`select public.q2c_collection_note($1,$2,$3,$4) r`, [b.invoice_no, b.note, b.promised_date ?? null, BY]);
     case 'pdf': return { __pdf: await pdf(await one(`select public.q2c_document($1,$2,$3) r`, [b.kind, b.no, b.revision ?? null])) };
+    // round 2 delivery (202611300012): same calls as corporate-q2c; "send now" runs the real delivery workers via Deno
+    case 'delivery': return one(`select public.q2c_delivery_overview() r`);
+    case 'settingsSet': return one(`select public.q2c_settings_set($1::jsonb,$2) r`, [JSON.stringify(b.settings), BY]);
+    case 'emailRequeue': return one(`select public.q2c_email_requeue($1,$2,$3) r`, [b.id, BY, b.to_email ?? null]);
+    case 'erpRequeue': return one(`select public.q2c_erp_requeue($1,$2) r`, [b.id, BY]);
+    case 'deliverNow': {
+      const raw = execFileSync('deno', ['run', '-A', new URL('./q2c-deliver-cli.ts', import.meta.url).pathname], { env: { ...process.env, NO_COLOR: '1' }, maxBuffer: 1 << 24 }).toString().trim();
+      const r = JSON.parse(raw.split('\n').pop());
+      DELIVERED.push(...r.mails); return { email: r.email, erp: r.erp };
+    }
   }
   throw new Error('Unknown action');
 }
@@ -160,6 +171,27 @@ await expectDb(`select status r from public.corporate_service_requests where ref
 await company.goto(C); await company.waitForSelector('#q2cApp table'); await shot(company, '08-company-paid-invoice-and-balance');
 await company.evaluate(() => { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }); await company.waitForTimeout(300); await shot(company, '09-company-arabic');
 await company.setViewportSize({ width: 390, height: 844 }); await shot(company, '10-company-phone');
+// round 2: delivery section, send now (real workers, fake Resend), settings validation, resend
+await admin.goto(A); await admin.waitForSelector('[data-act=deliverNow]');
+const queued = await one(`select count(*)::int r from public.corporate_email_outbox where status = 'queued'`);
+await admin.click('[data-act=deliverNow]'); await admin.waitForSelector('.form-status.ok');
+const sentNote = await admin.textContent('.form-status.ok');
+const mailRows = await one(`select string_agg(doc_no || ':' || status, ',' order by id) r from public.corporate_email_outbox`);
+if (!/Emails: \d+ sent/.test(sentNote) || DELIVERED.length !== (mailRows.match(/:sent/g) || []).length || !DELIVERED.every((m) => /\.pdf$/.test(m.attachment) && m.bytes > 1000) || /queued|failed/.test(mailRows)) throw new Error('send now: ' + sentNote + ' / ' + mailRows);
+step(`PASS UI 086/094 email: ${DELIVERED.length} of ${queued} queued emails sent with the PDF attached (${DELIVERED.map((m) => m.attachment + ' to ' + m.to[0]).join('; ')}); outdated revision not sent: ${mailRows.split(',').filter((x) => x.endsWith(':cancelled')).join(', ') || 'none'}`);
+const erpRows = await one(`select string_agg(kind || ':' || status || ':' || coalesce(erp_ref, ''), ',' order by id) r from public.corporate_erp_outbox`);
+if (!/^(\w+:sent:OMSAZE:SRQ-[^,]+,?)+$/.test(erpRows)) throw new Error('erp: ' + erpRows);
+step('PASS UI 093 ERP: invoice and payments posted to the internal OMSAZE records (' + erpRows.split(',').length + ' messages)');
+await admin.click('[data-act=settings]'); await admin.waitForSelector('#q2cDialog[open]');
+await admin.selectOption('#q2cDlgForm select[name=mode]', 'webhook'); await admin.fill('#q2cDlgForm input[name=url]', 'https://10.0.0.5/erp');
+await admin.click('#q2cDlgForm button[value=ok]'); await admin.waitForSelector('#q2cDlgForm .form-status.err');
+const refused = (await admin.textContent('#q2cDlgForm .form-status.err')).trim();
+await admin.fill('#q2cDlgForm input[name=url]', 'https://erp.example.com/omsaze'); await admin.click('#q2cDlgForm button[value=ok]');
+await admin.waitForSelector('#q2cDialog:not([open])', { state: 'attached' }); await admin.waitForSelector('.form-status.ok');
+await expectDb(`select erp_mode || ' ' || erp_url r from public.corporate_q2c_settings where $1::text is not null`, 'webhook https://erp.example.com/omsaze', 'UI 093 ERP destination set to an external https ERP; a private address was refused first ("' + refused + '")');
+await admin.click('[data-act=emailRequeue]'); await dialog(() => admin.fill('#q2cDlgForm input[name=to]', 'finance@nile-e2e.example'));
+await expectDb(`select status || ' ' || to_email r from public.corporate_email_outbox where $1::text is not null and status = 'queued'`, 'queued finance@nile-e2e.example', 'UI resend: admin queues an email again to a corrected address');
+await admin.waitForTimeout(200); await shot(admin, '11-admin-delivery');
 if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
 step('PASS no JavaScript errors on either page');
 fs.writeFileSync(`${OUT}/ui-e2e.txt`, log.join('\n') + '\nALL UI END-TO-END STEPS PASSED\n');
