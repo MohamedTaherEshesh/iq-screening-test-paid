@@ -1025,6 +1025,9 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
+-- the edge function needs the company id for the PO storage folder (po/<company id>/...): service_role only
+grant execute on function public.corporate_company_for_token(text) to service_role;
+
 select 'OMS-DEV-084..100 quote-to-cash applied' as result,
        (select count(*) from pg_proc where proname like 'q2c\_%' or proname in ('corporate_clarification_answer','corporate_quote_counter','corporate_quote_accept',
           'corporate_quote_decline','corporate_po_submit','corporate_document','corporate_q2c_view')) as functions;

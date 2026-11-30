@@ -307,10 +307,12 @@ do $$ begin
   assert has_function_privilege('service_role', 'public.q2c_quote_create(text,jsonb,text)', 'execute')
      and has_function_privilege('service_role', 'public.q2c_reminder_claim(int)', 'execute')
      and has_function_privilege('service_role', 'public.corporate_po_submit(text,text,jsonb)', 'execute'), 'SEC-4 service_role keeps execute';
+  assert has_function_privilege('service_role', 'public.corporate_company_for_token(text)', 'execute')
+     and not has_function_privilege('anon', 'public.corporate_company_for_token(text)', 'execute'), 'SEC-4b service_role (not anon) resolves a company token for the PO folder';
   assert has_function_privilege('anon', 'public.corporate_quote_accept(text,text,int,text,text)', 'execute'), 'SEC-5 company functions callable with a session token';
   assert not has_table_privilege('anon', 'public.corporate_invoices', 'select') and not has_table_privilege('authenticated', 'public.corporate_quotations', 'select'), 'SEC-6 tables closed to anon/authenticated';
   assert (select bool_and(relrowsecurity) from pg_class where relname in ('corporate_quotations','corporate_invoices','corporate_purchase_orders','corporate_agreed_prices','corporate_invoice_reminders')), 'SEC-7 RLS on';
-  raise notice 'PASS security (7 checks)';
+  raise notice 'PASS security (8 checks)';
 end $$;
 set role service_role;
 do $$ begin

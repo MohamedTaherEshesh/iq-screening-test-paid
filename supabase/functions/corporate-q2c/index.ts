@@ -1,0 +1,210 @@
+// OMS-DEV-084..094, 099, 100: corporate quotation-to-cash API.
+//  * Administrator actions: the admin's 30-minute token from admin-analytics (header x-omsaze-admin-token), DEV and Preview only.
+//  * Company actions: the company admin session token from the email-code sign-in (header x-omsaze-company-token).
+//  * Daily job (expire quotations, queue and send reminders): header x-omsaze-cron-secret = secret Q2C_CRON_SECRET.
+// The database does every check and every amount; this function validates shapes, stores PO files and renders PDFs.
+// Deploy (owner, after the database file is applied):
+//   npx supabase functions deploy corporate-q2c --project-ref cbklbucvidcutshhmwjy --no-verify-jwt
+import { requireStaging, stagingDb, timingSafeEqual } from './_shared/staging-db.ts';
+import { resolveVerificationSecret, verificationHash } from './_shared/email-verification.ts';
+import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
+import { Bad, counterInput, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, quoteNo, reference, reminderMail, revision, safeName, sha256Hex, sniffMime, text } from './validate.ts';
+import { money, q2cPdf } from './q2c-pdf.ts';
+
+const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
+const PO_BUCKET = 'corporate-po';
+const unb64 = (s: string) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+
+async function adminOk(raw: string | null): Promise<boolean> {
+  if (!raw || raw.length > 600) return false;
+  const [encoded, sig, ...extra] = raw.split('.');
+  if (extra.length || !encoded || !sig) return false;
+  if (!timingSafeEqual(sig, await verificationHash(await resolveVerificationSecret(), TOKEN_SCOPE, encoded))) return false;
+  try {
+    const p = JSON.parse(unb64(encoded));
+    return p?.v === 1 && p.scope === TOKEN_SCOPE && p.email === ADMIN_EMAIL && Number.isSafeInteger(p.exp) && p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
+
+/** Refusals written for people pass through; anything else becomes a generic message. */
+export function friendly(m: string): string {
+  const clean = m.replace(/^.*?ERROR:\s*/, '');
+  if (/required|Unknown|must|cannot|already|only|Only|No |not |Maximum|newer revision|expired|locked|checks failed|more than|is (draft|sent|countered|accepted|declined|withdrawn|expired|paid|void|approved|rejected|submitted)|belong|under review|has payments|Exchange rate|questions|enabled|range|between|whole minor/.test(clean)) return clean;
+  return 'The action could not be completed.';
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get('origin') ?? '';
+  const browser = ALLOWED_ORIGINS.has(origin);
+  const cors: Record<string, string> = browser ? {
+    'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'content-type,x-omsaze-admin-token,x-omsaze-company-token', 'access-control-max-age': '600',
+    'access-control-expose-headers': 'content-disposition',
+  } : {};
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...cors },
+  });
+  if (req.method === 'OPTIONS') return new Response(null, { status: browser ? 204 : 403, headers: cors });
+  if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
+
+  try {
+    requireStaging();
+    const sb = stagingDb();
+    const rpc = async (fn: string, args: Record<string, unknown>) => {
+      const { data, error } = await sb.rpc(fn, args);
+      if (error) throw new Bad(friendly(String(error.message ?? '')));
+      return data;
+    };
+    const pdfReply = async (doc: Record<string, any>) => {
+      const bytes = await q2cPdf(doc);
+      const no = doc.kind === 'quotation' ? `${doc.quotation.quote_no}-R${doc.quotation.revision}` : doc.invoice.invoice_no;
+      return new Response(bytes as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="OMSAZE-${no}.pdf"`,
+        'cache-control': 'no-store', vary: 'origin', ...cors } });
+    };
+
+    // ---------------- daily job (no browser)
+    const cron = req.headers.get('x-omsaze-cron-secret');
+    if (cron !== null) {
+      const secret = Deno.env.get('Q2C_CRON_SECRET') ?? '';
+      if (secret.length < 32 || !timingSafeEqual(cron, secret)) return reply({ error: 'Not allowed' }, 401);
+      const expired = await rpc('q2c_expire_quotations', {});
+      const queued = await rpc('q2c_reminders_enqueue', { p_today: null });
+      const claimed = (await rpc('q2c_reminder_claim', { p_limit: 25 })) as Record<string, any>[];
+      const key = Deno.env.get('RESEND_API_KEY'); const from = Deno.env.get('OMSAZE_VERIFICATION_FROM');
+      let sent = 0, failed = 0;
+      for (const r of claimed) {
+        let ok = false, providerId: string | null = null, err: string | null = null;
+        try {
+          if (!key || !from) throw new Error('Mail sender is not configured');
+          if (!r.to) throw new Error('No billing email');
+          const m = reminderMail({ stage: r.stage, invoice_no: r.invoice_no, company_name: r.company_name, due_date: String(r.due_date),
+                                   amount: money(r.outstanding_minor, r.currency), language: r.language });
+          const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            // the idempotency key makes a retry after a lost response a no-op at the provider: one mail per invoice and stage
+            headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': `omsaze-q2c-${r.invoice_no}-${r.stage}` },
+            body: JSON.stringify({ from, to: [r.to], subject: m.subject, html: m.html }), signal: AbortSignal.timeout(12000),
+          });
+          ok = res.ok; const j = await res.json().catch(() => ({}));
+          providerId = j?.id ?? null; if (!ok) err = `HTTP ${res.status}`;
+        } catch (e) { err = String((e as Error).message ?? e).slice(0, 300); }
+        await rpc('q2c_reminder_done', { p_id: r.reminder_id, p_ok: ok, p_provider_id: providerId, p_error: err });
+        ok ? sent++ : failed++;
+      }
+      return reply({ expired, queued, claimed: claimed.length, sent, failed });
+    }
+
+    if (!browser) return reply({ error: 'Origin not permitted' }, 403);
+    const companyToken = req.headers.get('x-omsaze-company-token');
+    const ctype = req.headers.get('content-type') ?? '';
+
+    // ---------------- company: purchase order upload (multipart)
+    if (companyToken && ctype.startsWith('multipart/form-data')) {
+      if (Number(req.headers.get('content-length') ?? 0) > PO_MAX_BYTES + 64 * 1024) return reply({ error: 'File is larger than 10 MB' }, 413);
+      if (!/^[0-9a-f]{64}$/.test(companyToken)) return reply({ error: 'Sign-in required or expired.' }, 401);
+      const form = await req.formData();
+      const file = form.get('file');
+      if (!(file instanceof File)) throw new Bad('Attach the purchase order file');
+      if (file.size < 1 || file.size > PO_MAX_BYTES) throw new Bad('File must be up to 10 MB');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const mime = sniffMime(bytes);
+      if (!mime) throw new Bad('Only PDF, PNG or JPEG files are accepted');
+      const fields: Record<string, string> = {};
+      for (const k of ['quote_no', 'po_number', 'po_date', 'amount_minor', 'currency']) fields[k] = String(form.get(k) ?? '');
+      const qn = quoteNo(fields.quote_no);
+      const f = poFields(fields);
+      const cid = await rpc('corporate_company_for_token', { p_token: companyToken });
+      if (!cid) return reply({ error: 'Sign-in required or expired.' }, 401);
+      const path = `po/${cid}/${crypto.randomUUID().slice(0, 8)}-${safeName(file.name)}`;
+      const up = await sb.storage.from(PO_BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
+      if (up.error) throw new Error('storage: ' + up.error.message);
+      try {
+        const res = await rpc('corporate_po_submit', { p_token: companyToken, p_quote_no: qn, p: { ...f, file_path: path, file_name: safeName(file.name),
+          file_mime: mime, file_size: bytes.length, file_sha256: await sha256Hex(bytes) } });
+        return reply(res);
+      } catch (e) { await sb.storage.from(PO_BUCKET).remove([path]); throw e; }
+    }
+
+    const raw = await req.text();
+    if (raw.length > 16384) return reply({ error: 'Request too large' }, 413);
+    let b: Record<string, any>;
+    try { b = raw ? JSON.parse(raw) : {}; } catch { return reply({ error: 'Invalid request' }, 400); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return reply({ error: 'Invalid request' }, 400);
+
+    // ---------------- company actions
+    if (companyToken) {
+      if (!/^[0-9a-f]{64}$/.test(companyToken)) return reply({ error: 'Sign-in required or expired.' }, 401);
+      const t = { p_token: companyToken };
+      switch (b.action) {
+        case 'view': return reply(await rpc('corporate_q2c_view', t));
+        case 'answer': return reply(await rpc('corporate_clarification_answer', { ...t, p_reference: reference(b.reference), p_question: id(b.question, 'Question'), p_answer: text(b.answer, 4000, 'Answer') }));
+        case 'counter': return reply(await rpc('corporate_quote_counter', { ...t, p_quote_no: quoteNo(b.quote_no), p: counterInput(b) }));
+        case 'accept': return reply(await rpc('corporate_quote_accept', { ...t, p_quote_no: quoteNo(b.quote_no), p_revision: revision(b.revision),
+          p_signer_name: text(b.signer_name, 120, 'Name'), p_signer_title: text(b.signer_title, 120, 'Title', false) }));
+        case 'decline': return reply(await rpc('corporate_quote_decline', { ...t, p_quote_no: quoteNo(b.quote_no), p_revision: revision(b.revision), p_reason: text(b.reason, 500, 'Reason', false) }));
+        case 'pdf': {
+          const kind = b.kind === 'invoice' ? 'invoice' : 'quotation';
+          return await pdfReply(await rpc('corporate_document', { ...t, p_kind: kind, p_no: kind === 'invoice' ? invoiceNo(b.no) : quoteNo(b.no),
+            p_revision: b.revision === undefined ? null : revision(b.revision) }));
+        }
+      }
+      return reply({ error: 'Unknown action' }, 400);
+    }
+
+    // ---------------- administrator actions
+    if (!await adminOk(req.headers.get('x-omsaze-admin-token'))) return reply({ error: 'Sign-in required or expired.' }, 401);
+    const by = ADMIN_EMAIL;
+    switch (b.action) {
+      case 'overview': {
+        const ov = await sb.rpc('q2c_admin_overview');
+        if (ov.error) return reply({ available: false, error: 'Quotation-to-cash is not available yet (database change not applied).' }, 503);
+        const audit = await sb.from('corporate_q2c_audit').select('entity,entity_no,action,detail,changed_by,changed_at').order('changed_at', { ascending: false }).limit(150);
+        return reply({ available: true, ...ov.data, audit: audit.data ?? [], serverNow: new Date().toISOString() });
+      }
+      case 'ask': return reply(await rpc('q2c_clarification_ask', { p_reference: reference(b.reference), p_question: text(b.question, 4000, 'Question'), p_by: by }));
+      case 'quoteCreate': return reply(await rpc('q2c_quote_create', { p_reference: reference(b.reference), p: quoteInput(b, false), p_by: by }));
+      case 'quoteRevise': return reply(await rpc('q2c_quote_revise', { p_quote_no: quoteNo(b.quote_no), p: quoteInput(b, true), p_by: by }));
+      case 'quoteSend': return reply(await rpc('q2c_quote_send', { p_quote_no: quoteNo(b.quote_no), p_by: by }));
+      case 'quoteWithdraw': return reply(await rpc('q2c_quote_withdraw', { p_quote_no: quoteNo(b.quote_no), p_by: by, p_note: text(b.note, 500, 'Note', false) }));
+      case 'counterRespond': {
+        if (b.decision !== 'accept' && b.decision !== 'reject') throw new Bad('Decision must be accept or reject');
+        return reply(await rpc('q2c_counter_respond', { p_quote_no: quoteNo(b.quote_no), p_decision: b.decision, p_note: text(b.note, 1000, 'Note', false), p_by: by }));
+      }
+      case 'poReview': {
+        if (b.decision !== 'approve' && b.decision !== 'reject') throw new Bad('Decision must be approve or reject');
+        return reply(await rpc('q2c_po_review', { p_po: id(b.po_id, 'PO'), p_decision: b.decision, p_note: text(b.note, 1000, 'Note', false), p_by: by, p_override: b.override === true }));
+      }
+      case 'poFile': {
+        const { data, error } = await sb.from('corporate_purchase_orders').select('file_path').eq('id', id(b.po_id, 'PO')).single();
+        if (error || !data) throw new Bad('Unknown purchase order');
+        const s = await sb.storage.from(PO_BUCKET).createSignedUrl(data.file_path, 120);
+        if (s.error) throw new Error('storage: ' + s.error.message);
+        return reply({ url: s.data.signedUrl, expires_in: 120 });
+      }
+      case 'invoiceIssue': return reply(await rpc('q2c_invoice_issue', { p_quote_no: quoteNo(b.quote_no), p_by: by, p_po_waiver_note: text(b.po_waiver_note, 500, 'PO waiver note', false) }));
+      case 'paymentRecord': {
+        if (!['bank_transfer', 'paymob', 'cheque', 'cash', 'other'].includes(b.method)) throw new Bad('Unknown payment method');
+        const at = text(b.received_at, 40, 'Received date')!;
+        if (Number.isNaN(Date.parse(at))) throw new Bad('Received date is not a date');
+        return reply(await rpc('q2c_invoice_record_payment', { p_invoice_no: invoiceNo(b.invoice_no), p_amount_minor: id(b.amount_minor, 'Amount'),
+          p_method: b.method, p_ref: text(b.payment_ref, 120, 'Payment reference'), p_received_at: at, p_by: by }));
+      }
+      case 'invoiceVoid': return reply(await rpc('q2c_invoice_void', { p_invoice_no: invoiceNo(b.invoice_no), p_reason: text(b.reason, 500, 'Reason'), p_by: by }));
+      case 'collectionNote': {
+        const d = text(b.promised_date, 10, 'Promised date', false);
+        if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Bad('Promised date must be YYYY-MM-DD');
+        return reply(await rpc('q2c_collection_note', { p_invoice_no: invoiceNo(b.invoice_no), p_note: text(b.note, 2000, 'Note'), p_promised_date: d, p_by: by }));
+      }
+      case 'pdf': {
+        const kind = b.kind === 'invoice' ? 'invoice' : 'quotation';
+        return await pdfReply(await rpc('q2c_document', { p_kind: kind, p_no: kind === 'invoice' ? invoiceNo(b.no) : quoteNo(b.no),
+          p_revision: b.revision === undefined ? null : revision(b.revision) }));
+      }
+    }
+    return reply({ error: 'Unknown action' }, 400);
+  } catch (e) {
+    if (e instanceof Bad) return reply({ error: e.message }, 400);
+    console.error('corporate-q2c', e);
+    return reply({ error: 'The action could not be completed.' }, 500);
+  }
+});
