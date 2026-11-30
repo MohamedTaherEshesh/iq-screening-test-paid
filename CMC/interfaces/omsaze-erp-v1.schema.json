@@ -1,0 +1,11 @@
+{
+  "$comment": "OMSAZE external ERP interface v1 (OMS-MND-261130-37). Required fields per payload schema.",
+  "envelope": ["id", "kind", "doc_no", "attempt", "payload"],
+  "headers": ["content-type", "user-agent", "idempotency-key", "x-omsaze-timestamp"],
+  "payloads": {
+    "omsaze-erp-invoice-v1": ["schema", "invoice_no", "issue_date", "due_date", "customer", "currency", "lines", "subtotal_minor", "discount_minor", "tax_percent", "tax_minor", "total_minor", "quotation", "po_number", "service_request"],
+    "omsaze-erp-payment-v1": ["schema", "invoice_no", "amount_minor", "currency", "method", "payment_ref", "received_at", "invoice_status"],
+    "omsaze-erp-invoice-void-v1": ["schema", "invoice_no", "reason"],
+    "omsaze-erp-reconciliation-v1": ["schema", "run_id", "period_from", "period_to", "signed_off_by", "signed_off_at", "note", "exceptions", "summary", "payments"]
+  }
+}

@@ -18,6 +18,11 @@ import { callbackEvent, corporatePaymobConfig, createInvoiceIntention } from './
 
 const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const PO_BUCKET = 'corporate-po';
+const isoDate = (v: unknown, field: string) => {
+  const t = String(v ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(t + 'T00:00:00Z'))) throw new Bad(`${field} must be a date (YYYY-MM-DD)`);
+  return t;
+};
 const unb64 = (s: string) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
 
 async function adminOk(raw: string | null): Promise<boolean> {
@@ -34,7 +39,7 @@ async function adminOk(raw: string | null): Promise<boolean> {
 /** Refusals written for people pass through; anything else becomes a generic message. */
 export function friendly(m: string): string {
   const clean = m.replace(/^.*?ERROR:\s*/, '');
-  if (/required|Unknown|must|cannot|already|only|Only|No |not |Maximum|newer revision|expired|locked|checks failed|more than|is (draft|sent|countered|accepted|declined|withdrawn|expired|paid|void|approved|rejected|submitted)|belong|under review|has payments|Exchange rate|questions|enabled|range|between|whole minor/.test(clean)) return clean;
+  if (/required|Unknown|must|cannot|already|only|Only|No |not |Maximum|newer revision|expired|locked|checks failed|more than|is (draft|sent|countered|accepted|declined|withdrawn|expired|paid|void|approved|rejected|submitted)|belong|under review|has payments|Exchange rate|questions|enabled|range|between|whole minor|exceptions are open|Choose a period|differs|being prepared|Online payment/.test(clean)) return clean;
   return 'The action could not be completed.';
 }
 
@@ -243,6 +248,30 @@ Deno.serve(async (req: Request) => {
         if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Bad('Promised date must be YYYY-MM-DD');
         return reply(await rpc('q2c_collection_note', { p_invoice_no: invoiceNo(b.invoice_no), p_note: text(b.note, 2000, 'Note'), p_promised_date: d, p_by: by }));
       }
+      // ---- OMS-DEV-098 reconciliation (OMS-MND-261130-37)
+      case 'reconciliation': {
+        const from = isoDate(b.from, 'From'), to = isoDate(b.to, 'To');
+        return reply({ report: await rpc('q2c_reconciliation', { p_from: from, p_to: to }), overview: await rpc('q2c_reconciliation_overview', {}) });
+      }
+      case 'bankImport': {
+        if (!Array.isArray(b.lines) || b.lines.length < 1 || b.lines.length > 500) throw new Bad('Add between 1 and 500 statement lines');
+        const lines = b.lines.map((l: Record<string, unknown>, i: number) => {
+          const amount = String(l?.amount_minor ?? '');
+          if (!/^[0-9]{1,12}$/.test(amount)) throw new Bad(`Line ${i + 1}: amount must be digits only, in minor units`);
+          const cur = String(l?.currency ?? '').toUpperCase();
+          if (!/^[A-Z]{3}$/.test(cur)) throw new Bad(`Line ${i + 1}: currency must be 3 letters`);
+          return { value_date: isoDate(l?.value_date, `Line ${i + 1} date`), amount_minor: amount, currency: cur,
+                   bank_ref: text(l?.bank_ref, 120, `Line ${i + 1} reference`), description: text(l?.description, 300, 'Description', false) ?? null,
+                   account: /^[a-z0-9_-]{2,30}$/.test(String(l?.account ?? '')) ? l.account : 'main' };
+        });
+        return reply(await rpc('q2c_bank_lines_import', { p_lines: lines, p_by: by }));
+      }
+      case 'bankMatch': return reply(await rpc('q2c_bank_match', { p_line: id(b.line, 'Statement line'), p_payment: id(b.payment, 'Payment'), p_by: by }));
+      case 'bankUnmatch': return reply(await rpc('q2c_bank_unmatch', { p_line: id(b.line, 'Statement line'), p_by: by, p_note: text(b.note, 300, 'Note') }));
+      case 'bankIgnore': return reply(await rpc('q2c_bank_ignore', { p_line: id(b.line, 'Statement line'), p_by: by, p_note: text(b.note, 300, 'Note') }));
+      case 'reconSignOff': return reply(await rpc('q2c_reconciliation_sign_off', { p_from: isoDate(b.from, 'From'), p_to: isoDate(b.to, 'To'), p_by: by,
+        p_note: text(b.note, 1000, 'Note', false) ?? null }));
+      case 'reconExport': return reply(await rpc('q2c_reconciliation_export', { p_run: id(b.run, 'Run') }));
       case 'delivery': return reply(await rpc('q2c_delivery_overview', {}));
       case 'deliverNow': return reply(await deliver());
       case 'settingsSet': {

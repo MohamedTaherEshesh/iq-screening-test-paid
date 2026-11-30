@@ -54,10 +54,8 @@ for f in 202611300020_sr_acknowledgment 202611300021_corporate_paymob_checkout 2
   [ -f supabase/migrations/$f.sql ] || continue
   run -f supabase/migrations/$f.sql 2>&1 | grep -E "applied|ERROR" | sed 's/^.*NOTICE: *//'
 done
-for t in CMC/tests/OMS-DEV-083-095.sql CMC/tests/OMS-DEV-098.sql; do
-  [ -f "$t" ] || continue
-  run -f "$t" 2>&1 | grep -oE "NOTICE:  (PASS|NOTE).*|ERROR:.*|ALL OMS-DEV-.*PASSED" | sed 's/^NOTICE:  //'
-done
+# one session: 098 uses the documents and helper functions of the 083/095 test
+run -f CMC/tests/OMS-DEV-083-095.sql -f CMC/tests/OMS-DEV-098.sql 2>&1 | grep -oE "NOTICE:  (PASS|NOTE|SETUP).*|ERROR:.*|ALL OMS-DEV-.*PASSED" | sed 's/^NOTICE:  //'
 # ---- OMS-DEV-095 concurrency (separate sessions) ----
 FIX=$(run -tA -c "do \$\$ declare r jsonb; cid uuid; tok text; q jsonb; inv jsonb; req text; begin
   r := public.corporate_register(jsonb_build_object('org_type','enterprise','company_name','Race Co','country','EG','contact_name','T P','email','race@t30.example','phone','+20 1000000000','consent','yes'));
