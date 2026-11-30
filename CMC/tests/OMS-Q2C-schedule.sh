@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local test of 202611300013 (schedule) with stand-ins for pg_cron / pg_net / Vault. Throwaway PostgreSQL only.
+# Local test of 202611300013 (schedule) and 202611300011 (PO bucket) with stand-ins for pg_cron / pg_net / Vault. Throwaway PostgreSQL only.
 # Usage: PSQL="psql -h <socket> -p <port> -U postgres" bash CMC/tests/OMS-Q2C-schedule.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -30,4 +30,14 @@ P=$(v "select has_function_privilege('anon','public.q2c_cron_call(text)','execut
 [ "$P" = "falsefalsefalse" ] && echo "PASS S7 only the database owner (pg_cron) can call it: not anon, authenticated or service_role"
 run -f supabase/migrations/202611300013_rollback.sql >/dev/null 2>&1
 [ "$(v "select count(*) from cron.job")/$(v "select count(*) from pg_proc where proname = 'q2c_cron_call'")" = "0/0" ] && echo "PASS S8 rollback removes both jobs and the function"
-echo "ALL Q2C SCHEDULE TESTS PASSED"
+# PO bucket (202611300011) with a stand-in storage schema
+run -c "create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+        create table storage.objects (id bigserial primary key, bucket_id text references storage.buckets(id), name text);" >/dev/null
+run -f supabase/migrations/202611300011_corporate_po_bucket.sql >/dev/null; run -f supabase/migrations/202611300011_corporate_po_bucket.sql >/dev/null
+[ "$(v "select count(*) || '/' || bool_and(not public) || '/' || min(file_size_limit) || '/' || min(array_to_string(allowed_mime_types, ',')) from storage.buckets where id = 'corporate-po'")" = "1/true/10485760/application/pdf,image/png,image/jpeg" ] \
+  && echo "PASS B1 PO bucket private, 10 MB, PDF/PNG/JPEG only; re-run safe"
+run -c "insert into storage.objects (bucket_id, name) values ('corporate-po', 'po/x.pdf')" >/dev/null
+if run -f supabase/migrations/202611300011_rollback.sql >/dev/null 2>&1; then echo "FAIL bucket removed with files"; exit 1; else echo "PASS B2 bucket rollback refuses while PO files are stored"; fi
+run -c "delete from storage.objects" >/dev/null; run -f supabase/migrations/202611300011_rollback.sql >/dev/null
+[ "$(v "select count(*) from storage.buckets")" = "0" ] && echo "PASS B3 empty bucket rollback removes it"
+echo "ALL Q2C SCHEDULE AND BUCKET TESTS PASSED"

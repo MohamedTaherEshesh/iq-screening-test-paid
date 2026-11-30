@@ -22,7 +22,6 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
 end $$;
 -- stand-ins for hosted tables that are not created by this repo's migrations (shapes only)
-create table public.exam_payments (id uuid primary key default gen_random_uuid(), session_id uuid, state text default 'pending');
 create table public.question_bank (id uuid primary key default gen_random_uuid(), legacy_id text, exam_tags text[] not null, domain text not null,
   status text not null, prompt_en text, prompt_ar text, options_en jsonb, options_ar jsonb, correct_index int not null, english_only boolean not null default false,
   idea_fingerprint text, difficulty text);
@@ -31,6 +30,11 @@ select 'Q-'||d||'-'||i, array['university-iq-preparation','university-cognitive-
        '["a","b","c","d"]', '["أ","ب","ج","د"]', 1, 'fp-'||d||'-'||i
 from unnest(array['numerical','analytical','visual','spatial','logical','linguistic','creative','critical']) d, generate_series(1,14) i;
 create table public.university_challenge_sessions (id uuid primary key, exam_tag text not null, item_codes text[] not null, started_at timestamptz not null, expires_at timestamptz not null);
+-- exam_payments as on live omsaze-staging (read 30 Nov 03:10Z, see OMS-MND-261130-setup-live.sql), needed by 202611290003 / 202611300002
+create table public.exam_payments (id uuid primary key default gen_random_uuid(), candidate_id uuid not null, test_id uuid not null unique references public.university_challenge_sessions(id),
+  state text not null default 'creating' check (state in ('creating','ready','pending','paid','failed','refunded','voided')), paymob_order_id bigint, integration_id bigint, transaction_id bigint,
+  checkout_url text, amount_cents integer not null, usd_cents integer not null default 1000, fx_rate numeric, fx_as_of timestamptz, fx_source text,
+  created_at timestamptz not null default clock_timestamp(), updated_at timestamptz not null default clock_timestamp(), report_emailed_at timestamptz, price_id bigint);
 SQL
 $PSQL -d postgres -qc "create database $DB" >/dev/null
 run() { $PSQL -d $DB -q -v ON_ERROR_STOP=1 "$@"; }
@@ -38,10 +42,11 @@ for f in "$TMP/base.sql" supabase/migrations/202611260006_exam_price_variables.s
          supabase/migrations/202611260014_corporate_registration_fields.sql supabase/migrations/202611270001_org_types.sql \
          supabase/migrations/202611270004_corporate_access_links.sql supabase/migrations/202611270006_corporate_service_requests.sql \
          supabase/migrations/202611270007_service_request_balance.sql "$TMP/u09.sql" "$TMP/u1.sql" \
-         supabase/migrations/202611290002_exam_settings.sql supabase/migrations/202611300001_commerce_engine.sql; do
+         supabase/migrations/202611290002_exam_settings.sql supabase/migrations/202611300001_commerce_engine.sql \
+         supabase/migrations/202611290003_payment_uniqueness.sql supabase/migrations/202611300002_checkout_quotes.sql; do
   run -f "$f" >/dev/null 2>&1 || { echo "FAIL chain at $f"; run -f "$f" 2>&1 | grep ERROR | head -3; exit 1; }
 done
-echo "chain built: 12 migrations up to 202611300001"
+echo "chain built: 14 migrations, the pricing package order up to 202611300002 (0003 and 300002 included)"
 $PSQL -d postgres -qc "create database ${DB}_d template $DB" >/dev/null   # clean copy for the delivery integration test
 run -f supabase/migrations/202611300010_corporate_quote_to_cash.sql 2>&1 | grep -E "applied|ERROR" | sed 's/^ *//'
 run -f CMC/tests/OMS-DEV-084-100-q2c.sql 2>&1 | grep -oE "NOTICE:  (PASS|SETUP).*|ERROR:.*|ALL Q2C TESTS PASSED" | sed 's/^NOTICE:  //'
