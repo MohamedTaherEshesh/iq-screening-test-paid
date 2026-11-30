@@ -92,4 +92,4 @@ export function parseRate(b: Record<string, unknown>): Out<{ base: string; quote
   return { base, quote, buy, sell, effectiveAt: String(b.effectiveAt), url, note: typeof b.note === 'string' ? b.note.slice(0, 300) : null };
 }
 
-export const POLICY_KEYS = ['fx_rate_kind', 'fx_allowed_sources', 'fx_fresh_hours', 'fx_max_age_hours', 'quote_ttl_minutes', 'tax_percent', 'fee_minor', 'payment_currency', 'non_usd_individual_prices'];
+export const POLICY_KEYS = ['fx_rate_kind', 'fx_allowed_sources', 'fx_fresh_hours', 'fx_max_age_hours', 'quote_ttl_minutes', 'tax_percent', 'fee_minor', 'payment_currency', 'non_usd_individual_prices', 'checkout_engine'];

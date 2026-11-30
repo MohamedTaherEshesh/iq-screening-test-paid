@@ -5,13 +5,14 @@ import {requireVerifiedSession, EmailVerificationRequired} from './_shared/payme
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {paymentTestConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
-import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged, DEFAULT_EXAM_TAG} from './_shared/usd-egp-price.ts';
+import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged} from './_shared/usd-egp-price.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
+import {engineEnabled, engineQuote, engineQuoteRef} from './_shared/commerce-quote.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 
@@ -60,7 +61,19 @@ Deno.serve(async (req) => {
     };
 
     if (b.action === 'quote') {
-      const examTag = (await examTagOf(b.testId)) ?? DEFAULT_EXAM_TAG;
+      // OMS-DEV-036: never show another exam's price; same answer as create for an unknown session.
+      const examTag = await examTagOf(b.testId);
+      if (!examTag) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
+      // OMS-MND-261130-06: the admin-approved price, promotion and CBE rate when the pricing engine is switched on.
+      if (await engineEnabled(db)) {
+        try { return reply({price: {quote: await engineQuote(db, examTag, b.testId as string)}}, 200); }
+        catch (e) {
+          const m = e instanceof Error && 'engine' in e ? e.message : '';
+          if (/Exchange rate not usable/i.test(m)) return reply({error:'Payment is paused: today\'s official CBE exchange rate has not been confirmed yet. Please try again later.', code:'FX_NOT_READY'}, 503);
+          if (/not available now/i.test(m)) return reply({error:'This assessment is not available for payment right now.', code:'NOT_AVAILABLE'}, 409);
+          return reply({error:'The price is unavailable right now. Please try again shortly.'}, 503);
+        }
+      }
       try { return reply({price: await currentSignedPrice(db, examTag)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
     }
@@ -80,16 +93,24 @@ Deno.serve(async (req) => {
       if (!config.enabled || !config.configured) return reply({error:'Payment is not configured. No checkout was created.', code:'SANDBOX_NOT_CONFIGURED'}, 503);
       const examTag = await examTagOf(b.testId);
       if (!examTag) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
-      let quote;
-      try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret(), await currentExamPrice(db, examTag), examTag); }
-      catch (e) {
-        if (e instanceof PriceChanged) return reply({error: e.message, code:'PRICE_CHANGED'}, 409);
-        return reply({error:'Refresh the conversion quote and try again.', code:'QUOTE_REFRESH_REQUIRED'}, 409);
+      // OMS-MND-261130-06: with the engine on, only the quote id is sent on; the database reads the amount from the quote.
+      let quote: {amountCents?: number; usdCents?: number|null; scope: string; quoteId?: string};
+      const engineRef = engineQuoteRef(b.price);
+      if (await engineEnabled(db)) {
+        if (!engineRef) return reply({error:'The price was updated. Please confirm the new price.', code:'PRICE_CHANGED'}, 409);
+        quote = engineRef;
+      } else {
+        try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret(), await currentExamPrice(db, examTag), examTag); }
+        catch (e) {
+          if (e instanceof PriceChanged) return reply({error: e.message, code:'PRICE_CHANGED'}, 409);
+          return reply({error:'Refresh the conversion quote and try again.', code:'QUOTE_REFRESH_REQUIRED'}, 409);
+        }
       }
 
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
+      if (reserveError && /Refresh the quote|quote expired/i.test(String(reserveError.message))) return reply({error:'The price was updated. Please confirm the new price.', code:'PRICE_CHANGED'}, 409);
       if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
-      if (reserved.existing && (reserved.amount_cents !== quote.amountCents)) {
+      if (reserved.existing && quote.amountCents !== undefined && (reserved.amount_cents !== quote.amountCents)) {
         return reply({error:'This order has a different locked conversion. Refresh the quote to confirm the current price.', code:'LOCKED_PRICE'}, 409);
       }
       if (reserved.existing) {
@@ -98,12 +119,14 @@ Deno.serve(async (req) => {
         return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/', reserved.usd_cents || undefined);
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);
       } catch {
-        await db.from('exam_payments').update({state:'failed'}).eq('test_id', b.testId).eq('candidate_id', candidateId).eq('state','creating');
+        // OMS-MND-261130-06: also frees the quote and its promotion unit (falls back to the old update before the SQL is applied).
+        const rel = await db.rpc('release_exam_checkout', {p_test_id: b.testId, p_candidate: candidateId});
+        if (rel.error) await db.from('exam_payments').update({state:'failed'}).eq('test_id', b.testId).eq('candidate_id', candidateId).eq('state','creating');
         return reply({error:'Paymob checkout could not be confirmed. The report remains locked.'}, 503);
       }
     }
@@ -112,11 +135,15 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
       const correct = Number(r.correct);
-      const total = 70;
+      // OMS-DEV-045: real question count of this session (70 or 80 since OMS-MND-261129-10), not a fixed 70.
+      const keyLen = Array.isArray(session.answer_key) ? (session.answer_key as unknown[]).length : 0;
+      const codeLen = Array.isArray(session.item_codes) ? (session.item_codes as unknown[]).length : 0;
+      const rTotal = Number(r.total);
+      const total = keyLen || codeLen || (Number.isInteger(rTotal) && rTotal > 0 ? rTotal : 70);
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
@@ -150,8 +177,10 @@ Deno.serve(async (req) => {
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       let certBytes: Uint8Array;
+      let verify: {code?: string; url?: string} = {};
       try {
         const v = await certificateVerification(db, b.testId as string, session);
+        verify = {code: v.code, url: v.url};
         certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
@@ -159,6 +188,7 @@ Deno.serve(async (req) => {
           email, name, runId: String(b.testId), correct, total, attempted, skipped,
           submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
           domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+          verifyCode: verify.code, verifyUrl: verify.url,
         });
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');

@@ -7,7 +7,7 @@ import { requireStaging, stagingDb, timingSafeEqual } from './_shared/staging-db
 import { resolveVerificationSecret, verificationHash } from './_shared/email-verification.ts';
 import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
 import { parsePrice, parsePromotion, parseRate, parseScope, POLICY_KEYS } from './validate.ts';
-import { CBE_URL, fetchCbe, parseCbe, plausible } from './cbe.ts';
+import { CBE_URL, fetchCbe, parseCbe, plausible, fetchMirror, crossCheckGap } from './cbe.ts';
 
 const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const unb64 = (s: string) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
@@ -119,7 +119,20 @@ Deno.serve(async (req: Request) => {
           ok = true; detail = `Read ${page.rates.length} currencies, CBE date ${page.date}`;
         } catch (e) { detail = e instanceof Error ? e.message : 'unknown'; }
         await sb.from('fx_fetch_log').insert({ source: 'CBE', ok, detail: detail.slice(0, 300) });
-        return reply({ ok, detail, saved }, ok ? 200 : 502);
+        // OMS-MND-261130-07: independent cross-check, logged only, never used for prices.
+        let check: unknown = null;
+        try {
+          const m = await fetchMirror();
+          const cur = await sb.rpc('fx_convert', { p_from: 'USD', p_to: 'EGP' });
+          const used = cur.data?.usable ? Number(cur.data.rate) : null;
+          const gap = used ? crossCheckGap(used, m.usdEgp) : null;
+          check = { ...m, usedRate: used, gapPercent: gap, warn: gap !== null && Math.abs(gap) > 2 };
+          await sb.from('fx_fetch_log').insert({ source: 'cross-check', ok: true, detail: (`${m.date}: USD/EGP ${m.usdEgp}` + (m.sarEgp ? `, SAR/EGP ${m.sarEgp}` : '') +
+            (gap !== null ? `; rate in use ${used} (${gap > 0 ? '+' : ''}${gap}%)${Math.abs(gap) > 2 ? ' CHECK THE CBE PAGE' : ''}` : '; no CBE rate in use') + ' — not official, not used for prices').slice(0, 300) });
+        } catch (e) {
+          await sb.from('fx_fetch_log').insert({ source: 'cross-check', ok: false, detail: (e instanceof Error ? e.message : 'unknown').slice(0, 300) });
+        }
+        return reply({ ok, detail, saved, crossCheck: check }, ok ? 200 : 502);
       }
       case 'policySet': {
         const key = String(b.key ?? ''); if (!POLICY_KEYS.includes(key)) return reply({ error: 'Unknown setting.' }, 400);

@@ -133,7 +133,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   const iw = B.font.widthOfTextAtSize(issuedTxt, 11);
   page.drawText(issuedTxt, { x: (W2 - iw) / 2, y: footY + 8, size: 11, font: B.font, color: OMS.INK });
 
-  centerText(t('Completion record only. Not a standardized IQ score, professional qualification, or accredited credential.', 'سجل إتمام فقط. ليست درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.'), inset + 10, 8.5, B.font, OMS.MUTED);
+  centerText(t('Completion record only. Not a standardized intelligence test score, professional qualification, or accredited credential.', 'سجل إتمام فقط. ليست درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.'), inset + 10, 8.5, B.font, OMS.MUTED);
 
   return pdf.save();
 }
