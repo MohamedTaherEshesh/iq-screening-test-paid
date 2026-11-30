@@ -4,6 +4,7 @@
 //  * Scheduled jobs: header x-omsaze-cron-secret = secret Q2C_CRON_SECRET (pg_cron, 202611300013).
 //      body {"job":"daily"}    expire quotations, queue and send reminders, then deliver emails and ERP messages
 //      body {"job":"delivery"} deliver due quotation/invoice emails and ERP messages (retries), every 15 minutes
+//  * Paymob (OMS-DEV-095): POST ?paymob=callback, signed by Paymob (HMAC), SANDBOX transactions only.
 // The database does every check and every amount; this function validates shapes, stores PO files and renders PDFs.
 // Deploy (owner, after the database file is applied):
 //   npx supabase functions deploy corporate-q2c --project-ref cbklbucvidcutshhmwjy --no-verify-jwt
@@ -13,6 +14,7 @@ import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
 import { Bad, counterInput, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, quoteNo, reference, reminderMail, revision, safeName, sha256Hex, sniffMime, text } from './validate.ts';
 import { money, q2cPdf } from './q2c-pdf.ts';
 import { deliverErp, Deps, sendDocumentEmails, Settings } from './delivery.ts';
+import { callbackEvent, corporatePaymobConfig, createInvoiceIntention } from './paymob.ts';
 
 const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const PO_BUCKET = 'corporate-po';
@@ -77,6 +79,18 @@ Deno.serve(async (req: Request) => {
       const s = (await rawRpc('q2c_settings_get', {})) as Settings;
       return { email: await sendDocumentEmails(deps, s, money), erp: await deliverErp(deps, s) };
     };
+
+    // ---------------- Paymob callback (OMS-DEV-095): signed server-to-server call, no browser origin
+    if (new URL(req.url).searchParams.get('paymob') === 'callback') {
+      const c = corporatePaymobConfig((n) => Deno.env.get(n));
+      if (!c.enabled || !c.configured) return reply({ error: 'Payments disabled' }, 503);
+      let ev;
+      try { ev = await callbackEvent(c, await req.text(), new URL(req.url).searchParams.get('hmac')); }
+      catch (e) { return reply({ error: (e as Error).message }, (e as { status?: number }).status ?? 400); }
+      const state = await rawRpc('q2c_checkout_event', ev);
+      if (state === 'paid') { try { await deliver(); } catch { /* the 15-minute job sends the confirmation */ } }
+      return reply({ ok: state !== 'conflict', state }, state === 'conflict' ? 409 : 200);
+    }
 
     // ---------------- scheduled jobs (no browser)
     const cron = req.headers.get('x-omsaze-cron-secret');
@@ -161,6 +175,21 @@ Deno.serve(async (req: Request) => {
         case 'accept': return reply(await rpc('corporate_quote_accept', { ...t, p_quote_no: quoteNo(b.quote_no), p_revision: revision(b.revision),
           p_signer_name: text(b.signer_name, 120, 'Name'), p_signer_title: text(b.signer_title, 120, 'Title', false) }));
         case 'decline': return reply(await rpc('corporate_quote_decline', { ...t, p_quote_no: quoteNo(b.quote_no), p_revision: revision(b.revision), p_reason: text(b.reason, 500, 'Reason', false) }));
+        case 'payInvoice': {   // OMS-DEV-095: start (or reuse) the online payment of an invoice
+          const c = corporatePaymobConfig((n) => Deno.env.get(n));
+          if (!c.enabled || !c.configured) return reply({ error: 'Online payment is not enabled yet.' }, 503);
+          const s = await rpc('corporate_invoice_checkout_start', { ...t, p_invoice_no: invoiceNo(b.invoice_no) });
+          if (s.reuse) return reply({ checkoutUrl: s.checkout_url, amountEgpCents: s.amount_egp_cents, reused: true, mode: 'sandbox' });
+          try {
+            const it = await createInvoiceIntention(c, s, origin);
+            const a = await rpc('q2c_checkout_attach', { p_id: s.checkout_id, p_order: it.orderId, p_integration: c.integration, p_url: it.url });
+            return reply({ checkoutUrl: a.checkout_url, amountEgpCents: a.amount_egp_cents, reused: false, mode: 'sandbox' });
+          } catch (e) {
+            await rawRpc('q2c_checkout_fail', { p_id: s.checkout_id, p_error: String((e as Error).message ?? e) }).catch(() => {});
+            return reply({ error: 'Online payment could not be started. Please try again later.' }, 502);
+          }
+        }
+        case 'checkoutStatus': return reply(await rpc('corporate_invoice_checkout_status', { ...t, p_invoice_no: invoiceNo(b.invoice_no) }));
         case 'pdf': {
           const kind = b.kind === 'invoice' ? 'invoice' : 'quotation';
           return await pdfReply(await rpc('corporate_document', { ...t, p_kind: kind, p_no: kind === 'invoice' ? invoiceNo(b.no) : quoteNo(b.no),
