@@ -84,7 +84,12 @@ function lockedResultView(r,testId,payment){view='result';applyDir();
  if(pending_)setTimeout(async()=>{try{const d=await payApi({action:'status',testId});if(d.payment?.state==='paid')resultView(await fullResult(r,testId),testId,d.payment);else if(view==='result'&&!document.getElementById('home'))/*noop*/0}catch{}},3000);
 }
 // OMS-MND-261126-06: the pay button shows the exam's current server-side price (Price_<ExamName>).
-async function showExamPrice(testId){try{const {price}=await payApi({action:'quote',testId});const usd=price?.quote?.usdCents;const btn=document.getElementById('pay');if(!btn||!Number.isInteger(usd))return;const amt=(usd/100).toFixed(usd%100?2:0);btn.textContent=T(`Pay ${amt} USD (sandbox) to see your result`,`ادفع ${amt} دولار تجريبيا لترى نتيجتك`)}catch{}}
+// OMS-MND-261130-06: with the pricing engine the quote also carries the discount and the EGP amount at the CBE rate.
+function priceLabel(q){if(!q)return null;const money=(m)=>(m/100).toFixed(m%100?2:0);
+ if(q.scope==='omsaze-commerce-quote-v1'){const cur=q.listCurrency||'USD',net=money(q.netMinor),egp=(q.amountCents/100).toFixed(2),off=q.discountPercent>0?T(` (${q.discountPercent}% off)`,` (خصم ${q.discountPercent}%)`):'';
+  return cur==='EGP'?T(`Pay ${egp} EGP${off} (sandbox) to see your result`,`ادفع ${egp} جنيه${off} تجريبيا لترى نتيجتك`):T(`Pay ${net} ${cur}${off} = ${egp} EGP (sandbox) to see your result`,`ادفع ${net} ${cur==='USD'?'دولار':cur}${off} = ${egp} جنيه تجريبيا لترى نتيجتك`)}
+ const usd=q.usdCents;if(!Number.isInteger(usd))return null;const amt=money(usd);return T(`Pay ${amt} USD (sandbox) to see your result`,`ادفع ${amt} دولار تجريبيا لترى نتيجتك`)}
+async function showExamPrice(testId){try{const {price}=await payApi({action:'quote',testId});const btn=document.getElementById('pay');const label=priceLabel(price?.quote);if(!btn||!label)return;btn.textContent=label}catch{}}
 async function payNow(testId,r){const btn=document.getElementById('pay');const msg=document.getElementById('payMsg');if(btn)btn.disabled=true;if(msg){msg.className='';msg.textContent=T('Preparing sandbox checkout…','جار تجهيز صفحة الدفع التجريبي…')}
  try{
   let {price}=await payApi({action:'quote',testId});
