@@ -5,7 +5,7 @@ import {requireVerifiedSession, EmailVerificationRequired} from './_shared/payme
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {paymentTestConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
-import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged, DEFAULT_EXAM_TAG} from './_shared/usd-egp-price.ts';
+import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged} from './_shared/usd-egp-price.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
@@ -60,7 +60,9 @@ Deno.serve(async (req) => {
     };
 
     if (b.action === 'quote') {
-      const examTag = (await examTagOf(b.testId)) ?? DEFAULT_EXAM_TAG;
+      // OMS-DEV-036: never show another exam's price; same answer as create for an unknown session.
+      const examTag = await examTagOf(b.testId);
+      if (!examTag) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
       try { return reply({price: await currentSignedPrice(db, examTag)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
     }
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
         return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/', quote.usdCents);
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);
@@ -112,11 +114,15 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
       const correct = Number(r.correct);
-      const total = 70;
+      // OMS-DEV-045: real question count of this session (70 or 80 since OMS-MND-261129-10), not a fixed 70.
+      const keyLen = Array.isArray(session.answer_key) ? (session.answer_key as unknown[]).length : 0;
+      const codeLen = Array.isArray(session.item_codes) ? (session.item_codes as unknown[]).length : 0;
+      const rTotal = Number(r.total);
+      const total = keyLen || codeLen || (Number.isInteger(rTotal) && rTotal > 0 ? rTotal : 70);
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
@@ -150,8 +156,10 @@ Deno.serve(async (req) => {
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       let certBytes: Uint8Array;
+      let verify: {code?: string; url?: string} = {};
       try {
         const v = await certificateVerification(db, b.testId as string, session);
+        verify = {code: v.code, url: v.url};
         certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
@@ -159,6 +167,7 @@ Deno.serve(async (req) => {
           email, name, runId: String(b.testId), correct, total, attempted, skipped,
           submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
           domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+          verifyCode: verify.code, verifyUrl: verify.url,
         });
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');

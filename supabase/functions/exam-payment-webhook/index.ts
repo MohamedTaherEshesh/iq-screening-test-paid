@@ -39,6 +39,7 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
       email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
       submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
       domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+      verifyCode: v.code, verifyUrl: v.url,
     });
     await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
   } catch (e) {
