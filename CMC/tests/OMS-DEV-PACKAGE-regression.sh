@@ -38,11 +38,16 @@ node --test tests/university-launch.test.mjs > "$OUT/node-tests.txt" 2>&1; rec u
 # outside a module" on their own commit e63eeef too. Kept unchanged (Codex work is preserved) and reported, not counted.
 node --test tests/university-client.test.mjs tests/email-verification-client.test.mjs > "$OUT/codex-client-tests.txt" 2>&1
 rows+=("KNOWN codex client tests: $(grep -E '^# (pass|fail)' "$OUT/codex-client-tests.txt" | tr '\n' ' ')(pre-existing, same on e63eeef and fb0d28f)")
-# --- browser end-to-end on the corporate site (needs SITE= a checkout of dev/OMS-MND-261130-37 and playwright + pg on NODE_PATH) ---
+# --- browser end-to-end on the corporate site (needs SITE= a checkout of dev/OMS-MND-261130-38 and playwright + pg on NODE_PATH) ---
 if [ -n "${SITE:-}" ]; then e=oms_reg_e2e_pay_$$; $PSQL -d postgres -qc "drop database if exists $e" >/dev/null 2>&1
   PSQL="$PSQL" KEEP_DB=$e bash CMC/tests/OMS-DEV-PKG-083-095-098.sh > "$OUT/pay-recon-ui-build.txt" 2>&1
   PGURL="postgres://postgres@/$e?host=${PGHOST:-/tmp/omsaze-pg}&port=${PGPORT:-55432}" OUT="$OUT/pay-recon-ui" node tests/e2e/pay-recon-ui-e2e.mjs > "$OUT/pay-recon-ui.txt" 2>&1; rc=$?
   grep -q "UI CHECKS PASSED" "$OUT/pay-recon-ui.txt" || rc=1; rec pay-recon-ui-e2e $rc pay-recon-ui.txt
+  $PSQL -d postgres -qc "drop database if exists $e" >/dev/null 2>&1; $PSQL -d postgres -qc "drop database if exists ${e}_d" >/dev/null 2>&1
+  e=oms_reg_e2e_adm_$$; $PSQL -d postgres -qc "drop database if exists $e" >/dev/null 2>&1   # OMS-MND-261130-38 admin tabs (SITE = dev/OMS-MND-261130-38)
+  PSQL="$PSQL" KEEP_DB=$e bash CMC/tests/OMS-DEV-PKG-083-095-098.sh > "$OUT/admin-tabs-build.txt" 2>&1
+  PGURL="postgres://postgres@/$e?host=${PGHOST:-/tmp/omsaze-pg}&port=${PGPORT:-55432}" OUT="$OUT/admin-tabs" node tests/e2e/admin-tabs-e2e.mjs > "$OUT/admin-tabs.txt" 2>&1; rc=$?
+  grep -q "UI CHECKS PASSED" "$OUT/admin-tabs.txt" || rc=1; rec admin-tabs-e2e $rc admin-tabs.txt
   $PSQL -d postgres -qc "drop database if exists $e" >/dev/null 2>&1; $PSQL -d postgres -qc "drop database if exists ${e}_d" >/dev/null 2>&1; fi
 bash CMC/tests/OMS-MND-261129-13.sh > "$OUT/mrs-branding.txt" 2>&1; rec mrs-branding $? mrs-branding.txt
 printf '%s\n' "${rows[@]}" | tee "$OUT/SUMMARY.txt"; echo "commit $(git rev-parse --short HEAD): $pass passed, $fail failed" | tee -a "$OUT/SUMMARY.txt"
