@@ -2,9 +2,99 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../university-client.js',import.meta.url),'utf8');
-function context(){const elements={};return vm.createContext({window:{OMSAZE_ADVANCED70_CONFIG:{enabled:false}},document:{getElementById:id=>elements[id]??={innerHTML:'',onclick:null,addEventListener(){}}},sessionStorage:{getItem(){return null},removeItem(){},setItem(){}},clearInterval(){},setInterval(){},console});}
-const valid=()=>({policy:{id:'university-advanced-70-v1',questionCount:70,durationSeconds:6300},questions:['numerical','analytical','visual','spatial','logical','linguistic','creative'].flatMap(domain=>Array.from({length:10},(_,i)=>({itemCode:domain+'-'+i,prompt:'A revised test question.',difficulty:i<6?4:5,domain,options:['a','b','c','d']}))),answers:Array(70).fill(null),expiresAt:'2026-11-13T12:00:00Z',serverNow:'2026-11-13T10:15:00Z'});
-test('UI fails closed on the legacy 50-question session and wrong timer',()=>{const c=context();vm.runInContext(source,c);c.sample=valid();assert.doesNotThrow(()=>vm.runInContext('validateSession(sample)',c));c.sample.questions.length=50;assert.throws(()=>vm.runInContext('validateSession(sample)',c),/not the revised/);c.sample=valid();c.sample.policy.durationSeconds=1500;assert.throws(()=>vm.runInContext('validateSession(sample)',c),/not the revised/)});
-test('UI rejects missing domain coverage and never routes revised starts to legacy endpoints',()=>{const c=context();vm.runInContext(source,c);c.sample=valid();c.sample.questions[0].domain='creative';assert.throws(()=>vm.runInContext('validateSession(sample)',c),/not the revised/);assert.equal(source.includes("+'/start-test'"),false);assert.ok(source.includes("+'/university-challenge'"));assert.ok(source.includes('Pilot awaiting approval'))});
-test('deadline is server-authoritative; marking questions cannot extend it',()=>{const c=context();vm.runInContext(source,c);c.sample=valid();vm.runInContext('session=sample;offset=0',c);const before=vm.runInContext('session.expiresAt',c);vm.runInContext('flags.add(4);flags.delete(4)',c);assert.equal(vm.runInContext('session.expiresAt',c),before);assert.equal(source.includes('deadline[index]'),false)});
+
+const source = fs.readFileSync(new URL('../university-client.js', import.meta.url), 'utf8');
+const script = source.replace(/^import .*$/m, 'class EmailVerificationClient { constructor() { this.verified = true; } }')
+  .replace('boot();loadSettings();', '');
+
+function context() {
+  const storage = new Map();
+  const elements = new Map();
+  const c = vm.createContext({
+    window: {OMSAZE_ADVANCED70_CONFIG:{enabled:true, examTag:'university-iq-preparation'}},
+    location: {search:''},
+    URLSearchParams,
+    document: {
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, {innerHTML:'', onclick:null, addEventListener(){}});
+        return elements.get(id);
+      },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+    },
+    sessionStorage: {
+      getItem: key => storage.get(key) ?? null,
+      removeItem: key => storage.delete(key),
+      setItem: (key, value) => storage.set(key, value),
+    },
+    clearInterval(){},
+    setInterval(){},
+    console,
+  });
+  vm.runInContext(script, c);
+  return c;
+}
+
+function session(count = 80) {
+  return {
+    testId: 'candidate-session',
+    language: 'en',
+    policy: {id:'university-iq-preparation-default', questionCount:count, durationSeconds:2400},
+    questions: Array.from({length:count}, (_, i) => ({
+      itemCode: 'candidate-' + i, prompt:'A sample question', difficulty:4, domain:'numerical', options:['a','b','c','d'],
+    })),
+    answers: Array(count).fill(null),
+    expiresAt: '2026-12-02T11:00:00Z',
+    serverNow: '2026-12-02T10:20:00Z',
+  };
+}
+
+test('UI rejects a truncated session and never routes to the legacy assessment API', () => {
+  const c = context();
+  c.sample = session();
+  assert.doesNotThrow(() => vm.runInContext('validateSession(sample)', c));
+  c.sample.questions.length = 70;
+  assert.throws(() => vm.runInContext('validateSession(sample)', c), /session could not be checked/);
+  assert.equal(source.includes("+'/start-test'"), false);
+  assert.ok(source.includes("+'/university-challenge'"));
+});
+
+test('marking questions cannot extend the server deadline', () => {
+  const c = context();
+  c.sample = session();
+  vm.runInContext('session=sample;offset=0', c);
+  const before = vm.runInContext('session.expiresAt', c);
+  vm.runInContext('flags.add(4);flags.delete(4)', c);
+  assert.equal(vm.runInContext('session.expiresAt', c), before);
+});
+
+test('reload requests the existing MRS session without submitting it', async () => {
+  const c = context();
+  c.sample = session();
+  const actions = [];
+  c.capture = request => { actions.push({...request}); return c.sample; };
+  await vm.runInContext(`
+    sessionStorage.setItem('omsaze70-session','candidate-session');
+    api=async request=>capture(request);
+    renderQuestion=()=>{};
+    boot();
+  `, c);
+  assert.deepEqual(actions, [{action:'resume',testId:'candidate-session',examTag:'university-iq-preparation'}]);
+  assert.equal(vm.runInContext('QN()', c), 80);
+});
+
+test('a paid legacy attempt stays at 70 questions on the MRS page', async () => {
+  const c = context();
+  c.result = {
+    testId:'prior-session', language:'en', policy:{questionCount:70}, domains:Array(70).fill('numerical'),
+    result:{locked:false,questionCount:70},
+  };
+  const calls = [];
+  c.capture = (testId, count) => calls.push([testId, count]);
+  await vm.runInContext(`
+    SETTINGS={questionCount:80};
+    checkPaymentAndShow=(r,testId)=>capture(testId,resultCount(r));
+    showSession(result);
+  `, c);
+  assert.deepEqual(calls, [['prior-session',70]]);
+});
