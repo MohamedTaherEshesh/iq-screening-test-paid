@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../university-client.js', import.meta.url), 'utf8');
-const script = source.replace(/^import .*$/m, 'class EmailVerificationClient { constructor() { this.verified = true; } }')
+const script = source.replace(/^import .*$/m, 'class EmailVerificationClient { constructor() { this.verified = false; this.state = {session:{access_token:"native-session"}}; } }')
   .replace('boot();loadSettings();', '');
 
 function context() {
@@ -68,7 +68,7 @@ test('marking questions cannot extend the server deadline', () => {
   assert.equal(vm.runInContext('session.expiresAt', c), before);
 });
 
-test('reload requests the existing MRS session without submitting it', async () => {
+test('reload uses the native session after the start proof expires and does not submit the exam', async () => {
   const c = context();
   c.sample = session();
   const actions = [];

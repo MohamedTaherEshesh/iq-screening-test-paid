@@ -54,7 +54,7 @@ async function sendCode(){const nameEl=document.getElementById('candidateName'),
 // OMS-MND-261127-20: when the visitor came from the free demo (?demo=<exam>), send them back to the demo after verification, never into the full exam.
 const DEMO_RETURN=(()=>{const d=new URLSearchParams(location.search).get('demo');return d==='university-iq-preparation'||d==='university-cognitive-skills'?d:null})();
 function backToDemo(){location.replace('./demo.html?exam='+encodeURIComponent(DEMO_RETURN)+'&lang='+(language==='ar'?'ar':'en'))}
-async function verifyCode(){const code=document.getElementById('otp').value.trim();try{await client.verify(code);if(DEMO_RETURN){backToDemo();return}home()}catch(e){showError(e.message)}}
+async function verifyCode(){const code=document.getElementById('otp').value.trim();try{await client.verify(code);if(DEMO_RETURN){backToDemo();return}home();loadSettings()}catch(e){showError(e.message)}}
 function logout(){client.clear();session=null;home()}
 async function refreshSession(){const r=await fetch(cfg.apiBase.replace('/functions/v1','')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'content-type':'application/json',apikey:cfg.publishableKey},body:JSON.stringify({refresh_token:client.state.session?.refresh_token||''}),signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok||!d.access_token)throw Error('refresh failed');client.state.session={access_token:d.access_token,refresh_token:d.refresh_token||client.state.session.refresh_token,expires_at:d.expires_at};client.persist()}
 async function api(body,retried=false){if(!configured())throw Error('The revised exam is not yet enabled.');const headers={'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+(client.state.session?.access_token||'')};if(client.state.proof)headers['x-omsaze-email-proof']=client.state.proof;const r=await fetch(cfg.apiBase+'/university-challenge',{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});let d;try{d=await r.json()}catch{throw Error('Test server unavailable. Try again without leaving this page.')}if(!r.ok){if(r.status===401&&!retried&&client.state.session?.refresh_token){try{await refreshSession();return api(body,true)}catch{}}if(r.status===401||r.status===403)client.clear();throw Error(d.error||'Unable to save your request.')}return d}
@@ -141,16 +141,17 @@ document.getElementById('cancelFinish').onclick=()=>document.getElementById('fin
 async function boot(){
  if(DEMO_RETURN&&client.verified){backToDemo();return}
  const testId=sessionStorage.getItem('omsaze70-session');
- if(client.verified&&testId){
+ if(client.state?.session?.access_token&&testId){
   try{await showSession(await api({action:'resume',testId,examTag:EXAM_TAG}));return}catch{}
  }
  home();
 }
 
 async function loadSettings(){
- try{
+ const accessToken=client.state?.session?.access_token;
+ if(accessToken)try{
   const response=await fetch(cfg.apiBase+'/university-challenge',{
-   method:'POST',headers:{'content-type':'application/json',apikey:cfg.publishableKey},
+   method:'POST',headers:{'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+accessToken},
    body:JSON.stringify({action:'settings',examTag:EXAM_TAG}),signal:AbortSignal.timeout(10000)
   });
   const data=response.ok?await response.json():null;
