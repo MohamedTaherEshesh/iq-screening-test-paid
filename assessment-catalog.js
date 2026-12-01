@@ -39,7 +39,7 @@
   // Live exams keep their original IDs (question banks, prices and certificates use them).
   const LIVE = {
     "university-mrs": { id: "university-iq-preparation", previewHref: "./iq-prep.html" },
-    "university-ca": { id: "university-cognitive-skills", previewHref: "./university.html" }
+    "university-ca": { id: "university-cognitive-skills", en: "University Cognitive Skills (UCS)", ar: "المهارات المعرفية للجامعات (UCS)", previewHref: "./university.html" }
   };
   const items = [];
   LEVELS.forEach(function (lv) {

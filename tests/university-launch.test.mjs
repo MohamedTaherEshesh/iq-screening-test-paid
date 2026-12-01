@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
+import {defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey, selectExamQuestions} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
 
 const q = (o={}) => ({legacy_id:'Q'+Math.random(), domain:'numerical', difficulty:'medium', english_only:false, correct_index:1,
   prompt_en:'What is 2+2?', prompt_ar:'كم يساوي 2+2؟', options_en:['3','4','5','6'], options_ar:['3','4','5','6'], idea_fingerprint:null, ...o});
@@ -91,6 +91,27 @@ test('one idea per exam, balanced difficulty, full section', () => {
   assert.deepEqual(again.map(a=>a.idea_fingerprint), ['new']);
   // questions without a fingerprint are compared by wording
   assert.equal(conceptKey(q({prompt_en:'What is  2+2?'})), conceptKey(q({prompt_en:'what is 2+2'})));
+});
+
+test('all 80 MRS slots fill when early sections can free shared concepts for critical thinking', () => {
+  const {domains, questionCount} = defaultSettings('university-iq-preparation');
+  const quotas = sectionQuotas(domains, questionCount);
+  const pools = Object.fromEntries(domains.map(domain => [
+    domain, Array.from({length:10}, (_, i) => q({domain, idea_fingerprint:domain+'-'+i}))
+  ]));
+  pools.numerical.unshift(...pools.critical.map(item => q({domain:'numerical', idea_fingerprint:item.idea_fingerprint})));
+  const selected = selectExamQuestions(pools, quotas);
+  assert.equal(selected.length, 80);
+  assert.equal(new Set(selected.map(conceptKey)).size, 80);
+  assert.deepEqual(Object.fromEntries(domains.map(domain => [domain, selected.filter(item => item.domain === domain).length])), quotas);
+  pools.numerical.pop();
+  assert.equal(selectExamQuestions(pools, quotas), null, 'a genuine unique-concept shortage cannot issue a partial exam');
+});
+
+test('quota matching can move shared concepts through multiple sections', () => {
+  const rows = (domain, concepts) => concepts.map(idea_fingerprint => q({domain, idea_fingerprint}));
+  const picked = selectExamQuestions({a:rows('a',['x','y']), b:rows('b',['y','z']), c:rows('c',['x'])}, {a:1,b:1,c:1});
+  assert.deepEqual(Object.fromEntries(picked.map(item => [item.domain,item.idea_fingerprint])), {a:'y',b:'z',c:'x'});
 });
 
 function clientContext(examTag) {

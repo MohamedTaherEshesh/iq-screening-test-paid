@@ -138,3 +138,47 @@ export function pickSection(shuffledPool: any[], count: number, usedConcepts: Se
   for (const q of shuffledPool) tryTake(q, false);
   return taken;
 }
+
+/** Fill every quota with distinct concepts, moving a shared concept between
+ * sections when a later section has fewer alternatives. */
+export function selectExamQuestions<T>(pools: Record<string, T[]>, quotas: Record<string, number>): T[] | null {
+  const ranked = new Map<string, Map<string, T>>();
+  for (const [domain, items] of Object.entries(pools)) {
+    const preferred = pickSection(items, quotas[domain], new Set()) as T[];
+    const choices = new Map<string, T>();
+    for (const item of [...preferred, ...items]) {
+      const key = conceptKey(item);
+      if (!choices.has(key)) choices.set(key, item);
+    }
+    ranked.set(domain, choices);
+  }
+
+  const assigned = new Map<string, string>();
+  function fillSlot(domain: string, visited: Set<string>): boolean {
+    const choices = ranked.get(domain)!;
+    for (const key of choices.keys()) {
+      if (!visited.has(key) && !assigned.has(key)) {
+        assigned.set(key, domain);
+        return true;
+      }
+    }
+    for (const key of choices.keys()) {
+      const previous = assigned.get(key);
+      if (previous === undefined || previous === domain || visited.has(key)) continue;
+      visited.add(key);
+      if (fillSlot(previous, visited)) {
+        assigned.set(key, domain);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  for (const [domain, quota] of Object.entries(quotas)) {
+    if ((ranked.get(domain)?.size ?? 0) < quota) return null;
+    for (let slot = 0; slot < quota; slot++) {
+      if (!fillSlot(domain, new Set())) return null;
+    }
+  }
+  return [...assigned].map(([key, domain]) => ranked.get(domain)!.get(key)!);
+}
