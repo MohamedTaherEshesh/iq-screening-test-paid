@@ -13,11 +13,16 @@ const rpc = async (fn: string, args: Record<string, unknown>) => {
   const v = k.map((x) => (args[x] !== null && typeof args[x] === 'object') ? JSON.stringify(args[x]) : args[x]);
   return (await c.query(setof.get(fn) ? `select coalesce(jsonb_agg(to_jsonb(x)), '[]') v from ${call} x` : `select ${call} v`, v)).rows[0].v;
 };
-const mails: { to: string[]; subject: string; attachment: string; bytes: number }[] = [];
+const mails: { id: string; to: string[]; subject: string; attachments: { filename: string; bytes: number; isPdf: boolean }[] }[] = [];
 const fakeFetch = (async (_u: string, init: RequestInit) => {
   const b = JSON.parse(String(init.body));
-  mails.push({ to: b.to, subject: b.subject, attachment: b.attachments?.[0]?.filename, bytes: Math.floor((b.attachments?.[0]?.content.length ?? 0) * 3 / 4) });
-  return new Response(JSON.stringify({ id: 'e2e_' + mails.length }), { status: 200 });
+  const id = `e2e_${mails.length + 1}`;
+  const attachments = (b.attachments ?? []).map(({ filename, content }: { filename: string; content: string }) => {
+    const decoded = atob(content);
+    return { filename, bytes: decoded.length, isPdf: decoded.startsWith('%PDF-') };
+  });
+  mails.push({ id, to: b.to, subject: b.subject, attachments });
+  return new Response(JSON.stringify({ id }), { status: 200 });
 }) as unknown as typeof fetch;
 const env = (n: string) => ({ RESEND_API_KEY: 're_e2e', OMSAZE_VERIFICATION_FROM: 'OMSAZE <management@omsaze.com>' } as Record<string, string>)[n];
 const pdf = async (kind: 'quotation' | 'invoice', no: string, rev: number | null) => {

@@ -2,6 +2,7 @@
 // omsaze-corporate, driven in Chromium. Calls to corporate-q2c and the PostgREST RPCs are answered by the REAL database
 // functions on a DISPOSABLE PostgreSQL (never omsaze-staging); only the transport is local instead of the edge function.
 // Usage: PGURL=postgres://postgres@/db?host=/tmp/pgq2c&port=55432 SITE=/home/user/omsaze-corporate OUT=<dir> node tests/e2e/q2c-ui-e2e.mjs
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -176,9 +177,33 @@ await admin.goto(A); await admin.waitForSelector('[data-act=deliverNow]');
 const queued = await one(`select count(*)::int r from public.corporate_email_outbox where status = 'queued'`);
 await admin.click('[data-act=deliverNow]'); await admin.waitForSelector('.form-status.ok');
 const sentNote = await admin.textContent('.form-status.ok');
-const mailRows = await one(`select string_agg(doc_no || ':' || status, ',' order by id) r from public.corporate_email_outbox`);
-if (!/Emails: \d+ sent/.test(sentNote) || DELIVERED.length !== (mailRows.match(/:sent/g) || []).length || !DELIVERED.every((m) => /\.pdf$/.test(m.attachment) && m.bytes > 1000) || /queued|failed/.test(mailRows)) throw new Error('send now: ' + sentNote + ' / ' + mailRows);
-step(`PASS UI 086/094 email: ${DELIVERED.length} of ${queued} queued emails sent with the PDF attached (${DELIVERED.map((m) => m.attachment + ' to ' + m.to[0]).join('; ')}); outdated revision not sent: ${mailRows.split(',').filter((x) => x.endsWith(':cancelled')).join(', ') || 'none'}`);
+const { rows: mailRows } = await db.query(`select kind, doc_no, status, to_email, provider_id from public.corporate_email_outbox order by id`);
+const sent = mailRows.filter((row) => row.status === 'sent');
+const cancelled = mailRows.filter((row) => row.status === 'cancelled');
+assert.match(sentNote, /Emails: 5 sent\b/);
+assert.equal(queued, 6);
+assert.equal(DELIVERED.length, sent.length);
+assert.equal(mailRows.length, sent.length + cancelled.length, 'all email rows must be sent or cancelled');
+assert.deepEqual(sent.map((row) => row.kind).sort(), [
+  'invoice_issued', 'payment_received', 'payment_received', 'quotation_sent', 'request_received',
+]);
+assert.deepEqual(cancelled.map((row) => row.kind), ['quotation_sent']);
+assert.match(cancelled[0].doc_no, /-R2$/);
+assert.equal(cancelled[0].provider_id, null, 'the superseded quotation must not reach the provider');
+assert.deepEqual(sent.map((row) => row.provider_id).sort(), DELIVERED.map((mail) => mail.id).sort());
+for (const row of sent) {
+  const mail = DELIVERED.find((candidate) => candidate.id === row.provider_id);
+  assert.deepEqual(mail.to, [row.to_email]);
+  if (row.kind === 'quotation_sent' || row.kind === 'invoice_issued') {
+    assert.equal(mail.attachments.length, 1, `${row.kind} must carry one PDF`);
+    const [attachment] = mail.attachments;
+    assert.equal(attachment.filename, `OMSAZE-${row.doc_no}.pdf`);
+    assert.ok(attachment.isPdf && attachment.bytes > 1000, `${row.kind} attachment must be a PDF`);
+  } else {
+    assert.deepEqual(mail.attachments, [], `${row.kind} must be sent without attachments`);
+  }
+}
+step('PASS UI 083/086/094/095 email: one acknowledgment and two payment confirmations sent without attachments, current quotation and invoice sent with PDFs, stale quotation cancelled');
 const erpRows = await one(`select string_agg(kind || ':' || status || ':' || coalesce(erp_ref, ''), ',' order by id) r from public.corporate_erp_outbox`);
 if (!/^(\w+:sent:OMSAZE:SRQ-[^,]+,?)+$/.test(erpRows)) throw new Error('erp: ' + erpRows);
 step('PASS UI 093 ERP: invoice and payments posted to the internal OMSAZE records (' + erpRows.split(',').length + ' messages)');
