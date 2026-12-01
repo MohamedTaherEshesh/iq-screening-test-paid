@@ -464,8 +464,9 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const SUB = rgb(0.278, 0.325, 0.4);
   const GREY_SKIP = rgb(0.8, 0.82, 0.84);
   const AMBER = rgb(0.78, 0.54, 0.09);
-  const reportId = d.verifyCode && /^[A-Za-z0-9-]{4,64}$/.test(d.verifyCode) ? d.verifyCode : String(d.runId).slice(0, 36);
-  const verifyUrl = d.verifyUrl && /^https:\/\//.test(d.verifyUrl) ? d.verifyUrl : '';
+  const verificationCode = d.verifyCode && /^[A-Za-z0-9-]{4,64}$/.test(d.verifyCode) ? d.verifyCode : '';
+  const verifyUrl = verificationCode && d.verifyUrl && /^https:\/\//.test(d.verifyUrl) ? d.verifyUrl : '';
+  const reportId = verifyUrl ? verificationCode : String(d.runId).slice(0, 36);
   const rawOf = (page: any) => pageReg.find(r => r.page === page)!.raw;
   // QR drawn on the raw page (never mirrored) with a 4-module quiet zone so phone cameras read it.
   function drawQr(page: any, x: number, y: number, size: number, url: string) {
@@ -518,7 +519,10 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     page.drawText(t('MINDPROOF  |  DIGITAL LABS', 'مايندبروف  |  المختبرات الرقمية'), { x: MARGIN, y: PAGE_H - 122, size: 9.5, font: bold, color: OMS.GOLD });
     page.drawText(t('Practice Insights Report', 'تقرير نتائج التدريب'), { x: MARGIN, y: PAGE_H - 170, size: 30, font: display, color: OMS.WHITE });
     page.drawText(t(examName(d.examTag, 'en'), examName(d.examTag, 'ar')), { x: MARGIN, y: PAGE_H - 198, size: 14, font: bold, color: OMS.GOLD });
-    page.drawText(t('Evidence-based profile, development plan and verification record', 'ملف قائم على الأدلة وخطة تطوير وسجل تحقق'), { x: MARGIN, y: PAGE_H - 222, size: 10.5, font, color: OMS.WHITE });
+    const subtitle = verifyUrl
+      ? t('Evidence-based profile, development plan and verification record', 'ملف قائم على الأدلة وخطة تطوير وسجل تحقق')
+      : t('Evidence-based profile and development plan', 'ملف قائم على الأدلة وخطة تطوير');
+    page.drawText(subtitle, { x: MARGIN, y: PAGE_H - 222, size: 10.5, font, color: OMS.WHITE });
     let y = PAGE_H - 350;
     page.drawText(t('PREPARED FOR', 'أعد من أجل'), { x: MARGIN, y, size: 8.5, font: bold, color: OMS.GOLD_DARK });
     y -= 26;
@@ -528,9 +532,9 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
       [t('Assessment', 'الاختبار'), examName(d.examTag, ar ? 'ar' : 'en')],
       [t('Submitted', 'تاريخ التسليم'), fmtDate(d.submittedAt)],
       [t('Result', 'النتيجة'), t(`${C} of ${N} correct, ${A} answered, ${S} skipped`, `صحيحة ${C} من ${N}، مجابة ${A}، متروكة ${S}`)],
-      [t('Report ID', 'رقم التقرير'), reportId],
-      [t('Run', 'رقم المحاولة'), String(d.runId)],
     ];
+    if (verifyUrl) rows.push([t('Verification code', 'رمز التحقق'), verificationCode]);
+    rows.push([t('Run', 'رقم المحاولة'), String(d.runId)]);
     rows.forEach(([k, v]) => {
       page.drawText(k, { x: MARGIN, y, size: 9.5, font: bold, color: MUTED });
       page.drawText(v, { x: MARGIN + 110, y, size: 10, font, color: BODY });
@@ -718,18 +722,29 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   {
     const page = newPage('verify');
     header(page, t('VERIFICATION / SIGN-OFF', 'التحقق / الاعتماد'));
-    let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, t('This report and the completion certificate carry the same ID. Anyone you share them with can check the record online.', 'يحمل هذا التقرير وشهادة الإتمام الرقم نفسه. يمكن لأي شخص تشاركهما معه التحقق من السجل على الإنترنت.'));
+    const lead = verifyUrl
+      ? t('This report and the completion certificate share a verification code. Anyone with the code can check the record online.', 'يشترك هذا التقرير وشهادة الإتمام في رمز التحقق. يمكن لأي شخص لديه الرمز التحقق من السجل على الإنترنت.')
+      : undefined;
+    let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, lead);
     const boxH = 150;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: W_, height: boxH, color: GRAY_BG });
     if (verifyUrl) drawQr(page, MARGIN + 16, y - boxH + 16, 118, verifyUrl);
     const tx = MARGIN + (verifyUrl ? 150 : 16);
-    page.drawText(t('REPORT ID', 'رقم التقرير'), { x: tx, y: y - 28, size: 8, font: bold, color: MUTED });
+    const identifierLabel = verifyUrl ? t('VERIFICATION CODE', 'رمز التحقق') : t('RUN ID', 'رقم المحاولة');
+    page.drawText(identifierLabel, { x: tx, y: y - 28, size: 8, font: bold, color: MUTED });
     page.drawText(reportId, { x: tx, y: y - 48, size: 16, font: bold, color: NAVY });
-    drawParagraph(page, verifyUrl ? t('Scan the code or open the verification page and enter the ID. A valid record shows the name, assessment and date. The ID stays the same if the report is sent again.', 'امسح الرمز أو افتح صفحة التحقق وأدخل الرقم. السجل الصحيح يعرض الاسم والاختبار والتاريخ. يبقى الرقم كما هو إذا أعيد إرسال التقرير.') : t('Verification is not available for this run yet. Keep the run number for any enquiry.', 'التحقق غير متاح لهذه المحاولة بعد. احتفظ برقم المحاولة لأي استفسار.'), tx, y - 70, W_ - (tx - MARGIN) - 16, 9, font, SUB, 12.5);
+    const instructions = verifyUrl
+      ? t('Scan the QR code or enter the code on the verification page. The code stays the same if the report is sent again.', 'امسح رمز الاستجابة السريعة أو أدخل الرمز في صفحة التحقق. يبقى الرمز كما هو إذا أعيد إرسال التقرير.')
+      : t('Online verification is unavailable for this run. Keep the run ID for any enquiry.', 'التحقق عبر الإنترنت غير متاح لهذه المحاولة. احتفظ برقم المحاولة لأي استفسار.');
+    drawParagraph(page, instructions, tx, y - 70, W_ - (tx - MARGIN) - 16, 9, font, SUB, 12.5);
     y -= boxH + 26;
     page.drawText(t('Your data', 'بياناتك'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
     y -= 18;
-    y = drawParagraph(page, t('The verification page shows only the name, assessment, date and status. Your answers and email address are never shown there. To ask for a copy or a correction, reply to the email that carried this report.', 'تعرض صفحة التحقق الاسم والاختبار والتاريخ والحالة فقط، ولا تعرض إجاباتك ولا بريدك الإلكتروني أبدا. لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.'), MARGIN, y, W_, 10, font, BODY, 13.5);
+    const contact = t('To ask for a copy or a correction, reply to the email that carried this report.', 'لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.');
+    const sharing = verifyUrl
+      ? t('The verification page may display your name, assessment, score, exam date, issue date, expiry date and certificate status. It keeps your answers and email address private. ', 'قد تعرض صفحة التحقق اسمك والاختبار والنتيجة وتاريخ الاختبار وتاريخ الإصدار وتاريخ الانتهاء وحالة الشهادة. تظل إجاباتك وعنوان بريدك الإلكتروني خاصة. ')
+      : '';
+    y = drawParagraph(page, sharing + contact, MARGIN, y, W_, 10, font, BODY, 13.5);
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;

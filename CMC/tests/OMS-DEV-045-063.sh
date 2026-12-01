@@ -7,6 +7,11 @@ if command -v pdftoppm >/dev/null; then
   for f in "$OUT"/*.pdf; do pdftoppm -r 150 -png -f 1 -l 1 "$f" "${f%.pdf}-p1"; done
   for f in "$OUT"/*-report-*.pdf; do n=$(pdfinfo "$f" | awk '/Pages/{print $2}'); pdftoppm -r 150 -png -f "$n" -l "$n" "$f" "${f%.pdf}-last"; done
   deno run --allow-read --allow-env --allow-net=registry.npmjs.org CMC/tests/qr-decode.ts "$OUT"
+  for f in "$OUT"/verification-unavailable/*.pdf; do
+    pdftoppm -r 150 -png -f 1 -l 1 "$f" "${f%.pdf}-p1"
+    pdftoppm -r 150 -png -f 15 -l 15 "$f" "${f%.pdf}-last"
+  done
+  deno run --allow-read --allow-env --allow-net=registry.npmjs.org CMC/tests/qr-decode.ts "$OUT/verification-unavailable" --absent
 else
   echo "SKIP QR decode: pdftoppm not installed (scan the PDFs in $OUT with a phone instead)"
 fi

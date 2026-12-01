@@ -5,7 +5,8 @@
 // No network, no database, no email.
 import { PDFDocument, PDFName } from 'npm:pdf-lib@1.17.1';
 const out = Deno.args[0] ?? '/tmp/oms-dev-045-063';
-await Deno.mkdir(out, { recursive: true });
+const unavailableOut = out + '/verification-unavailable';
+await Deno.mkdir(unavailableOut, { recursive: true });
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
 const ds = [
@@ -64,6 +65,27 @@ for (const fn of ['exam-payment', 'exam-payment-webhook']) {
   let threw = false;
   try { await renderReportPdfForTest({ email: 'x@example.com', name: 'Long Case', runId: 'r2', correct: 8, total: 40, attempted: 32, skipped: 8, submittedAt: '2026-11-29T18:00:00Z', domainStats: many, certificateBytes: new Uint8Array(), lang: 'ar', examTag: null }); } catch (e) { threw = true; console.log(String(e)); }
   ok(!threw, `${fn} report with 8 weak domains and no verify code renders without overflow error`);
+  // A mismatched verification pair must still render a report in both languages.
+  for (const lang of ['en', 'ar'] as const) {
+    const report = await renderReportPdfForTest({
+      email: 'x@example.com',
+      name: lang === 'ar' ? 'محمد طاهر' : 'Test Candidate',
+      runId: '7f3c2a10-0000-4000-8000-000000000002',
+      correct: sum('correct'),
+      total: sum('total'),
+      attempted: sum('attempted'),
+      skipped: sum('skipped'),
+      submittedAt: '2026-11-29T18:00:00Z',
+      domainStats: ds,
+      certificateBytes: new Uint8Array(),
+      lang,
+      examTag: 'university-iq-preparation',
+      ...(lang === 'en' ? { verifyUrl: url } : { verifyCode: code }),
+    });
+    const n = (await PDFDocument.load(report)).getPageCount();
+    ok(n === 15, `${fn} ${lang} report with incomplete verification metadata has 15 pages`);
+    await Deno.writeFile(`${unavailableOut}/${fn}-report-${lang}.pdf`, report);
+  }
   // 80-question University exam (OMS-MND-261129-10): 8 sections incl. critical thinking.
   const eighty = ['numerical', 'analytical', 'visual', 'spatial', 'logical', 'linguistic', 'creative', 'critical'].map((d, i) => ({ domain: d, correct: 3 + i, attempted: 9, skipped: 1, total: 10 }));
   for (const lang of ['en', 'ar'] as const) {
