@@ -35,3 +35,11 @@ Owner (human) after deploy:
 4. Pay or resend a staging exam in English and in Arabic; open both certificates; one signature each.
 5. Scan the QR with a phone; verify.html shows the same code as printed.
 6. Resend the same exam: the code on the certificate does not change.
+
+## Follow-up 2026-12-03 · Paid email signature
+
+Work order [#3](https://github.com/MohamedTaherEshesh/iq-screening-test-paid/issues/3). The separate DEV candidate makes both paid email templates show a single signature selected by the exam language. English remains the fallback when the language is omitted. The mail providers, attachments, existing QR URLs, and document identifiers use the recovered implementation.
+
+`deno test --cached-only CMC/tests/oms-dev-045-report-signature.test.ts` checks the direct and webhook email HTML without credentials or delivery. The six cases reproduced the duplicate signature on the baseline and passed after the change. Scoped rollback is to revert this email template change.
+
+The paid path currently derives the certificate and report verification URL from the same certificate code. Independent document identifiers and status-only verification require a separate reviewed issuance and lookup contract with legacy QR compatibility. The standalone private issuer's distinct submission-based certificate IDs do not map to the paid path's report IDs. Hosted delivery and owner testing are pending.
