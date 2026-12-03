@@ -723,7 +723,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const page = newPage('verify');
     header(page, t('VERIFICATION / SIGN-OFF', 'التحقق / الاعتماد'));
     const lead = verifyUrl
-      ? t('This report and the completion certificate share a verification code. Anyone with the code can check the record online.', 'يشترك هذا التقرير وشهادة الإتمام في رمز التحقق. يمكن لأي شخص لديه الرمز التحقق من السجل على الإنترنت.')
+      ? t('Anyone with the code can check the status of this document online.', 'يمكن لأي شخص لديه الرمز التحقق من حالة هذا المستند عبر الإنترنت.')
       : undefined;
     let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, lead);
     const boxH = 150;
@@ -742,7 +742,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     y -= 18;
     const contact = t('To ask for a copy or a correction, reply to the email that carried this report.', 'لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.');
     const sharing = verifyUrl
-      ? t('The verification page may display your name, assessment, score, exam date, issue date, expiry date and certificate status. It keeps your answers and email address private. ', 'قد تعرض صفحة التحقق اسمك والاختبار والنتيجة وتاريخ الاختبار وتاريخ الإصدار وتاريخ الانتهاء وحالة الشهادة. تظل إجاباتك وعنوان بريدك الإلكتروني خاصة. ')
+      ? t('Public verification shows only the document status. ', 'يعرض التحقق العام حالة المستند فقط. ')
       : '';
     y = drawParagraph(page, sharing + contact, MARGIN, y, W_, 10, font, BODY, 13.5);
     const sigY = MARGIN + 60;

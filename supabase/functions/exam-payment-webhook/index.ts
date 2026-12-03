@@ -2,7 +2,7 @@ import {requireStaging,stagingDb} from './_shared/staging-db.ts';
 import {paymentTestConfig,paymentTestOutcome} from './_shared/payment-test-contract.ts';
 import {verifyPaymobSandboxHmac} from './_shared/paymob-sandbox-webhook.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
-import {certificateVerification} from './_shared/certificate-verify.ts';
+import {certificateVerification, reportVerification} from './_shared/certificate-verify.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 
 // OMS-MND-261129-15 / OMS-MND-261130-06: the report email is claimed first (only one caller can send it), a failed
@@ -61,11 +61,12 @@ async function sendReport(db: Db, paymentId: string) {
 
     const v = await certificateVerification(db, String(payment.test_id), session);
     const certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
+    const report = await reportVerification(db, String(payment.test_id), v);
     await deliverReportMail({
       email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
       submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
       domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
-      verifyCode: v.code, verifyUrl: v.url,
+      verifyCode: report.code, verifyUrl: report.url,
     });
     await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
   } catch (e) {

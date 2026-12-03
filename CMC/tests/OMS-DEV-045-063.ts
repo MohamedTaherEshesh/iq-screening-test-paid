@@ -19,7 +19,8 @@ const ds = [
   { domain: 'creative', correct: 4, attempted: 7, skipped: 3, total: 10 },
 ];
 const sum = (k: 'correct' | 'attempted' | 'skipped' | 'total') => ds.reduce((s, x) => s + x[k], 0);
-const code = 'MP-TEST-1234', url = 'https://staging.omsaze.com/verify.html?c=' + code;
+const code = 'MP-ABCD-EFGH-JKLM', url = 'https://staging.omsaze.com/verify.html?c=' + code;
+const reportCode = 'RP-ABCD-EFGH-JKLM-NPQR';
 const ucs = 'university-cognitive-skills';
 const ucsNames = { en: 'University Cognitive Skills (UCS)', ar: 'المهارات المعرفية للجامعات (UCS)' };
 // Image sizes of the embedded signatures (brand-assets.ts): EN 700x273, AR 700x414.
@@ -46,7 +47,8 @@ for (const fn of ['exam-payment', 'exam-payment-webhook']) {
       email: 'x@example.com', name, runId: '7f3c2a10-0000-4000-8000-000000000001',
       correct: sum('correct'), total: sum('total'), attempted: sum('attempted'), skipped: sum('skipped'),
       submittedAt: '2026-11-29T18:00:00Z', domainStats: ds, certificateBytes: new Uint8Array(),
-      lang, examTag: ucs, verifyCode: code, verifyUrl: url,
+      lang, examTag: ucs, verifyCode: reportCode,
+      verifyUrl: 'https://dev.omsaze.com/verify.html?c=' + reportCode,
     };
     ok(renderReportSummaryForTest(reportData).includes(ucsNames[lang]), `${fn} ${lang} uses the approved UCS name in email`);
     let cert: Uint8Array | null = null, rep: Uint8Array | null = null;
