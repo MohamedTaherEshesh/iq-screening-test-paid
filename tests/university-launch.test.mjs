@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {alreadyIssued, defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey, selectExamQuestions} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
+import {optionOrder, shownCorrectIndex, shuffledOptions} from '../supabase/functions/university-challenge/_shared/option-order.ts';
 
 const q = (o={}) => ({legacy_id:'Q'+Math.random(), domain:'numerical', difficulty:'medium', english_only:false, correct_index:1,
   prompt_en:'What is 2+2?', prompt_ar:'كم يساوي 2+2؟', options_en:['3','4','5','6'], options_ar:['3','4','5','6'], idea_fingerprint:null, ...o});
@@ -100,6 +101,22 @@ test('broken answer keys and repeated options are never issued', () => {
   assert.equal(usableInLanguage(q({correct_index:null}), 'en'), false);
   assert.equal(usableInLanguage(q({options_en:['4','4','5','6']}), 'en'), false);
   assert.equal(usableInLanguage(q({options_en:['3','4','5']}), 'en'), false);
+});
+
+test('answer order varies across starts and stays stable on resume in both languages', () => {
+  const orders = new Set();
+  const item = q({legacy_id:'fixture-bilingual-item',options_ar:['ألف','باء','جيم','دال']});
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const session = `fixture-session-${attempt}`;
+    const order = optionOrder(session, item.legacy_id);
+    assert.deepEqual(optionOrder(session, item.legacy_id), order);
+    assert.deepEqual([...order].sort(), [0, 1, 2, 3]);
+    for (const options of [item.options_en, item.options_ar]) {
+      assert.equal(shuffledOptions(options, order)[shownCorrectIndex(item.correct_index, order)], options[item.correct_index]);
+    }
+    orders.add(order.join(','));
+  }
+  assert.ok(orders.size > 1);
 });
 
 test('one idea per exam, balanced difficulty, full section', () => {
