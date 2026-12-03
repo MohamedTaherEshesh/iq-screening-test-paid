@@ -10,3 +10,7 @@ Accept when the Arabic and English registration screens render with the correspo
 - `node --test tests/email-verification-client.test.mjs tests/university-client.test.mjs tests/university-launch.test.mjs` passed 25 tests.
 - `node tests/e2e/university-registration-localization.cjs` passed four Chromium scenarios with Playwright installed. MRS and UCS in English and Arabic retained registration details across language changes, showed local sign-in feedback and started a fixture-supplied 80-question, 40-minute session. The browser intercepted all provider calls.
 - Hosted OTP, item allocation, Paymob and mail delivery remain to be verified on the integrated DEV build.
+
+## Browser regression
+
+`node tests/e2e/university-registration-localization.cjs` runs the candidate path through one saved answer, a locked result, the checkout quote and redirect, a resumed paid result, an email request and the certificate response. It runs MRS and UCS in both languages. With `OMSAZE_ASSESSMENT_TEST_ORIGIN` set to the exact Vercel preview origin, it serves the real preview UI and still intercepts provider and database calls. The fixture uses synthetic identity and question data and executes no payment or mail send.
