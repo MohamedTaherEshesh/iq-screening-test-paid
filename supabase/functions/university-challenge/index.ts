@@ -343,6 +343,11 @@ Deno.serve(async (req) => {
         })
         .select('id')
         .single();
+      if (insertErr?.code === '23514' && insertErr.message === 'assessment_question_already_issued') {
+        return reply({error: language === 'ar' ?
+          'تم إصدار أسئلة في جلسة أخرى. يرجى بدء الاختبار مرة أخرى.' :
+          'Questions were issued in another session. Please try starting again.'}, 409);
+      }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
 
       const questions = allSelected.map((q) => ({
