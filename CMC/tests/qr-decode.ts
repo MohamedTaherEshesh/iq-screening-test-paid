@@ -10,7 +10,10 @@ for (const e of Deno.readDirSync(dir)) {
   n++;
   const p = PNG.sync.read(Buffer.from(Deno.readFileSync(`${dir}/${e.name}`)));
   const r = jsQR(new Uint8ClampedArray(p.data), p.width, p.height);
-  const good = expectNoQr ? !r : !!r && /^https:\/\/.+verify\.html\?c=MP-TEST-1234$/.test(r.data);
+  const expectsReportCode = e.name.includes('-ucs-report-');
+  const expectedCode = expectsReportCode ? 'RP-ABCD-EFGH-JKLM-NPQR' : 'MP-ABCD-EFGH-JKLM';
+  const origin = expectsReportCode ? 'https://dev.omsaze.com' : 'https://staging.omsaze.com';
+  const good = expectNoQr ? !r : r?.data === origin + '/verify.html?c=' + expectedCode;
   console.log((good ? 'PASS ' : 'FAIL ') + `QR ${e.name}: ${r ? r.data : 'not decoded'}`); if (!good) fails++;
 }
 console.log(fails || !n ? `QR: ${fails} FAILED of ${n}` : `QR: ALL ${n} PASSED`); Deno.exit(fails || !n ? 1 : 0);

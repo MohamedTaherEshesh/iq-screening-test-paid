@@ -3,7 +3,7 @@ import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
-import {conceptKey, defaultSettings, pickSection, policyForSession, policyFromSettings, sectionQuotas, settingsFromRow, usableInLanguage, type Settings} from './_shared/university-policy.ts';
+import {alreadyIssued, defaultSettings, policyForSession, policyFromSettings, sectionQuotas, selectExamQuestions, settingsFromRow, usableInLanguage, type Settings} from './_shared/university-policy.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation'] as const;
 type ExamTag = typeof KNOWN_EXAM_TAGS[number];
@@ -61,11 +61,11 @@ async function isPaid(sb: ReturnType<typeof stagingDb>, testId: string, candidat
 }
 function lockedResult(result: Record<string, any>, questionCount: number) {
   const unanswered = Number(result?.unanswered ?? 0);
-  return {locked: true, answered: questionCount - unanswered, unanswered, timedOut: !!result?.timedOut};
+  return {locked: true, questionCount, answered: questionCount - unanswered, unanswered, timedOut: !!result?.timedOut};
 }
 async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, questionCount: number) {
   if (!result) return null;
-  return (await isPaid(sb, testId, candidateId)) ? {...result, locked: false} : lockedResult(result, questionCount);
+  return (await isPaid(sb, testId, candidateId)) ? {...result, questionCount, locked: false} : lockedResult(result, questionCount);
 }
 
 async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, language: string) {
@@ -86,6 +86,24 @@ async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Rec
     const options = shuffled ? shuffledOptions(bankOptions, optionOrder(existing.id, code, bankOptions?.length ?? 4)) : bankOptions;
     return {itemCode: code, domain: it?.domain, difficulty: 4, prompt, options, grid: it?.visual_grid ?? undefined};
   });
+}
+
+async function restoredSession(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, candidateId: string, fallbackLanguage: string) {
+  const language = existing.language === 'en' || existing.language === 'ar' ? existing.language : fallbackLanguage;
+  const policy = policyForSession(existing);
+  const session = {
+    testId: existing.id,
+    policy,
+    language,
+    expiresAt: existing.expires_at,
+    serverNow: new Date().toISOString(),
+  };
+  if (existing.submitted && existing.result) {
+    const result = await visibleResult(sb, existing.id, candidateId, existing.result, policy.questionCount);
+    return {...session, domains: existing.domains, result};
+  }
+  const questions = await buildQuestionsFor(sb, existing, language);
+  return questions ? {...session, questions, answers: existing.answers} : null;
 }
 
 Deno.serve(async (req) => {
@@ -115,15 +133,8 @@ Deno.serve(async (req) => {
     const action = b.action;
     const EXAM_TAG = resolveExamTag(b.examTag);
 
-    // OMS-MND-261129-14: public read of the current settings so the exam page shows the real count and time.
-    if (action === 'settings') {
-      const st = await loadSettings(stagingDb(), EXAM_TAG);
-      if (st === 'error') return reply({error:'Exam settings unavailable'}, 503);
-      return reply({examTag: EXAM_TAG, active: st.active, questionCount: st.questionCount, durationSeconds: st.durationSeconds,
-        sections: st.domains, version: st.version}, 200);
-    }
-
     let candidateId: string; let emailVerificationId: string | null = null;
+    let verifiedEmail: string | null = null;
     const testToken = req.headers.get('x-omsaze-challenge-test-token');
     const configuredTestToken = Deno.env.get('OMSAZE_UNIVERSITY_CHALLENGE_TEST_TOKEN');
     const testOk = !!(testToken && configuredTestToken && verifyChallengeTestToken(testToken, configuredTestToken));
@@ -131,12 +142,13 @@ Deno.serve(async (req) => {
       if (action === 'start') {
         const verified = await requireVerifiedEmailStart(req);
         candidateId = verified.candidateId; emailVerificationId = verified.verificationId;
+        verifiedEmail = verified.email;
       } else {
         const verified = await requireVerifiedSession(req);
         candidateId = verified.candidateId;
       }
     } catch (gateErr) {
-      if (testOk) {
+      if (testOk && action !== 'settings') {
         candidateId = '00000000-0000-4000-8000-000000000001';
       } else if (gateErr instanceof EmailVerificationRequired) {
         return reply({error: gateErr.message}, 403);
@@ -146,6 +158,24 @@ Deno.serve(async (req) => {
     }
 
     const sb = stagingDb();
+
+    // OMS-MND-261129-14: the verified session can read the current settings.
+    if (action === 'settings') {
+      const st = await loadSettings(sb, EXAM_TAG);
+      if (st === 'error') return reply({error:'Exam settings unavailable'}, 503);
+      return reply({examTag: EXAM_TAG, active: st.active, questionCount: st.questionCount, durationSeconds: st.durationSeconds,
+        sections: st.domains, version: st.version}, 200);
+    }
+
+    if (action === 'resume') {
+      const testId = b.testId;
+      if (typeof testId !== 'string') return reply({error:'Invalid session request'}, 400);
+      const { data: existing, error } = await sb.from('university_challenge_sessions')
+        .select('*').eq('id', testId).eq('candidate_id', candidateId).eq('exam_tag', EXAM_TAG).maybeSingle();
+      if (error || !existing) return reply({error:'Session not found'}, 404);
+      const data = await restoredSession(sb, existing, candidateId, 'en');
+      return data ? reply(data, 200) : reply({error:'Unable to resume session'}, 503);
+    }
 
     if (action === 'start') {
       const language = b.language;
@@ -188,17 +218,8 @@ Deno.serve(async (req) => {
       // This never bypasses payment: a new session still has its own report lock.
 
       if (existing) {
-        const questions = await buildQuestionsFor(sb, existing, language);
-        if (!questions) return reply({error:'Unable to resume session'}, 503);
-        return reply({
-          testId: existing.id,
-          policy: policyForSession(existing),
-          questions,
-          answers: existing.answers,
-          expiresAt: existing.expires_at,
-          serverNow: new Date().toISOString(),
-          result: await visibleResult(sb, existing.id, candidateId, existing.result ?? null, existing.item_codes?.length ?? 70),
-        }, 200);
+        const data = await restoredSession(sb, existing, candidateId, language);
+        return data ? reply(data, 200) : reply({error:'Unable to resume session'}, 503);
       }
 
       const candidateName = typeof b.candidateName === 'string' ? b.candidateName.trim() : '';
@@ -230,32 +251,41 @@ Deno.serve(async (req) => {
       // OMS-MND-261126-03: questions this candidate already received in ANY earlier exam (IQ Preparation or
       // Cognitive Skills, finished or not), and questions with the same idea fingerprint,
       // are never issued again.
-      const { data: pastSessions } = await sb.from('university_challenge_sessions')
-        .select('item_codes').eq('candidate_id', candidateId);
-      const seen = new Set<string>((pastSessions ?? []).flatMap((p: any) => Array.isArray(p.item_codes) ? p.item_codes : []));
-      // OMS-MND-261127-21: questions this person already got in a free demo are not issued again in the real exam.
-      const { data: demoRuns } = await sb.from('demo_runs').select('item_ids').eq('user_id', candidateId);
-      (demoRuns ?? []).forEach((d: any) => (Array.isArray(d.item_ids) ? d.item_ids : []).forEach((c: string) => seen.add(c)));
-      const seenIdeas = new Set<string>();
+      // Free demos recognize both the authenticated account and its verified email.
+      const [pastSessions, demoRuns, emailDemoRuns] = await Promise.all([
+        sb.from('university_challenge_sessions').select('item_codes').eq('candidate_id', candidateId),
+        sb.from('demo_runs').select('item_ids').eq('user_id', candidateId),
+        verifiedEmail ? sb.from('demo_runs').select('item_ids').eq('email', verifiedEmail) : null,
+      ]);
+      const historyUnavailable = () => reply({error: language === 'ar' ?
+        'تعذّر التحقق من سجل الأسئلة. يرجى المحاولة مرة أخرى.' :
+        'Question history is temporarily unavailable. Please try again.'}, 503);
+      if (pastSessions.error || demoRuns.error || emailDemoRuns?.error) return historyUnavailable();
+      const seen = new Set<string>(pastSessions.data.flatMap(row => row.item_codes ?? []));
+      for (const row of [...demoRuns.data, ...(emailDemoRuns?.data ?? [])]) {
+        for (const code of row.item_ids ?? []) seen.add(code);
+      }
+      const previousQuestions: {legacy_id: string; idea_fingerprint: string | null; prompt_en: string | null}[] = [];
       const seenList = [...seen];
       for (let i = 0; i < seenList.length; i += 300) {
-        const { data: fps } = await sb.from('question_bank').select('idea_fingerprint').in('legacy_id', seenList.slice(i, i + 300));
-        (fps ?? []).forEach((f: any) => { if (f.idea_fingerprint) seenIdeas.add(f.idea_fingerprint); });
+        const { data: issued, error } = await sb.from('question_bank').select('legacy_id,idea_fingerprint,prompt_en')
+          .in('legacy_id', seenList.slice(i, i + 300));
+        if (error) return historyUnavailable();
+        previousQuestions.push(...issued);
       }
-      const wasSeen = (q: any) => seen.has(q.legacy_id) || (!!q.idea_fingerprint && seenIdeas.has(q.idea_fingerprint));
+      const wasSeen = alreadyIssued(seen, previousQuestions);
       const SETTINGS = await loadSettings(sb, EXAM_TAG);
       if (SETTINGS === 'error') return reply({error:'Exam settings unavailable'}, 503);
       if (!SETTINGS.active) return reply({error: language === 'ar' ? 'هذا الاختبار غير متاح حاليا.' : 'This exam is not open right now.'}, 409);
       const POLICY = policyFromSettings(SETTINGS);
       const DOMAINS = SETTINGS.domains;
       const QUOTA = sectionQuotas(DOMAINS, POLICY.questionCount, shuffle(DOMAINS), SETTINGS.sectionCounts);
-      const usedConcepts = new Set<string>();
-      const selectedByDomain: Record<string, any[]> = {};
+      const pools: Record<string, any[]> = {};
       for (const domain of DOMAINS) {
         // legacy_id doubles as this session's item code, so rows without one
         // (a data-entry gap in the approved pool) must be excluded here -
         // otherwise two different questions collapse to the same "null" code,
-        // corrupting both the 70-unique-item invariant and session resume.
+        // corrupting both item uniqueness and session resume.
         const { data: pool, error: poolErr } = await sb.from('question_bank')
           .select('legacy_id, domain, difficulty, english_only, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint')
           .eq('status', 'reviewed_approved')
@@ -270,18 +300,15 @@ Deno.serve(async (req) => {
         if (usable.length < QUOTA[domain]) {
           return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${usable.length} available, ${QUOTA[domain]} required`}, 503);
         }
-        // Owner rule 2026-11-26: no repeats at all. If a section has fewer than 10 questions this candidate
-        // has never seen, no new exam is issued (the page already says so) instead of reusing questions.
-        // OMS-MND-261129-10: no two questions of the same idea inside one exam, and a balanced difficulty mix.
-        const unseen = pickSection(shuffle(usable.filter((q: any) => !wasSeen(q) && !usedConcepts.has(conceptKey(q)))), QUOTA[domain], usedConcepts);
-        if (unseen.length < QUOTA[domain]) {
-          return reply({error: language === 'ar'
-            ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
-            : 'There are not enough new questions for you right now. New exams will open as new questions are added.'}, 409);
-        }
-        selectedByDomain[domain] = unseen;
+        pools[domain] = shuffle(usable.filter((q: any) => !wasSeen(q)));
       }
-      const allSelected = shuffle(DOMAINS.flatMap((d) => selectedByDomain[d]));
+      const selected = selectExamQuestions(pools, QUOTA);
+      if (!selected) {
+        return reply({error: language === 'ar'
+          ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
+          : 'There are not enough new questions for you right now. New exams will open as new questions are added.'}, 409);
+      }
+      const allSelected = shuffle(selected);
       const itemCodes = allSelected.map((q) => q.legacy_id);
       const domainsArr = allSelected.map((q) => q.domain);
       // Session id is created here so the option order (seeded by it) is known before saving the answer key.
@@ -316,6 +343,11 @@ Deno.serve(async (req) => {
         })
         .select('id')
         .single();
+      if (insertErr?.code === '23514' && insertErr.message === 'assessment_question_already_issued') {
+        return reply({error: language === 'ar' ?
+          'تم إصدار أسئلة في جلسة أخرى. يرجى بدء الاختبار مرة أخرى.' :
+          'Questions were issued in another session. Please try starting again.'}, 409);
+      }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
 
       const questions = allSelected.map((q) => ({
@@ -330,6 +362,7 @@ Deno.serve(async (req) => {
       return reply({
         testId: inserted.id,
         policy: POLICY,
+        language,
         questions,
         answers: answersInit,
         expiresAt,

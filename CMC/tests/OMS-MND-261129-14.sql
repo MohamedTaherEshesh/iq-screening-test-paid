@@ -113,11 +113,38 @@ end $$;
 reset role;
 do $$ begin raise notice 'PASS 10 browsers cannot read the tables or change settings; they can read only count, time, sections and activation'; end $$;
 
+-- Priority 1 follow-up: version the UCS change only after the bank is ready in both languages.
+insert into public.question_bank (legacy_id, exam_tags, domain, status, prompt_en, prompt_ar, options_en, options_ar, correct_index, idea_fingerprint)
+select 'UCS-'||d||'-'||i, array['university-cognitive-skills'], d, 'reviewed_approved', 'UCS '||d||' '||i,
+       'سؤال '||d||' '||i, '["a","b","c","d"]', '["أ","ب","ج","د"]', 1, 'ucs-'||d||'-'||i
+from unnest(array['numerical','analytical','visual','spatial','logical','linguistic','creative']) d, generate_series(1,12) i;
+insert into public.university_challenge_sessions (id, exam_tag, item_codes, started_at, expires_at, settings_version)
+values ('00000000-0000-4000-8000-000000000003', 'university-cognitive-skills', array_fill('UCS-legacy'::text, array[70]),
+        '2026-11-29 12:00:00+00', '2026-11-29 13:45:00+00', 1);
+
+\i supabase/migrations/20261203154543_ucs_80_question_policy.sql
+\i supabase/migrations/20261203154543_ucs_80_question_policy.sql
+do $$ declare j jsonb; begin
+  j := public.exam_settings_current('university-cognitive-skills');
+  assert (j->>'question_count')::int = 80 and (j->>'duration_seconds')::int = 2400
+    and jsonb_array_length(j->'domains') = 7 and (j->>'version')::int = 2, 'UCS policy and idempotence';
+  assert (select old_values->>'question_count' = '70' and new_values->>'question_count' = '80'
+    from public.exam_settings_audit where exam_tag = 'university-cognitive-skills' and version = 2), 'UCS audit';
+  assert (select cardinality(item_codes) = 70 and expires_at - started_at = interval '105 minutes' and settings_version = 1
+    from public.university_challenge_sessions where id = '00000000-0000-4000-8000-000000000003'), 'issued UCS session';
+  assert (public.exam_settings_current('university-iq-preparation')->>'version')::int = 5, 'MRS untouched by UCS migration';
+  raise notice 'PASS UCS defaults to 80/40 across seven sections, records one audit version and preserves old attempts';
+  j := public.exam_settings_rollback('university-cognitive-skills', 1, 'fixture-admin', 'Restore prior UCS settings');
+  assert (j->>'question_count')::int = 70 and (j->>'duration_seconds')::int = 6300
+    and (j->>'version')::int = 3 and (j->>'rolled_back_from')::int = 1, 'UCS rollback';
+  raise notice 'PASS UCS rollback restores 70/105 as a new version';
+end $$;
+
 -- 11 rollback script removes everything and keeps a backup
 \i supabase/migrations/202611290002_rollback.sql
 do $$ begin
   assert to_regclass('public.exam_settings') is null and to_regclass('public.cmc_backup_oms_mnd_261129_14_settings') is not null, 'rollback';
-  assert (select count(*) from public.cmc_backup_oms_mnd_261129_14_settings) = 6, 'backup rows';
-  raise notice 'PASS 11 rollback script drops the feature and keeps a backup copy (6 versions)';
+  assert (select count(*) from public.cmc_backup_oms_mnd_261129_14_settings) = 8, 'backup rows';
+  raise notice 'PASS 11 rollback script drops the feature and keeps a backup copy (8 versions)';
   raise notice 'ALL TESTS PASSED';
 end $$;

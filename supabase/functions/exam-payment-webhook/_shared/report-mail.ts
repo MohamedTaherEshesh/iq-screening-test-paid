@@ -723,7 +723,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const page = newPage('verify');
     header(page, t('VERIFICATION / SIGN-OFF', 'التحقق / الاعتماد'));
     const lead = verifyUrl
-      ? t('This report and the completion certificate share a verification code. Anyone with the code can check the record online.', 'يشترك هذا التقرير وشهادة الإتمام في رمز التحقق. يمكن لأي شخص لديه الرمز التحقق من السجل على الإنترنت.')
+      ? t('Anyone with the code can check the status of this document online.', 'يمكن لأي شخص لديه الرمز التحقق من حالة هذا المستند عبر الإنترنت.')
       : undefined;
     let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, lead);
     const boxH = 150;
@@ -742,7 +742,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     y -= 18;
     const contact = t('To ask for a copy or a correction, reply to the email that carried this report.', 'لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.');
     const sharing = verifyUrl
-      ? t('The verification page may display your name, assessment, score, exam date, issue date, expiry date and certificate status. It keeps your answers and email address private. ', 'قد تعرض صفحة التحقق اسمك والاختبار والنتيجة وتاريخ الاختبار وتاريخ الإصدار وتاريخ الانتهاء وحالة الشهادة. تظل إجاباتك وعنوان بريدك الإلكتروني خاصة. ')
+      ? t('Public verification shows only the document status. ', 'يعرض التحقق العام حالة المستند فقط. ')
       : '';
     y = drawParagraph(page, sharing + contact, MARGIN, y, W_, 10, font, BODY, 13.5);
     const sigY = MARGIN + 60;
@@ -782,17 +782,20 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
 
 function reportSummaryHtml(d: ReportMail): string {
   const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-  const sigs = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh, Founder &amp; CEO - OMSAZE" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div><div style="font-size:11px;color:#5B6B7B">Founder &amp; CEO - OMSAZE</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="المؤسس والرئيس التنفيذي - OMSAZE" width="120" style="display:block;max-width:120px;height:auto"></td>
+  const language = d.lang === 'ar' ? 'ar' : 'en';
+  const signerName = language === 'ar' ? 'محمد طاهر عشعش' : SIGNER.name;
+  const signerTitle = language === 'ar' ? SIGNER.titleAr : SIGNER.title;
+  const signatureWidth = language === 'ar' ? 120 : 170;
+  const signature = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
+    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-${language}.png" alt="${esc(signerName)}, ${esc(signerTitle)}" width="${signatureWidth}" style="display:block;max-width:${signatureWidth}px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">${esc(signerName)}</div><div style="font-size:11px;color:#5B6B7B">${esc(signerTitle)}</div></td>
   </tr></table>`;
-  if (d.lang === 'ar') {
+  if (language === 'ar') {
     return `<div dir="rtl" lang="ar" style="font-family:Tahoma,Arial,sans-serif;color:#1D2939;max-width:560px;text-align:right">
   <p>مرحبا ${esc(d.name)}،</p>
   <p>شكرا لإتمامك اختبار التدريب من OMSAZE: <b>${esc(examName(d.examTag, 'ar'))}</b>. عدد إجاباتك الصحيحة: <b dir="ltr">${esc(d.correct)} / ${esc(d.total)}</b>.</p>
   <p>تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.</p>
   <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. ليست اختبار ذكاء معتمدا ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
-  <div dir="ltr">${sigs}</div>
+  ${signature}
   </div>`;
   }
   return `<div style="font-family:Arial,sans-serif;color:#1D2939;max-width:560px">
@@ -800,10 +803,7 @@ function reportSummaryHtml(d: ReportMail): string {
   <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Your saved draft-key agreement: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
   <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR) and your completion certificate are both attached to this email as PDF files.</p>
   <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated intelligence assessment, percentile, pass/fail decision, or accredited credential.</p>
-  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh, Founder &amp; CEO - OMSAZE" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div><div style="font-size:11px;color:#5B6B7B">Founder &amp; CEO - OMSAZE</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="المؤسس والرئيس التنفيذي - OMSAZE" width="120" style="display:block;max-width:120px;height:auto"></td>
-  </tr></table>
+  ${signature}
   </div>`;
 }
 
@@ -873,5 +873,5 @@ export async function deliverReportMail(d: ReportMail): Promise<void> {
   if (!sent) throw new Error('Report email was not accepted by the mail provider');
 }
 
-// Test hook (OMS-DEV-063): renders the report PDF without sending mail.
-export { reportPdfBytes as renderReportPdfForTest };
+// Test hooks render output without sending mail.
+export { reportPdfBytes as renderReportPdfForTest, reportSummaryHtml as renderReportSummaryForTest };

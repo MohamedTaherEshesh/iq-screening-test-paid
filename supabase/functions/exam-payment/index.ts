@@ -6,7 +6,7 @@ import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {paymentTestConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
 import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged} from './_shared/usd-egp-price.ts';
-import {certificateVerification} from './_shared/certificate-verify.ts';
+import {certificateVerification, reportVerification} from './_shared/certificate-verify.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
         bytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       const filename = `OMSAZE-${safeFileName(name)}-${isoDateUtc()}-Certificate.pdf`;
-      return new Response(bytes, {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
+      return new Response(Uint8Array.from(bytes), {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
     }
 
     if (b.action === 'email') {
@@ -177,18 +177,18 @@ Deno.serve(async (req) => {
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       let certBytes: Uint8Array;
-      let verify: {code?: string; url?: string} = {};
+      let certificate: {date: string; code?: string; url?: string};
       try {
-        const v = await certificateVerification(db, b.testId as string, session);
-        verify = {code: v.code, url: v.url};
-        certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
+        certificate = await certificateVerification(db, b.testId as string, session);
+        certBytes = await certificatePdfBytes({name, date: certificate.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: certificate.code, verifyUrl: certificate.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
+        const report = await reportVerification(db, b.testId as string, certificate);
         await deliverReportMail({
           email, name, runId: String(b.testId), correct, total, attempted, skipped,
           submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
           domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
-          verifyCode: verify.code, verifyUrl: verify.url,
+          verifyCode: report.code, verifyUrl: report.url,
         });
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');

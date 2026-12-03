@@ -4,22 +4,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
+import {alreadyIssued, defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey, selectExamQuestions} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
+import {optionOrder, shownCorrectIndex, shuffledOptions} from '../supabase/functions/university-challenge/_shared/option-order.ts';
 
 const q = (o={}) => ({legacy_id:'Q'+Math.random(), domain:'numerical', difficulty:'medium', english_only:false, correct_index:1,
   prompt_en:'What is 2+2?', prompt_ar:'كم يساوي 2+2؟', options_en:['3','4','5','6'], options_ar:['3','4','5','6'], idea_fingerprint:null, ...o});
 
+test('past item codes, fingerprints and fingerprint-less prompts exclude repeats across languages', () => {
+  const seen = alreadyIssued(new Set(['prior-demo', 'prior-exam']), [
+    q({legacy_id:'prior-demo', idea_fingerprint:'shared-idea', prompt_en:'Which shape comes next?'}),
+    q({legacy_id:'prior-exam', prompt_en:'What is 2+2?'}),
+  ]);
+  assert.equal(seen(q({legacy_id:'prior-demo', prompt_en:null})), true);
+  assert.equal(seen(q({legacy_id:'new-code', idea_fingerprint:'shared-idea', prompt_en:'A reworded prompt'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'WHAT is 2 + 2!', prompt_ar:'ما مجموع اثنين واثنين؟'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', idea_fingerprint:'added-later', prompt_en:'What is 2+2?'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'What is 2+3?'})), false);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'What is 2-2?'})), false);
+});
+
 const row = (o={}) => ({exam_tag:'university-iq-preparation', version:3, question_count:80, duration_seconds:2400,
   domains:['numerical','analytical','visual','spatial','logical','linguistic','creative','critical'], active:true, passing_percent:null, ...o});
 
-test('settings come from the database row; defaults only before the migration (MRS 80 in 40 min, Cognitive 70 in 105)', () => {
+test('settings come from the database row; MRS and UCS default to 80 questions in 40 minutes', () => {
   const s = settingsFromRow('university-iq-preparation', row());
   assert.deepEqual(policyFromSettings(s), {id:'university-iq-preparation-v3', questionCount:80, durationSeconds:2400, settingsVersion:3});
   assert.equal(s.domains.length, 8);
   const d = defaultSettings('university-iq-preparation');
   assert.equal(d.questionCount, 80); assert.equal(d.durationSeconds, 2400); assert.equal(d.source, 'default');
   const c = defaultSettings('university-cognitive-skills');
-  assert.equal(c.questionCount, 70); assert.equal(c.durationSeconds, 6300); assert.equal(c.domains.includes('critical'), false);
+  assert.equal(c.questionCount, 80); assert.equal(c.durationSeconds, 2400); assert.equal(c.domains.length, 7);
+  assert.equal(c.domains.includes('critical'), false);
+});
+
+test('UCS starts in either language with 80 questions across its seven sections', () => {
+  const settings = defaultSettings('university-cognitive-skills');
+  const quotas = sectionQuotas(settings.domains, settings.questionCount);
+  assert.deepEqual(Object.values(quotas), [12,12,12,11,11,11,11]);
+  const pools = Object.fromEntries(settings.domains.map(domain => [domain, Array.from({length:12}, (_, index) =>
+    q({legacy_id:`${domain}-${index}`, domain, idea_fingerprint:`${domain}-${index}`}))]));
+  for (const language of ['en', 'ar']) {
+    const eligible = Object.fromEntries(Object.entries(pools).map(([domain, rows]) =>
+      [domain, rows.filter(row => usableInLanguage(row, language))]));
+    const chosen = selectExamQuestions(eligible, quotas);
+    assert.equal(chosen.length, settings.questionCount);
+    assert.equal(new Set(chosen.map(conceptKey)).size, settings.questionCount);
+  }
 });
 
 test('count and time are independent: 70 in 60 min, 100 in 50 min', () => {
@@ -73,6 +103,22 @@ test('broken answer keys and repeated options are never issued', () => {
   assert.equal(usableInLanguage(q({options_en:['3','4','5']}), 'en'), false);
 });
 
+test('answer order varies across starts and stays stable on resume in both languages', () => {
+  const orders = new Set();
+  const item = q({legacy_id:'fixture-bilingual-item',options_ar:['ألف','باء','جيم','دال']});
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const session = `fixture-session-${attempt}`;
+    const order = optionOrder(session, item.legacy_id);
+    assert.deepEqual(optionOrder(session, item.legacy_id), order);
+    assert.deepEqual([...order].sort(), [0, 1, 2, 3]);
+    for (const options of [item.options_en, item.options_ar]) {
+      assert.equal(shuffledOptions(options, order)[shownCorrectIndex(item.correct_index, order)], options[item.correct_index]);
+    }
+    orders.add(order.join(','));
+  }
+  assert.ok(orders.size > 1);
+});
+
 test('one idea per exam, balanced difficulty, full section', () => {
   const pool = [
     ...Array.from({length:6}, (_,i)=>q({difficulty:'easy', idea_fingerprint:'e'+i})),
@@ -93,11 +139,32 @@ test('one idea per exam, balanced difficulty, full section', () => {
   assert.equal(conceptKey(q({prompt_en:'What is  2+2?'})), conceptKey(q({prompt_en:'what is 2+2'})));
 });
 
+test('all 80 MRS slots fill when early sections can free shared concepts for critical thinking', () => {
+  const {domains, questionCount} = defaultSettings('university-iq-preparation');
+  const quotas = sectionQuotas(domains, questionCount);
+  const pools = Object.fromEntries(domains.map(domain => [
+    domain, Array.from({length:10}, (_, i) => q({domain, idea_fingerprint:domain+'-'+i}))
+  ]));
+  pools.numerical.unshift(...pools.critical.map(item => q({domain:'numerical', idea_fingerprint:item.idea_fingerprint})));
+  const selected = selectExamQuestions(pools, quotas);
+  assert.equal(selected.length, 80);
+  assert.equal(new Set(selected.map(conceptKey)).size, 80);
+  assert.deepEqual(Object.fromEntries(domains.map(domain => [domain, selected.filter(item => item.domain === domain).length])), quotas);
+  pools.numerical.pop();
+  assert.equal(selectExamQuestions(pools, quotas), null, 'a genuine unique-concept shortage cannot issue a partial exam');
+});
+
+test('quota matching can move shared concepts through multiple sections', () => {
+  const rows = (domain, concepts) => concepts.map(idea_fingerprint => q({domain, idea_fingerprint}));
+  const picked = selectExamQuestions({a:rows('a',['x','y']), b:rows('b',['y','z']), c:rows('c',['x'])}, {a:1,b:1,c:1});
+  assert.deepEqual(Object.fromEntries(picked.map(item => [item.domain,item.idea_fingerprint])), {a:'y',b:'z',c:'x'});
+});
+
 function clientContext(examTag) {
   const source = fs.readFileSync(new URL('../university-client.js', import.meta.url), 'utf8').replace(/^import .*$/m, 'class EmailVerificationClient{constructor(){}}');
   const elements = {};
   const c = vm.createContext({window:{OMSAZE_ADVANCED70_CONFIG:{enabled:false, examTag}}, location:{search:''}, URLSearchParams,
-    document:{getElementById:id=>elements[id]??={innerHTML:'',onclick:null,addEventListener(){}}, querySelectorAll:()=>[], addEventListener(){}},
+    document:{documentElement:{}, getElementById:id=>elements[id]??={innerHTML:'',onclick:null,addEventListener(){}}, querySelectorAll:()=>[], addEventListener(){}},
     sessionStorage:{getItem(){return null},removeItem(){},setItem(){}}, localStorage:{getItem(){return null},setItem(){}},
     clearInterval(){}, setInterval(){}, setTimeout(){}, console, crypto});
   vm.runInContext(source, c);
@@ -133,7 +200,9 @@ test('browser rejects sessions that do not match their own policy', () => {
 
 test('page shows the server settings; engine defaults only when settings cannot be read', () => {
   const c = clientContext('university-cognitive-skills'); // no network here: settings cannot be read
-  assert.equal(vm.runInContext('QN()', c), 70);            // same default the engine falls back to
+  assert.equal(vm.runInContext('QN()', c), 80);
+  assert.equal(vm.runInContext('SETTINGS.durationSeconds', c), 2400);
+  assert.equal(vm.runInContext('examDomains().length', c), 7);
   assert.equal(vm.runInContext('SETTINGS.version', c), null);
   vm.runInContext("SETTINGS={questionCount:60,durationSeconds:3000,sections:['numerical','analytical','visual','spatial','logical','linguistic'],active:true,version:4}", c);
   assert.equal(vm.runInContext('QN()', c), 60);

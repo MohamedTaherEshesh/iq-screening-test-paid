@@ -5,7 +5,7 @@
 // from the database (public.exam_settings, read with exam_settings_current). The values below are used ONLY
 // when that table does not exist yet (before the migration is applied). They match the approved seed rows:
 //   University MRS (university-iq-preparation): 80 questions in 40 minutes, 8 sections incl. critical thinking.
-//   University Cognitive (university-cognitive-skills): 70 questions in 105 minutes, 7 sections.
+//   University Cognitive Skills (university-cognitive-skills): 80 questions in 40 minutes, 7 sections.
 // A session's count and time limit are fixed when it starts (item_codes, expires_at); later changes never
 // affect it.
 
@@ -21,7 +21,7 @@ export type Settings = {examTag: string; version: number | null; questionCount: 
 
 const DEFAULTS: Record<string, Omit<Settings, 'examTag'>> = {
   'university-iq-preparation': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS, 'critical'], active: true, passingPercent: null, source: 'default'},
-  'university-cognitive-skills': {version: null, questionCount: 70, durationSeconds: 6300, domains: [...BASE_DOMAINS], active: true, passingPercent: null, source: 'default'},
+  'university-cognitive-skills': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS], active: true, passingPercent: null, source: 'default'},
 };
 
 export function defaultSettings(examTag: string): Settings {
@@ -80,7 +80,10 @@ export function policyForSession(sess: {item_codes?: unknown[]; started_at?: str
   const secs = Math.round((Date.parse(String(sess.expires_at)) - Date.parse(String(sess.started_at))) / 1000);
   const durationSeconds = Number.isFinite(secs) && secs > 0 ? secs : count * 90;
   const v = sess.settings_version ?? null;
-  const id = v ? `${sess.exam_tag}-v${v}` : count === 80 ? 'university-iq-80-v1' : count === 70 ? 'university-advanced-70-v1' : `${sess.exam_tag}-legacy`;
+  let id = `${sess.exam_tag}-legacy`;
+  if (v) id = `${sess.exam_tag}-v${v}`;
+  else if (count === 70) id = 'university-advanced-70-v1';
+  else if (count === 80 && sess.exam_tag === 'university-iq-preparation') id = 'university-iq-80-v1';
   return {id, questionCount: count, durationSeconds, settingsVersion: v};
 }
 
@@ -115,6 +118,21 @@ export function conceptKey(q: any): string {
   return 'tx:' + String(q.prompt_en ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 160);
 }
 
+function normalizedIssuedPrompt(prompt: string | null | undefined): string {
+  return (prompt ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+    .replace(/\s*([+=−\-×÷*/%<>≤≥^])\s*/g, '$1').replace(/[.!?]+$/, '');
+}
+
+type QuestionIdentity = {legacy_id: string; idea_fingerprint?: string | null; prompt_en?: string | null};
+
+/** Legacy rows may lack a fingerprint, so an exact normalized prompt also identifies an issued question. */
+export function alreadyIssued(codes: ReadonlySet<string>, previous: QuestionIdentity[]) {
+  const fingerprints = new Set(previous.map(q => q.idea_fingerprint).filter(Boolean));
+  const prompts = new Set(previous.map(q => normalizedIssuedPrompt(q.prompt_en)).filter(Boolean));
+  return (q: QuestionIdentity): boolean => codes.has(q.legacy_id) ||
+    (!!q.idea_fingerprint && fingerprints.has(q.idea_fingerprint)) || prompts.has(normalizedIssuedPrompt(q.prompt_en));
+}
+
 /** Pick `count` questions from an already shuffled pool: no two with the same concept, and a balanced
  *  difficulty mix for a university exam (at most 20% easy, up to 30% hard where the bank has them, the rest
  *  medium or not yet rated). Returns fewer than `count` only when the pool cannot fill the section. */
@@ -137,4 +155,48 @@ export function pickSection(shuffledPool: any[], count: number, usedConcepts: Se
   for (const q of shuffledPool) if (q.difficulty === 'easy') tryTake(q, true);
   for (const q of shuffledPool) tryTake(q, false);
   return taken;
+}
+
+/** Fill every quota with distinct concepts, moving a shared concept between
+ * sections when a later section has fewer alternatives. */
+export function selectExamQuestions<T>(pools: Record<string, T[]>, quotas: Record<string, number>): T[] | null {
+  const ranked = new Map<string, Map<string, T>>();
+  for (const [domain, items] of Object.entries(pools)) {
+    const preferred = pickSection(items, quotas[domain], new Set()) as T[];
+    const choices = new Map<string, T>();
+    for (const item of [...preferred, ...items]) {
+      const key = conceptKey(item);
+      if (!choices.has(key)) choices.set(key, item);
+    }
+    ranked.set(domain, choices);
+  }
+
+  const assigned = new Map<string, string>();
+  function fillSlot(domain: string, visited: Set<string>): boolean {
+    const choices = ranked.get(domain)!;
+    for (const key of choices.keys()) {
+      if (!visited.has(key) && !assigned.has(key)) {
+        assigned.set(key, domain);
+        return true;
+      }
+    }
+    for (const key of choices.keys()) {
+      const previous = assigned.get(key);
+      if (previous === undefined || previous === domain || visited.has(key)) continue;
+      visited.add(key);
+      if (fillSlot(previous, visited)) {
+        assigned.set(key, domain);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  for (const [domain, quota] of Object.entries(quotas)) {
+    if ((ranked.get(domain)?.size ?? 0) < quota) return null;
+    for (let slot = 0; slot < quota; slot++) {
+      if (!fillSlot(domain, new Set())) return null;
+    }
+  }
+  return [...assigned].map(([key, domain]) => ranked.get(domain)!.get(key)!);
 }

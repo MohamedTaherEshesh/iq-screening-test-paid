@@ -6,9 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#102D46">
-<title>Verify a certificate | OMSAZE MindProof</title>
-<!-- OMS-MND-261126-04: public certificate verification. Shows only name, exam, score, exam date, issue date,
-     valid-until and status. The lookup runs in the database (verify_certificate) and returns nothing else. -->
+<title>Verify a document | OMSAZE MindProof</title>
+<!-- OMS-DEV-054: MP certificate and legacy links, RP report links, status-only verification. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./omsaze-brand.css">
@@ -28,96 +27,19 @@ button.go{font:inherit;font-weight:700;background:var(--navy);color:#fff;border:
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px;margin:18px 0}
 .status{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:7px 14px;border-radius:30px}
 .status.valid{background:#e7f6ee;color:var(--ok)}.status.expired{background:#fff4d6;color:var(--warn)}.status.revoked,.status.not_found{background:#fdecea;color:var(--bad)}
-.name{font-family:Manrope,"IBM Plex Sans Arabic",sans-serif;font-size:28px;font-weight:800;margin:16px 0 4px;overflow-wrap:anywhere}
-dl{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:10px 18px;margin:18px 0 0}
-dt{color:var(--muted);font-size:14.5px}dd{margin:0;font-weight:600}
-.ltr{direction:ltr;unicode-bidi:isolate}
 .fine{font-size:13.5px}
-@media(max-width:520px){dl{grid-template-columns:1fr}dt{margin-top:6px}}
 </style>
 </head>
 <body>
 <main id="app">
   <div class="top"><p class="eyebrow" id="eyebrow">OMSAZE MindProof</p><button class="langbtn" id="lang" type="button">العربية</button></div>
-  <h1 id="title">Verify a certificate</h1>
-  <p id="lead">Enter the code printed under the QR code on the certificate, or scan the QR code with your phone.</p>
-  <form id="f" novalidate><label class="sr" for="code" hidden>Certificate code</label><input id="code" autocomplete="off" spellcheck="false" maxlength="24" placeholder="MP-XXXX-XXXX-XXXX"><button class="go" id="go" type="submit">Verify</button></form>
+  <h1 id="title">Verify a document</h1>
+  <p id="lead">Enter the code printed on your certificate or report, or scan its QR code.</p>
+  <form id="f" novalidate><label class="sr" for="code" hidden>Verification code</label><input id="code" autocomplete="off" spellcheck="false" maxlength="24" placeholder="MP-… / RP-…"><button class="go" id="go" type="submit">Verify</button></form>
   <div id="out" role="status" aria-live="polite"></div>
-  <p class="fine" id="privacy">This page shows only what is printed on the certificate. It never shows email, birth date, country, answers or payment details.</p>
+  <p class="fine" id="privacy">Public verification shows only the document status.</p>
 </main>
-<script>
-(function () {
-  'use strict';
-  var API = 'https://cbklbucvidcutshhmwjy.supabase.co/rest/v1/rpc/verify_certificate';
-  var KEY = 'sb_publishable_Xg48L8YEyp6wLSgDo4_7ww_ljIgB3H_';
-  var EXAMS = {
-    'university-iq-preparation': ['MindProof Reasoning Score (MRS) for Universities', 'مؤشر MindProof للاستدلال (MRS) للجامعات'],
-    'university-cognitive-skills': ['Cognitive Assessment for Universities', 'التقييم المعرفي للجامعات']
-  };
-  var T = {
-    title: ['Verify a certificate', 'التحقق من شهادة'],
-    lead: ['Enter the code printed under the QR code on the certificate, or scan the QR code with your phone.', 'أدخل الرمز المطبوع تحت رمز QR في الشهادة، أو امسح رمز QR بهاتفك.'],
-    go: ['Verify', 'تحقق'], lang: ['العربية', 'English'], checking: ['Checking…', 'جار التحقق…'],
-    privacy: ['This page shows only what is printed on the certificate. It never shows email, birth date, country, answers or payment details.', 'تعرض هذه الصفحة فقط ما هو مطبوع على الشهادة. لا تعرض أبدا البريد الإلكتروني أو تاريخ الميلاد أو الدولة أو الإجابات أو بيانات الدفع.'],
-    valid: ['✓ Valid certificate', '✓ شهادة صالحة'], expired: ['Expired certificate', 'شهادة منتهية الصلاحية'],
-    revoked: ['✕ Revoked certificate', '✕ شهادة ملغاة'], not_found: ['✕ No certificate with this code', '✕ لا توجد شهادة بهذا الرمز'],
-    revokedText: ['This certificate was cancelled by OMSAZE and is no longer valid.', 'ألغت OMSAZE هذه الشهادة ولم تعد صالحة.'],
-    notFoundText: ['Check the code and try again. Codes look like MP-XXXX-XXXX-XXXX.', 'تأكد من الرمز وحاول مرة أخرى. شكل الرمز: MP-XXXX-XXXX-XXXX.'],
-    error: ['The verification service is not reachable right now. Please try again in a minute.', 'خدمة التحقق غير متاحة الآن. حاول مرة أخرى بعد دقيقة.'],
-    exam: ['Assessment', 'الاختبار'], score: ['Score', 'الدرجة'], examDate: ['Exam date', 'تاريخ الاختبار'],
-    issued: ['Issued', 'تاريخ الإصدار'], validUntil: ['Valid until', 'صالحة حتى'], code: ['Certificate code', 'رمز الشهادة'],
-    note: ['Completion record issued by OMSAZE Digital Labs. Not a standardized intelligence test score, professional qualification or accredited credential.', 'سجل إتمام صادر عن OMSAZE Digital Labs. ليس درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.']
-  };
-  var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var params = new URLSearchParams(location.search);
-  var ar = params.get('lang') === 'ar' || (!params.get('lang') && /^ar\b/i.test(navigator.language || ''));
-  var last = null;
-  function t(k) { return T[k][ar ? 1 : 0]; }
-  function paint() {
-    document.documentElement.lang = ar ? 'ar' : 'en'; document.documentElement.dir = ar ? 'rtl' : 'ltr';
-    ['title', 'lead', 'privacy'].forEach(function (k) { $(k).textContent = t(k); });
-    $('go').textContent = t('go'); $('lang').textContent = t('lang');
-    if (last) show(last);
-  }
-  function show(d) {
-    last = d;
-    var s = d.status in { valid: 1, expired: 1, revoked: 1 } ? d.status : 'not_found';
-    var h = '<div class="card"><span class="status ' + s + '">' + esc(t(s)) + '</span>';
-    if (s === 'valid' || s === 'expired') {
-      var exam = EXAMS[d.exam] ? EXAMS[d.exam][ar ? 1 : 0] : String(d.exam || '').replace(/-/g, ' ');
-      h += '<div class="name">' + esc(d.name || '-') + '</div><dl>' +
-        '<dt>' + t('exam') + '</dt><dd>' + esc(exam) + '</dd>' +
-        '<dt>' + t('score') + '</dt><dd class="ltr">' + esc(d.correct) + ' / ' + esc(d.total) + (d.percent != null ? ' (' + esc(Math.round(d.percent)) + '%)' : '') + '</dd>' +
-        '<dt>' + t('examDate') + '</dt><dd class="ltr">' + esc(d.exam_date) + '</dd>' +
-        '<dt>' + t('issued') + '</dt><dd class="ltr">' + esc(d.issued_on) + '</dd>' +
-        '<dt>' + t('validUntil') + '</dt><dd class="ltr">' + esc(d.valid_until) + '</dd>' +
-        '<dt>' + t('code') + '</dt><dd class="ltr">' + esc(d.code) + '</dd></dl>' +
-        '<p class="fine">' + t('note') + '</p>';
-    } else if (s === 'revoked') {
-      h += '<p>' + t('revokedText') + '</p><dl><dt>' + t('code') + '</dt><dd class="ltr">' + esc(d.code) + '</dd></dl>';
-    } else {
-      h += '<p>' + t('notFoundText') + '</p>';
-    }
-    $('out').innerHTML = h + '</div>';
-  }
-  function check(code) {
-    code = String(code || '').trim();
-    if (!code) return;
-    try { history.replaceState(null, '', '?c=' + encodeURIComponent(code.toUpperCase()) + (ar ? '&lang=ar' : '')); } catch (e) {}
-    $('out').innerHTML = '<div class="card"><p>' + t('checking') + '</p></div>'; last = null;
-    fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY }, body: JSON.stringify({ p_code: code }), cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
-      .then(show)
-      .catch(function () { last = null; $('out').innerHTML = '<div class="card"><p>' + t('error') + '</p></div>'; });
-  }
-  $('lang').addEventListener('click', function () { ar = !ar; paint(); });
-  $('f').addEventListener('submit', function (e) { e.preventDefault(); check($('code').value); });
-  paint();
-  var c = params.get('c');
-  if (c) { $('code').value = c; check(c); }
-})();
-</script>
+<script src="assets/js/verify.js"></script>
 <script src="./omsaze-shell.js" data-label="Certificate verification"></script>
 </body>
 </html>
