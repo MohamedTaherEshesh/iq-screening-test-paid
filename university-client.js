@@ -176,9 +176,8 @@ async function loadSettings(){
    return;
   }
  }catch{}
- SETTINGS=MRS
-  ?{questionCount:80,durationSeconds:2400,sections:[...BASE_DOMAINS,'critical'],active:true,version:null}
-  :{questionCount:70,durationSeconds:6300,sections:BASE_DOMAINS,active:true,version:null};
+ SETTINGS={questionCount:80,durationSeconds:2400,
+  sections:MRS?[...BASE_DOMAINS,'critical']:BASE_DOMAINS,active:true,version:null};
  if(view==='home')home();
 }
 boot();loadSettings();

@@ -7,7 +7,7 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 const AR=/[؀-ۿ]/;
 const out={};
 // OMS-MND-261129-14: runs the approved settings and, for MRS, a 100-question setting (owner example).
-for (const [tag,count] of [['university-iq-preparation',80],['university-iq-preparation',100],['university-cognitive-skills',70]]) for (const lang of ['en','ar']) {
+for (const [tag,count] of [['university-iq-preparation',80],['university-iq-preparation',100],['university-cognitive-skills',80]]) for (const lang of ['en','ar']) {
   const st=defaultSettings(tag), doms=st.domains, pol={questionCount:count}; const key=`${tag}/${count}/${lang}`;
   const pools={}; for(const d of doms){pools[d]=bank.filter(q=>q.legacy_id&&q.exam_tags.includes(tag)&&q.domain===d&&usableInLanguage(q,lang));}
   const r={policy:pol, usablePerDomain:Object.fromEntries(doms.map(d=>[d,pools[d].length])), runs:0, failures:0, englishInArabic:0, dupConcepts:0, dupCodes:0, diff:{}};

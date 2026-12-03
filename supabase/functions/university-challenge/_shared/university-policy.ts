@@ -5,7 +5,7 @@
 // from the database (public.exam_settings, read with exam_settings_current). The values below are used ONLY
 // when that table does not exist yet (before the migration is applied). They match the approved seed rows:
 //   University MRS (university-iq-preparation): 80 questions in 40 minutes, 8 sections incl. critical thinking.
-//   University Cognitive (university-cognitive-skills): 70 questions in 105 minutes, 7 sections.
+//   University Cognitive Skills (university-cognitive-skills): 80 questions in 40 minutes, 7 sections.
 // A session's count and time limit are fixed when it starts (item_codes, expires_at); later changes never
 // affect it.
 
@@ -21,7 +21,7 @@ export type Settings = {examTag: string; version: number | null; questionCount: 
 
 const DEFAULTS: Record<string, Omit<Settings, 'examTag'>> = {
   'university-iq-preparation': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS, 'critical'], active: true, passingPercent: null, source: 'default'},
-  'university-cognitive-skills': {version: null, questionCount: 70, durationSeconds: 6300, domains: [...BASE_DOMAINS], active: true, passingPercent: null, source: 'default'},
+  'university-cognitive-skills': {version: null, questionCount: 80, durationSeconds: 2400, domains: [...BASE_DOMAINS], active: true, passingPercent: null, source: 'default'},
 };
 
 export function defaultSettings(examTag: string): Settings {
@@ -80,7 +80,10 @@ export function policyForSession(sess: {item_codes?: unknown[]; started_at?: str
   const secs = Math.round((Date.parse(String(sess.expires_at)) - Date.parse(String(sess.started_at))) / 1000);
   const durationSeconds = Number.isFinite(secs) && secs > 0 ? secs : count * 90;
   const v = sess.settings_version ?? null;
-  const id = v ? `${sess.exam_tag}-v${v}` : count === 80 ? 'university-iq-80-v1' : count === 70 ? 'university-advanced-70-v1' : `${sess.exam_tag}-legacy`;
+  let id = `${sess.exam_tag}-legacy`;
+  if (v) id = `${sess.exam_tag}-v${v}`;
+  else if (count === 70) id = 'university-advanced-70-v1';
+  else if (count === 80 && sess.exam_tag === 'university-iq-preparation') id = 'university-iq-80-v1';
   return {id, questionCount: count, durationSeconds, settingsVersion: v};
 }
 

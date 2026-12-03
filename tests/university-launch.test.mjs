@@ -25,14 +25,30 @@ test('past item codes, fingerprints and fingerprint-less prompts exclude repeats
 const row = (o={}) => ({exam_tag:'university-iq-preparation', version:3, question_count:80, duration_seconds:2400,
   domains:['numerical','analytical','visual','spatial','logical','linguistic','creative','critical'], active:true, passing_percent:null, ...o});
 
-test('settings come from the database row; defaults only before the migration (MRS 80 in 40 min, Cognitive 70 in 105)', () => {
+test('settings come from the database row; MRS and UCS default to 80 questions in 40 minutes', () => {
   const s = settingsFromRow('university-iq-preparation', row());
   assert.deepEqual(policyFromSettings(s), {id:'university-iq-preparation-v3', questionCount:80, durationSeconds:2400, settingsVersion:3});
   assert.equal(s.domains.length, 8);
   const d = defaultSettings('university-iq-preparation');
   assert.equal(d.questionCount, 80); assert.equal(d.durationSeconds, 2400); assert.equal(d.source, 'default');
   const c = defaultSettings('university-cognitive-skills');
-  assert.equal(c.questionCount, 70); assert.equal(c.durationSeconds, 6300); assert.equal(c.domains.includes('critical'), false);
+  assert.equal(c.questionCount, 80); assert.equal(c.durationSeconds, 2400); assert.equal(c.domains.length, 7);
+  assert.equal(c.domains.includes('critical'), false);
+});
+
+test('UCS starts in either language with 80 questions across its seven sections', () => {
+  const settings = defaultSettings('university-cognitive-skills');
+  const quotas = sectionQuotas(settings.domains, settings.questionCount);
+  assert.deepEqual(Object.values(quotas), [12,12,12,11,11,11,11]);
+  const pools = Object.fromEntries(settings.domains.map(domain => [domain, Array.from({length:12}, (_, index) =>
+    q({legacy_id:`${domain}-${index}`, domain, idea_fingerprint:`${domain}-${index}`}))]));
+  for (const language of ['en', 'ar']) {
+    const eligible = Object.fromEntries(Object.entries(pools).map(([domain, rows]) =>
+      [domain, rows.filter(row => usableInLanguage(row, language))]));
+    const chosen = selectExamQuestions(eligible, quotas);
+    assert.equal(chosen.length, settings.questionCount);
+    assert.equal(new Set(chosen.map(conceptKey)).size, settings.questionCount);
+  }
 });
 
 test('count and time are independent: 70 in 60 min, 100 in 50 min', () => {
@@ -167,7 +183,9 @@ test('browser rejects sessions that do not match their own policy', () => {
 
 test('page shows the server settings; engine defaults only when settings cannot be read', () => {
   const c = clientContext('university-cognitive-skills'); // no network here: settings cannot be read
-  assert.equal(vm.runInContext('QN()', c), 70);            // same default the engine falls back to
+  assert.equal(vm.runInContext('QN()', c), 80);
+  assert.equal(vm.runInContext('SETTINGS.durationSeconds', c), 2400);
+  assert.equal(vm.runInContext('examDomains().length', c), 7);
   assert.equal(vm.runInContext('SETTINGS.version', c), null);
   vm.runInContext("SETTINGS={questionCount:60,durationSeconds:3000,sections:['numerical','analytical','visual','spatial','logical','linguistic'],active:true,version:4}", c);
   assert.equal(vm.runInContext('QN()', c), 60);
