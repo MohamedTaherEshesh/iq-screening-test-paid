@@ -15,6 +15,7 @@ function context() {
     location: {search:''},
     URLSearchParams,
     document: {
+      documentElement: {},
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, {innerHTML:'', onclick:null, addEventListener(){}});
         return elements.get(id);

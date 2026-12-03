@@ -147,7 +147,7 @@ function clientContext(examTag) {
   const source = fs.readFileSync(new URL('../university-client.js', import.meta.url), 'utf8').replace(/^import .*$/m, 'class EmailVerificationClient{constructor(){}}');
   const elements = {};
   const c = vm.createContext({window:{OMSAZE_ADVANCED70_CONFIG:{enabled:false, examTag}}, location:{search:''}, URLSearchParams,
-    document:{getElementById:id=>elements[id]??={innerHTML:'',onclick:null,addEventListener(){}}, querySelectorAll:()=>[], addEventListener(){}},
+    document:{documentElement:{}, getElementById:id=>elements[id]??={innerHTML:'',onclick:null,addEventListener(){}}, querySelectorAll:()=>[], addEventListener(){}},
     sessionStorage:{getItem(){return null},removeItem(){},setItem(){}}, localStorage:{getItem(){return null},setItem(){}},
     clearInterval(){}, setInterval(){}, setTimeout(){}, console, crypto});
   vm.runInContext(source, c);
