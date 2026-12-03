@@ -3,7 +3,7 @@ import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
-import {defaultSettings, policyForSession, policyFromSettings, sectionQuotas, selectExamQuestions, settingsFromRow, usableInLanguage, type Settings} from './_shared/university-policy.ts';
+import {alreadyIssued, defaultSettings, policyForSession, policyFromSettings, sectionQuotas, selectExamQuestions, settingsFromRow, usableInLanguage, type Settings} from './_shared/university-policy.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation'] as const;
 type ExamTag = typeof KNOWN_EXAM_TAGS[number];
@@ -134,6 +134,7 @@ Deno.serve(async (req) => {
     const EXAM_TAG = resolveExamTag(b.examTag);
 
     let candidateId: string; let emailVerificationId: string | null = null;
+    let verifiedEmail: string | null = null;
     const testToken = req.headers.get('x-omsaze-challenge-test-token');
     const configuredTestToken = Deno.env.get('OMSAZE_UNIVERSITY_CHALLENGE_TEST_TOKEN');
     const testOk = !!(testToken && configuredTestToken && verifyChallengeTestToken(testToken, configuredTestToken));
@@ -141,6 +142,7 @@ Deno.serve(async (req) => {
       if (action === 'start') {
         const verified = await requireVerifiedEmailStart(req);
         candidateId = verified.candidateId; emailVerificationId = verified.verificationId;
+        verifiedEmail = verified.email;
       } else {
         const verified = await requireVerifiedSession(req);
         candidateId = verified.candidateId;
@@ -249,19 +251,29 @@ Deno.serve(async (req) => {
       // OMS-MND-261126-03: questions this candidate already received in ANY earlier exam (IQ Preparation or
       // Cognitive Skills, finished or not), and questions with the same idea fingerprint,
       // are never issued again.
-      const { data: pastSessions } = await sb.from('university_challenge_sessions')
-        .select('item_codes').eq('candidate_id', candidateId);
-      const seen = new Set<string>((pastSessions ?? []).flatMap((p: any) => Array.isArray(p.item_codes) ? p.item_codes : []));
-      // OMS-MND-261127-21: questions this person already got in a free demo are not issued again in the real exam.
-      const { data: demoRuns } = await sb.from('demo_runs').select('item_ids').eq('user_id', candidateId);
-      (demoRuns ?? []).forEach((d: any) => (Array.isArray(d.item_ids) ? d.item_ids : []).forEach((c: string) => seen.add(c)));
-      const seenIdeas = new Set<string>();
+      // Free demos recognize both the authenticated account and its verified email.
+      const [pastSessions, demoRuns, emailDemoRuns] = await Promise.all([
+        sb.from('university_challenge_sessions').select('item_codes').eq('candidate_id', candidateId),
+        sb.from('demo_runs').select('item_ids').eq('user_id', candidateId),
+        verifiedEmail ? sb.from('demo_runs').select('item_ids').eq('email', verifiedEmail) : null,
+      ]);
+      const historyUnavailable = () => reply({error: language === 'ar' ?
+        'تعذّر التحقق من سجل الأسئلة. يرجى المحاولة مرة أخرى.' :
+        'Question history is temporarily unavailable. Please try again.'}, 503);
+      if (pastSessions.error || demoRuns.error || emailDemoRuns?.error) return historyUnavailable();
+      const seen = new Set<string>(pastSessions.data.flatMap(row => row.item_codes ?? []));
+      for (const row of [...demoRuns.data, ...(emailDemoRuns?.data ?? [])]) {
+        for (const code of row.item_ids ?? []) seen.add(code);
+      }
+      const previousQuestions: {legacy_id: string; idea_fingerprint: string | null; prompt_en: string | null}[] = [];
       const seenList = [...seen];
       for (let i = 0; i < seenList.length; i += 300) {
-        const { data: fps } = await sb.from('question_bank').select('idea_fingerprint').in('legacy_id', seenList.slice(i, i + 300));
-        (fps ?? []).forEach((f: any) => { if (f.idea_fingerprint) seenIdeas.add(f.idea_fingerprint); });
+        const { data: issued, error } = await sb.from('question_bank').select('legacy_id,idea_fingerprint,prompt_en')
+          .in('legacy_id', seenList.slice(i, i + 300));
+        if (error) return historyUnavailable();
+        previousQuestions.push(...issued);
       }
-      const wasSeen = (q: any) => seen.has(q.legacy_id) || (!!q.idea_fingerprint && seenIdeas.has(q.idea_fingerprint));
+      const wasSeen = alreadyIssued(seen, previousQuestions);
       const SETTINGS = await loadSettings(sb, EXAM_TAG);
       if (SETTINGS === 'error') return reply({error:'Exam settings unavailable'}, 503);
       if (!SETTINGS.active) return reply({error: language === 'ar' ? 'هذا الاختبار غير متاح حاليا.' : 'This exam is not open right now.'}, 409);

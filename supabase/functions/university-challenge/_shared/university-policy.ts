@@ -115,6 +115,21 @@ export function conceptKey(q: any): string {
   return 'tx:' + String(q.prompt_en ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 160);
 }
 
+function normalizedIssuedPrompt(prompt: string | null | undefined): string {
+  return (prompt ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+    .replace(/\s*([+=−\-×÷*/%<>≤≥^])\s*/g, '$1').replace(/[.!?]+$/, '');
+}
+
+type QuestionIdentity = {legacy_id: string; idea_fingerprint?: string | null; prompt_en?: string | null};
+
+/** Legacy rows may lack a fingerprint, so an exact normalized prompt also identifies an issued question. */
+export function alreadyIssued(codes: ReadonlySet<string>, previous: QuestionIdentity[]) {
+  const fingerprints = new Set(previous.map(q => q.idea_fingerprint).filter(Boolean));
+  const prompts = new Set(previous.map(q => normalizedIssuedPrompt(q.prompt_en)).filter(Boolean));
+  return (q: QuestionIdentity): boolean => codes.has(q.legacy_id) ||
+    (!!q.idea_fingerprint && fingerprints.has(q.idea_fingerprint)) || prompts.has(normalizedIssuedPrompt(q.prompt_en));
+}
+
 /** Pick `count` questions from an already shuffled pool: no two with the same concept, and a balanced
  *  difficulty mix for a university exam (at most 20% easy, up to 30% hard where the bank has them, the rest
  *  medium or not yet rated). Returns fewer than `count` only when the pool cannot fill the section. */

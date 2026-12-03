@@ -4,10 +4,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey, selectExamQuestions} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
+import {alreadyIssued, defaultSettings, settingsFromRow, policyFromSettings, sectionQuotas, policyForSession, usableInLanguage, pickSection, conceptKey, selectExamQuestions} from '../supabase/functions/university-challenge/_shared/university-policy.ts';
 
 const q = (o={}) => ({legacy_id:'Q'+Math.random(), domain:'numerical', difficulty:'medium', english_only:false, correct_index:1,
   prompt_en:'What is 2+2?', prompt_ar:'كم يساوي 2+2؟', options_en:['3','4','5','6'], options_ar:['3','4','5','6'], idea_fingerprint:null, ...o});
+
+test('past item codes, fingerprints and fingerprint-less prompts exclude repeats across languages', () => {
+  const seen = alreadyIssued(new Set(['prior-demo', 'prior-exam']), [
+    q({legacy_id:'prior-demo', idea_fingerprint:'shared-idea', prompt_en:'Which shape comes next?'}),
+    q({legacy_id:'prior-exam', prompt_en:'What is 2+2?'}),
+  ]);
+  assert.equal(seen(q({legacy_id:'prior-demo', prompt_en:null})), true);
+  assert.equal(seen(q({legacy_id:'new-code', idea_fingerprint:'shared-idea', prompt_en:'A reworded prompt'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'WHAT is 2 + 2!', prompt_ar:'ما مجموع اثنين واثنين؟'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', idea_fingerprint:'added-later', prompt_en:'What is 2+2?'})), true);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'What is 2+3?'})), false);
+  assert.equal(seen(q({legacy_id:'new-code', prompt_en:'What is 2-2?'})), false);
+});
 
 const row = (o={}) => ({exam_tag:'university-iq-preparation', version:3, question_count:80, duration_seconds:2400,
   domains:['numerical','analytical','visual','spatial','logical','linguistic','creative','critical'], active:true, passing_percent:null, ...o});
