@@ -20,6 +20,8 @@ const ds = [
 ];
 const sum = (k: 'correct' | 'attempted' | 'skipped' | 'total') => ds.reduce((s, x) => s + x[k], 0);
 const code = 'MP-TEST-1234', url = 'https://staging.omsaze.com/verify.html?c=' + code;
+const ucs = 'university-cognitive-skills';
+const ucsNames = { en: 'University Cognitive Skills (UCS)', ar: 'المهارات المعرفية للجامعات (UCS)' };
 // Image sizes of the embedded signatures (brand-assets.ts): EN 700x273, AR 700x414.
 // Only images actually placed on a page count (loadBrand embeds both signatures; unused ones are not drawn).
 async function imageSizes(bytes: Uint8Array): Promise<string[]> {
@@ -36,25 +38,32 @@ async function imageSizes(bytes: Uint8Array): Promise<string[]> {
   return sizes;
 }
 for (const fn of ['exam-payment', 'exam-payment-webhook']) {
-  const { renderReportPdfForTest } = await import(`../../supabase/functions/${fn}/_shared/report-mail.ts`);
+  const { renderReportPdfForTest, renderReportSummaryForTest } = await import(`../../supabase/functions/${fn}/_shared/report-mail.ts`);
   const { certificatePdfBytes } = await import(`../../supabase/functions/${fn}/_shared/certificate.ts`);
   for (const lang of ['en', 'ar'] as const) {
-    const name = lang === 'ar' ? 'محمد طاهر' : 'Test Candidate';
+    const name = lang === 'ar' ? 'متقدم تجريبي' : 'Test Candidate';
+    const reportData = {
+      email: 'x@example.com', name, runId: '7f3c2a10-0000-4000-8000-000000000001',
+      correct: sum('correct'), total: sum('total'), attempted: sum('attempted'), skipped: sum('skipped'),
+      submittedAt: '2026-11-29T18:00:00Z', domainStats: ds, certificateBytes: new Uint8Array(),
+      lang, examTag: ucs, verifyCode: code, verifyUrl: url,
+    };
+    ok(renderReportSummaryForTest(reportData).includes(ucsNames[lang]), `${fn} ${lang} uses the approved UCS name in email`);
     let cert: Uint8Array | null = null, rep: Uint8Array | null = null;
-    try { cert = await certificatePdfBytes({ name, date: '2026-11-29', correct: 37, total: 70, pctl: 0, iq: 0, lang, verifyCode: code, verifyUrl: url, examTag: 'university-iq-preparation' }); } catch (e) { console.log(String(e)); }
-    ok(!!cert, `${fn} ${lang} certificate renders in default Deno (045)`);
-    try { rep = await renderReportPdfForTest({ email: 'x@example.com', name, runId: '7f3c2a10-0000-4000-8000-000000000001', correct: sum('correct'), total: sum('total'), attempted: sum('attempted'), skipped: sum('skipped'), submittedAt: '2026-11-29T18:00:00Z', domainStats: ds, certificateBytes: new Uint8Array(), lang, examTag: 'university-iq-preparation', verifyCode: code, verifyUrl: url }); } catch (e) { console.log(String(e)); }
-    ok(!!rep, `${fn} ${lang} report renders (063)`);
+    try { cert = await certificatePdfBytes({ name, date: '2026-11-29', correct: reportData.correct, total: reportData.total, pctl: 0, iq: 0, lang, verifyCode: code, verifyUrl: url, examTag: ucs }); } catch (e) { console.log(String(e)); }
+    ok(!!cert, `${fn} ${lang} UCS certificate renders in default Deno (045)`);
+    try { rep = await renderReportPdfForTest(reportData); } catch (e) { console.log(String(e)); }
+    ok(!!rep, `${fn} ${lang} UCS report renders (063)`);
     if (cert) {
-      await Deno.writeFile(`${out}/${fn}-cert-${lang}.pdf`, cert);
+      await Deno.writeFile(`${out}/${fn}-ucs-cert-${lang}.pdf`, cert);
       const im = await imageSizes(cert);
       const want = lang === 'ar' ? '700x414' : '700x273', other = lang === 'ar' ? '700x273' : '700x414';
       ok(im.includes(want) && !im.includes(other), `${fn} ${lang} certificate has only the ${lang.toUpperCase()} signature (045)`);
     }
     if (rep) {
-      await Deno.writeFile(`${out}/${fn}-report-${lang}.pdf`, rep);
+      await Deno.writeFile(`${out}/${fn}-ucs-report-${lang}.pdf`, rep);
       const n = (await PDFDocument.load(rep)).getPageCount();
-      ok(n >= 14 && n <= 15, `${fn} ${lang} report has ${n} pages, needs 14-15 (063)`);
+      ok(n === 15, `${fn} ${lang} UCS report has ${n} pages, needs 15 (063)`);
       const im = await imageSizes(rep);
       const other = lang === 'ar' ? '700x273' : '700x414';
       ok(!im.includes(other), `${fn} ${lang} report has only the matching signature (045)`);
@@ -87,15 +96,20 @@ for (const fn of ['exam-payment', 'exam-payment-webhook']) {
     await Deno.writeFile(`${unavailableOut}/${fn}-report-${lang}.pdf`, report);
   }
   // 80-question University exam (OMS-MND-261129-10): 8 sections incl. critical thinking.
-  const eighty = ['numerical', 'analytical', 'visual', 'spatial', 'logical', 'linguistic', 'creative', 'critical'].map((d, i) => ({ domain: d, correct: 3 + i, attempted: 9, skipped: 1, total: 10 }));
+  const eighty = ['numerical', 'analytical', 'visual', 'spatial', 'logical', 'linguistic', 'creative', 'critical'].map((d, i) => ({ domain: d, correct: 2 + i, attempted: 9, skipped: 1, total: 10 }));
+  const correct = eighty.reduce((result, s) => result + s.correct, 0);
   for (const lang of ['en', 'ar'] as const) {
     let b: Uint8Array | null = null, c: Uint8Array | null = null;
     try {
-      b = await renderReportPdfForTest({ email: 'x@example.com', name: 'Eighty Case', runId: 'r80', correct: 52, total: 80, attempted: 72, skipped: 8, submittedAt: '2026-11-29T18:00:00Z', domainStats: eighty, certificateBytes: new Uint8Array(), lang, examTag: 'university-iq-preparation', verifyCode: code, verifyUrl: url });
-      c = await certificatePdfBytes({ name: 'Eighty Case', date: '2026-11-29', correct: 52, total: 80, pctl: 0, iq: 0, lang, verifyCode: code, verifyUrl: url, examTag: 'university-iq-preparation' });
+      b = await renderReportPdfForTest({ email: 'x@example.com', name: 'Eighty Case', runId: 'r80', correct, total: 80, attempted: 72, skipped: 8, submittedAt: '2026-11-29T18:00:00Z', domainStats: eighty, certificateBytes: new Uint8Array(), lang, examTag: 'university-iq-preparation', verifyCode: code, verifyUrl: url });
+      c = await certificatePdfBytes({ name: 'Eighty Case', date: '2026-11-29', correct, total: 80, pctl: 0, iq: 0, lang, verifyCode: code, verifyUrl: url, examTag: 'university-iq-preparation' });
     } catch (e) { console.log(String(e)); }
     const n = b ? (await PDFDocument.load(b)).getPageCount() : 0;
-    ok(!!b && !!c && n >= 14 && n <= 15, `${fn} ${lang} 80-question / 8-domain report (${n} pages) and certificate render`);
+    ok(!!b && !!c && n === 15, `${fn} ${lang} MRS 80-question / 8-domain report (${n} pages) and certificate render`);
+    if (b && c) {
+      await Deno.writeFile(`${out}/${fn}-mrs-report-${lang}.pdf`, b);
+      await Deno.writeFile(`${out}/${fn}-mrs-cert-${lang}.pdf`, c);
+    }
   }
 }
 console.log(fails ? `${fails} FAILED` : 'ALL TESTS PASSED');

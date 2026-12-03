@@ -3,6 +3,12 @@
 set -euo pipefail
 OUT="${1:-/tmp/oms-dev-045-063}"
 deno run --allow-read --allow-write --allow-env --allow-net=registry.npmjs.org CMC/tests/OMS-DEV-045-063.ts "$OUT"
+if command -v pdftotext >/dev/null; then
+  for f in "$OUT"/*-ucs-*.pdf; do
+    pdftotext -f 1 -l 1 "$f" - | grep -F 'UCS' >/dev/null
+    echo "PASS UCS name is printed in $(basename "$f")"
+  done
+fi
 if command -v pdftoppm >/dev/null; then
   for f in "$OUT"/*.pdf; do pdftoppm -r 150 -png -f 1 -l 1 "$f" "${f%.pdf}-p1"; done
   for f in "$OUT"/*-report-*.pdf; do n=$(pdfinfo "$f" | awk '/Pages/{print $2}'); pdftoppm -r 150 -png -f "$n" -l "$n" "$f" "${f%.pdf}-last"; done

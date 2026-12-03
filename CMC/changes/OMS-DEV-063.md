@@ -33,3 +33,9 @@ Redeploy both functions from fix/oms-dev-certificate-qr (e63eeef) or the previou
 5. Visual review of all 30 pages (EN + AR contact sheets): text inside margins, Arabic shaped right-to-left.
 Owner (human) after deploy:
 6. Receive the email in English and Arabic; the report has 15 pages; content reads correctly; QR scans.
+
+## Follow-up 2026-12-03 · UCS output
+
+Use the approved English and Arabic UCS names from assessment checkpoint `5d47cb4` in both paid report, certificate, and email paths and in the paid verification page. The assessment tag and existing QR contract stay compatible. The local PDF regression now renders synthetic 70-question UCS and 80-question MRS results through both payment paths using their respective exam tags. It checks the localized UCS label in the email and PDF, exact 15-page length, and the verification codes on the certificate and both report pages. Revert this scoped naming change to roll back.
+
+Local Deno 2.9.6 and Poppler results: 34 render and email assertions, 8 PDF name extractions, 24 successful QR decodes and 8 QR-absence checks passed. Poppler separately counted one language-matching signature placement in each of the 16 documents. Hosted provider and owner UAT remain pending.
