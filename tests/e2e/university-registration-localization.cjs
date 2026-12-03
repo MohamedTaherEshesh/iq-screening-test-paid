@@ -161,8 +161,3 @@ const server = http.createServer((req,res)=>{
     }
   } finally {await browser.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});
-
-
-
-
-
