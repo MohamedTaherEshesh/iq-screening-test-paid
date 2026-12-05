@@ -78,10 +78,11 @@ Deno.serve(async (req: Request) => {
       if (error) throw new Error(String(error.message ?? 'database error'));
       return data;
     };
+    const deps: Deps = { rpc: rawRpc, fetch, env: (n) => Deno.env.get(n),
+      pdf: async (kind, no, rev) => { const doc = await rawRpc('q2c_document', { p_kind: kind, p_no: no, p_revision: rev }); return { doc, bytes: await q2cPdf(doc) }; } };
+    const deliverySettings = async () => (await rawRpc('q2c_settings_get', {})) as Settings;
     const deliver = async () => {
-      const deps: Deps = { rpc: rawRpc, fetch, env: (n) => Deno.env.get(n),
-        pdf: async (kind, no, rev) => { const doc = await rawRpc('q2c_document', { p_kind: kind, p_no: no, p_revision: rev }); return { doc, bytes: await q2cPdf(doc) }; } };
-      const s = (await rawRpc('q2c_settings_get', {})) as Settings;
+      const s = await deliverySettings();
       return { email: await sendDocumentEmails(deps, s, money), erp: await deliverErp(deps, s) };
     };
 
@@ -274,6 +275,7 @@ Deno.serve(async (req: Request) => {
       case 'reconExport': return reply(await rpc('q2c_reconciliation_export', { p_run: id(b.run, 'Run') }));
       case 'delivery': return reply(await rpc('q2c_delivery_overview', {}));
       case 'deliverNow': return reply(await deliver());
+      case 'deliverErpNow': return reply(await deliverErp(deps, await deliverySettings()));
       case 'settingsSet': {
         if (!b.settings || typeof b.settings !== 'object' || Array.isArray(b.settings)) throw new Bad('Settings must be an object');
         return reply(await rpc('q2c_settings_set', { p: b.settings, p_by: by }));
