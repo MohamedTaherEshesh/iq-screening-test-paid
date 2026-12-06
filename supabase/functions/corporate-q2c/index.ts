@@ -5,13 +5,15 @@
 //      body {"job":"daily"}    expire quotations, queue and send reminders, then deliver emails and ERP messages
 //      body {"job":"delivery"} deliver due quotation/invoice emails and ERP messages (retries), every 15 minutes
 //  * Paymob (OMS-DEV-095): POST ?paymob=callback, signed by Paymob (HMAC), SANDBOX transactions only.
+//  * Service request lifecycle (OMS-MND-261201-21..28): staff, assignment, messages, assessment invitations, delivery, per-request
+//    reconciliation, closure (admin); messages, invitations, lifecycle view (company); invitation lookup by code (candidate page, no token).
 // The database does every check and every amount; this function validates shapes, stores PO files and renders PDFs.
 // Deploy (owner, after the database file is applied):
 //   npx supabase functions deploy corporate-q2c --project-ref cbklbucvidcutshhmwjy --no-verify-jwt
 import { requireStaging, stagingDb, timingSafeEqual } from './_shared/staging-db.ts';
 import { resolveVerificationSecret, verificationHash } from './_shared/email-verification.ts';
 import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
-import { Bad, counterInput, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, quoteNo, reference, reminderMail, revision, safeName, sha256Hex, sniffMime, text } from './validate.ts';
+import { Bad, counterInput, email, inviteCode, itemCode, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, quoteNo, reference, reminderMail, revision, safeName, sha256Hex, sniffMime, text } from './validate.ts';
 import { money, q2cPdf } from './q2c-pdf.ts';
 import { deliverErp, Deps, sendDocumentEmails, Settings } from './delivery.ts';
 import { callbackEvent, corporatePaymobConfig, createInvoiceIntention } from './paymob.ts';
@@ -39,7 +41,7 @@ async function adminOk(raw: string | null): Promise<boolean> {
 /** Refusals written for people pass through; anything else becomes a generic message. */
 export function friendly(m: string): string {
   const clean = m.replace(/^.*?ERROR:\s*/, '');
-  if (/required|Unknown|must|cannot|already|only|Only|No |not |Maximum|newer revision|expired|locked|checks failed|more than|is (draft|sent|countered|accepted|declined|withdrawn|expired|paid|void|approved|rejected|submitted)|belong|under review|has payments|Exchange rate|questions|enabled|range|between|whole minor|exceptions are open|Choose a period|differs|being prepared|Online payment/.test(clean)) return clean;
+  if (/required|Unknown|must|cannot|already|only|Only|No |not |Maximum|newer revision|expired|locked|checks failed|more than|is (draft|sent|countered|accepted|declined|withdrawn|expired|paid|void|approved|rejected|submitted)|belong|under review|has payments|Exchange rate|questions|enabled|range|between|whole minor|exceptions are open|Choose a period|differs|being prepared|Online payment|closed|booked|open invitation|paid seat|Too many|reason|override|delivered|Invitation|Staff|staff|note is/.test(clean)) return clean;
   return 'The action could not be completed.';
 }
 
@@ -106,6 +108,7 @@ Deno.serve(async (req: Request) => {
       if (job === 'delivery') return reply({ job, ...(await deliver()) });
       if (job !== 'daily') return reply({ error: 'Unknown job' }, 400);
       const expired = await rpc('q2c_expire_quotations', {});
+      const invitesExpired = await rawRpc('q2c_invites_expire', {}).catch(() => null);   // OMS-MND-261201-23 (null before 202611300030)
       const queued = await rpc('q2c_reminders_enqueue', { p_today: null });
       const claimed = (await rpc('q2c_reminder_claim', { p_limit: 25 })) as Record<string, any>[];
       const key = Deno.env.get('RESEND_API_KEY'); const from = Deno.env.get('OMSAZE_VERIFICATION_FROM');
@@ -129,7 +132,7 @@ Deno.serve(async (req: Request) => {
         await rpc('q2c_reminder_done', { p_id: r.reminder_id, p_ok: ok, p_provider_id: providerId, p_error: err });
         ok ? sent++ : failed++;
       }
-      return reply({ job, expired, reminders: { queued, claimed: claimed.length, sent, failed }, ...(await deliver()) });
+      return reply({ job, expired, invitesExpired, reminders: { queued, claimed: claimed.length, sent, failed }, ...(await deliver()) });
     }
 
     if (!browser) return reply({ error: 'Origin not permitted' }, 403);
@@ -169,6 +172,14 @@ Deno.serve(async (req: Request) => {
     try { b = raw ? JSON.parse(raw) : {}; } catch { return reply({ error: 'Invalid request' }, 400); }
     if (!b || typeof b !== 'object' || Array.isArray(b)) return reply({ error: 'Invalid request' }, 400);
 
+    // ---------------- candidate page (OMS-MND-261201-23): what an invitation code is for; no token, nothing else is shown
+    if (!companyToken && b.action === 'inviteLookup') {
+      const code = String(b.code ?? '').trim().toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) throw new Bad('Invitation code must be 10 letters and digits');
+      const inv = await rpc('corporate_invite_lookup', { p_code: code });
+      return inv ? reply(inv) : reply({ error: 'Unknown invitation code' }, 404);
+    }
+
     // ---------------- company actions
     if (companyToken) {
       if (!/^[0-9a-f]{64}$/.test(companyToken)) return reply({ error: 'Sign-in required or expired.' }, 401);
@@ -194,6 +205,13 @@ Deno.serve(async (req: Request) => {
             return reply({ error: 'Online payment could not be started. Please try again later.' }, 502);
           }
         }
+        // ---- OMS-MND-261201-22/23 service request lifecycle
+        case 'srView': return reply(await rpc('corporate_sr_view', t));
+        case 'message': return reply(await rpc('corporate_message_post', { ...t, p_reference: reference(b.reference), p_body: text(b.body, 4000, 'Message') }));
+        case 'assessments': return reply(await rpc('corporate_assessments_view', t));
+        case 'invite': return reply(await rpc('corporate_invite_candidate', { ...t, p_item: itemCode(b.item), p_name: text(b.name, 120, 'Candidate name'),
+          p_email: email(b.email, 'Candidate email'), p_language: b.language === 'ar' ? 'ar' : 'en' }));
+        case 'inviteCancel': return reply(await rpc('corporate_invite_cancel', { ...t, p_code: inviteCode(b.code) }));
         case 'checkoutStatus': return reply(await rpc('corporate_invoice_checkout_status', { ...t, p_invoice_no: invoiceNo(b.invoice_no) }));
         case 'pdf': {
           const kind = b.kind === 'invoice' ? 'invoice' : 'quotation';
@@ -272,6 +290,21 @@ Deno.serve(async (req: Request) => {
       case 'reconSignOff': return reply(await rpc('q2c_reconciliation_sign_off', { p_from: isoDate(b.from, 'From'), p_to: isoDate(b.to, 'To'), p_by: by,
         p_note: text(b.note, 1000, 'Note', false) ?? null }));
       case 'reconExport': return reply(await rpc('q2c_reconciliation_export', { p_run: id(b.run, 'Run') }));
+      // ---- OMS-MND-261201-21..28 service request lifecycle
+      case 'srDashboard': return reply(await rpc('q2c_sr_dashboard', {}));
+      case 'srDetail': return reply(await rpc('q2c_sr_detail', { p_reference: reference(b.reference) }));
+      case 'staffSet': {
+        if (!['admin', 'sales', 'finance', 'delivery'].includes(b.role)) throw new Bad('Staff role must be admin, sales, finance or delivery');
+        return reply(await rpc('q2c_staff_set', { p: { email: email(b.email, 'Staff email'), name: text(b.name, 120, 'Name'), role: b.role, active: b.active !== false }, p_by: by }));
+      }
+      case 'assign': return reply(await rpc('q2c_request_assign', { p_reference: reference(b.reference),
+        p_assignee: b.assignee ? email(b.assignee, 'Staff email') : null, p_by: by, p_note: text(b.note, 500, 'Note', false) ?? null }));
+      case 'message': return reply(await rpc('q2c_message_post', { p_reference: reference(b.reference), p_body: text(b.body, 4000, 'Message'), p_by: by }));
+      case 'markDelivered': return reply(await rpc('q2c_request_mark_delivered', { p_reference: reference(b.reference), p_by: by, p_note: text(b.note, 500, 'Delivery note') }));
+      case 'reconcileRequest': return reply(await rpc('q2c_request_reconcile', { p_reference: reference(b.reference) }));
+      case 'close': return reply(await rpc('q2c_request_close', { p_reference: reference(b.reference), p_by: by, p_note: text(b.note, 500, 'Note', false) ?? null,
+        p_override: b.override === true }));
+      case 'reopen': return reply(await rpc('q2c_request_reopen', { p_reference: reference(b.reference), p_by: by, p_reason: text(b.reason, 500, 'Reason') }));
       case 'delivery': return reply(await rpc('q2c_delivery_overview', {}));
       case 'deliverNow': return reply(await deliver());
       case 'settingsSet': {

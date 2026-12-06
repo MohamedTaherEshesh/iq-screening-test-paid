@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # OMS-MND-261201-21..28 service request lifecycle (202611300030): full local test on a DISPOSABLE PostgreSQL 16 (never omsaze-staging).
 # Builds the chain + 010 + 012 + 020 + 021 + 022 (via OMS-DEV-PKG-083-095-098.sh, KEEP_DB), then:
-#   1. database test CMC/tests/OMS-SR-lifecycle.sql (121 checks)
+#   1. database test CMC/tests/OMS-SR-lifecycle.sql (121 checks), then the Deno email tests on that database (tests/q2c-lifecycle.test.ts)
 #   2. regression: the 083/095 and 098 tests and the Q2C delivery test with 030 applied
 #   3. concurrency CC1-CC4 in separate sessions
 #   4. rollback: refused while an assessment is in progress, then schema identical to before 030, then 030 applies again
-# Usage: PSQL="psql -h <socket dir> -p <port> -U postgres" bash CMC/tests/OMS-DEV-PKG-SR-lifecycle.sh
+# Usage: PSQL="psql -h <socket dir> -p <port> -U postgres" [PGURL=postgres://postgres@127.0.0.1:<port>] bash CMC/tests/OMS-DEV-PKG-SR-lifecycle.sh
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 PSQL=${PSQL:-psql}
@@ -24,6 +24,10 @@ R=supabase/migrations/202611300030_rollback.sql
 # ---- 1. database test
 T=$(fresh t); run $T -f $M 2>&1 | grep -E "applied|ERROR" | sed 's/^.*NOTICE: *//'
 run $T -f CMC/tests/OMS-SR-lifecycle.sql 2>&1 | grep -oE "NOTICE:  (PASS|SETUP).*|ERROR:.*|ALL SR LIFECYCLE DB TESTS PASSED" | sed 's/^NOTICE:  //'
+# email worker on the same database: every lifecycle email kind rendered and sent to a fake Resend (Deno)
+if command -v deno >/dev/null && [ -n "${PGURL:-}" ]; then
+  NO_COLOR=1 Q2C_TEST_PG="${PGURL%/}/$T" deno test -A tests/q2c-lifecycle.test.ts 2>&1 | grep -E "^(ok|FAILED)|passed|failed|integration:|error" | sed 's/^/deno: /'
+else echo "SKIP Deno lifecycle tests (set PGURL=postgres://user@host:port and install deno)"; fi
 
 # ---- 2. regression of the earlier package tests with 030 in place
 G=$(fresh g); run $G -f $M >/dev/null 2>&1

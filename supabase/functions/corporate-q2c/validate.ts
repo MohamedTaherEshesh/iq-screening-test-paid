@@ -23,6 +23,17 @@ export const quoteNo = (v: unknown) => { if (typeof v !== 'string' || !QNO.test(
 export const invoiceNo = (v: unknown) => { if (typeof v !== 'string' || !INV.test(v)) throw new Bad('Unknown invoice'); return v; };
 export const revision = (v: unknown) => int(v, 1, 50, 'Revision');
 export const id = (v: unknown, field = 'id') => int(v, 1, Number.MAX_SAFE_INTEGER, field);
+// OMS-MND-261201-21..23
+export const email = (v: unknown, field: string) => {
+  const t = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(t) || t.length > 200) throw new Bad(`${field} is not valid`);
+  return t;
+};
+export const itemCode = (v: unknown) => { if (typeof v !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(v)) throw new Bad('Unknown assessment'); return v; };
+export const inviteCode = (v: unknown) => {
+  const t = typeof v === 'string' ? v.trim().toUpperCase() : '';
+  if (!/^[A-HJ-NP-Z2-9]{10}$/.test(t)) throw new Bad('Unknown invitation'); return t;
+};
 
 /** Quotation create/revise body -> the jsonb the database expects. Unit prices are minor units (cents/piasters). */
 export function quoteInput(b: Record<string, unknown>, revise: boolean): Record<string, unknown> {

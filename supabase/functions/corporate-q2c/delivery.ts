@@ -81,6 +81,62 @@ export function paymentMail(d: { invoice_no: string; company: string; amount: st
   return { subject: language === 'ar' ? `${subjectAr} | ${subject}` : `${subject} | ${subjectAr}`, html };
 }
 
+/** OMS-MND-261201-22/23/24/26: service request lifecycle emails, English and Arabic in one email (company language first).
+ *  doc comes from q2c_lifecycle_mail_doc at send time; site is the website base URL (links to the company page / candidate page / admin page). */
+export const LIFECYCLE_KINDS = ['message_posted', 'status_changed', 'request_closed', 'staff_alert', 'assessment_invite'] as const;
+const STATUS_EN: Record<string, string> = { in_process: 'is being reviewed', approved: 'is approved', paid: 'is paid', rejected: 'was not accepted',
+  cancelled: 'is cancelled', delivered: 'is delivered', closed: 'is closed' };
+const STATUS_AR: Record<string, string> = { in_process: 'قيد المراجعة', approved: 'تمت الموافقة عليه', paid: 'تم سداده', rejected: 'لم يتم قبوله',
+  cancelled: 'تم إلغاؤه', delivered: 'تم تنفيذه', closed: 'تم إغلاقه' };
+const EXAM_EN: Record<string, string> = { 'manager-reasoning-score': 'MindProof Manager Reasoning Score', 'manager-cognitive-assessment': 'Manager Cognitive Assessment' };
+const EXAM_AR: Record<string, string> = { 'manager-reasoning-score': 'مؤشر MindProof للتفكير الإداري', 'manager-cognitive-assessment': 'التقييم المعرفي للمديرين' };
+export function lifecycleMail(kind: string, d: Record<string, any>, language: string, site: string) {
+  const sep = '<hr style="border:0;border-top:1px solid #d7b56d">';
+  const ref = esc(d.reference), co = esc(d.company);
+  const note = d.note ? `<p style="background:#f6f3ea;padding:8px 10px;border-radius:6px">${esc(d.note)}</p>` : '';
+  const msg = d.message?.body ? `<blockquote style="border-left:3px solid #d7b56d;margin:8px 0;padding:6px 10px;white-space:pre-wrap">${esc(d.message.body)}</blockquote>` : '';
+  const portal = `${site}/services.html#company`;
+  let en = '', ar = '', subject = '', subjectAr = '', sign = 'OMSAZE Customer Service Team<br>فريق خدمة عملاء OMSAZE';
+  if (kind === 'message_posted') {
+    const q = d.message?.kind === 'question';
+    subject = q ? `OMSAZE: a question about your request ${d.reference}` : `OMSAZE: new message about your request ${d.reference}`;
+    subjectAr = q ? `OMSAZE: سؤال بخصوص طلبكم ${d.reference}` : `OMSAZE: رسالة جديدة بخصوص طلبكم ${d.reference}`;
+    en = `<p>Dear ${co},</p><p>${q ? 'We need some information' : 'We sent you a message'} about your service request <b>${ref}</b>:</p>${msg}<p>Please reply from your company page: <a href="${esc(portal)}">${esc(portal)}</a></p>`;
+    ar = `<p>السادة ${co}،</p><p>${q ? 'نحتاج بعض المعلومات' : 'أرسلنا لكم رسالة'} بخصوص طلب الخدمة <b>${ref}</b>:</p>${msg}<p>يرجى الرد من صفحة شركتكم: <a href="${esc(portal)}">${esc(portal)}</a></p>`;
+  } else if (kind === 'status_changed' || kind === 'request_closed') {
+    const st = kind === 'request_closed' ? 'closed' : String(d.status ?? '');
+    subject = `OMSAZE: your request ${d.reference} ${STATUS_EN[st] ?? 'was updated'}`; subjectAr = `OMSAZE: طلبكم ${d.reference} ${STATUS_AR[st] ?? 'تم تحديثه'}`;
+    en = `<p>Dear ${co},</p><p>Your service request <b>${ref}</b> ${esc(STATUS_EN[st] ?? 'was updated')}.</p>${note}<p>Details: <a href="${esc(portal)}">${esc(portal)}</a></p>`
+       + (st === 'closed' ? '<p>Thank you for working with OMSAZE. If you need anything else on this request, reply to this email and we will reopen it.</p>' : '');
+    ar = `<p>السادة ${co}،</p><p>طلب الخدمة رقم <b>${ref}</b> ${esc(STATUS_AR[st] ?? 'تم تحديثه')}.</p>${note}<p>التفاصيل: <a href="${esc(portal)}">${esc(portal)}</a></p>`
+       + (st === 'closed' ? '<p>شكرا لتعاملكم مع OMSAZE. إذا احتجتم أي شيء آخر بخصوص هذا الطلب، ردوا على هذا البريد وسنعيد فتحه.</p>' : '');
+  } else if (kind === 'assessment_invite') {
+    const link = `${site}/invite.html?code=${encodeURIComponent(String(d.code ?? ''))}`;
+    const until = String(d.expires_at ?? '').slice(0, 10);
+    subject = `${d.company}: you are invited to the ${EXAM_EN[d.exam_tag] ?? 'OMSAZE assessment'}`;
+    subjectAr = `${d.company}: دعوة لأداء ${EXAM_AR[d.exam_tag] ?? 'تقييم OMSAZE'}`;
+    en = `<p>Dear ${esc(d.candidate)},</p><p><b>${co}</b> invites you to take the <b>${esc(EXAM_EN[d.exam_tag] ?? d.exam_tag)}</b> on OMSAZE. It is already paid for.</p>
+<p>Your invitation code: <b style="font-size:18px;letter-spacing:2px">${esc(d.code)}</b><br>Open: <a href="${esc(link)}">${esc(link)}</a><br>Valid until ${esc(until)}.</p>`;
+    ar = `<p>السيد/السيدة ${esc(d.candidate)}،</p><p>تدعوكم <b>${co}</b> لأداء <b>${esc(EXAM_AR[d.exam_tag] ?? d.exam_tag)}</b> على منصة OMSAZE. الرسوم مدفوعة.</p>
+<p>رمز الدعوة: <b style="font-size:18px;letter-spacing:2px">${esc(d.code)}</b><br>الرابط: <a href="${esc(link)}">${esc(link)}</a><br>صالحة حتى ${esc(until)}.</p>`;
+    sign = 'OMSAZE Assessments Team<br>فريق التقييمات في OMSAZE';
+  } else if (kind === 'staff_alert') {
+    // internal, English only
+    const admin = `${site}/admin-q2c.html#${encodeURIComponent(String(d.reference ?? ''))}`;
+    const what: Record<string, string> = { assigned: 'was assigned to you', message: 'has a new message from the company', answer: 'has an answer from the company',
+      counteroffer: 'has a counteroffer from the company' };
+    const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;max-width:560px"><p>Service request <b>${ref}</b> (${co}) ${esc(what[d.what] ?? 'needs attention')}.</p>${msg}
+<p><a href="${esc(admin)}">Open it in the admin page</a></p><p style="color:#5b6b7b">OMSAZE service request system</p></div>`;
+    return { subject: `[OMSAZE SR] ${d.reference}: ${what[d.what] ?? 'needs attention'}`, html };
+  } else {
+    throw new Error('Unknown lifecycle email kind');
+  }
+  const enB = `<div dir="ltr" style="text-align:left">${en}</div>`, arB = `<div dir="rtl" style="text-align:right">${ar}</div>`;
+  const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;max-width:560px">${language === 'ar' ? arB + sep + enB : enB + sep + arB}
+<p style="color:#5b6b7b">${sign}</p></div>`;
+  return { subject: language === 'ar' ? `${subjectAr} | ${subject}` : `${subject} | ${subjectAr}`, html };
+}
+
 export interface Settings { email_enabled: boolean; email_reply_to: string | null; email_bcc: string | null;
   erp_mode: 'internal' | 'webhook' | 'off'; erp_url: string | null; erp_auth: 'hmac_sha256' | 'bearer'; erp_secret_name: string; erp_timeout_ms: number }
 
@@ -90,7 +146,7 @@ export async function hmacHex(secret: string, message: string): Promise<string> 
   return [...sig].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** Send due quotation/invoice emails with the PDF attached, and service request acknowledgments (no attachment). Returns counts; every outcome is recorded by q2c_email_done. */
+/** Send due quotation/invoice emails with the PDF attached, and service request acknowledgments, payment and lifecycle emails (no attachment). Returns counts; every outcome is recorded by q2c_email_done. */
 export async function sendDocumentEmails(deps: Deps, s: Settings, money: (minor: number, cur: string) => string, limit = 10) {
   const out = { claimed: 0, sent: 0, retry: 0, dead: 0, held: false };
   if (!s.email_enabled) { out.held = true; return out; }
@@ -114,6 +170,12 @@ export async function sendDocumentEmails(deps: Deps, s: Settings, money: (minor:
         const m = paymentMail({ invoice_no: doc.invoice_no, company: doc.company ?? '', amount: money(doc.amount_minor, doc.currency),
           outstanding: money(doc.total_minor - doc.paid_minor, doc.currency), method: doc.method, payment_ref: doc.payment_ref,
           date: String(doc.received_at).slice(0, 10), paid_in_full: doc.invoice_status === 'paid' }, r.language);
+        body = { from, to: [r.to_email], subject: m.subject, html: m.html };
+      } else if ((LIFECYCLE_KINDS as readonly string[]).includes(r.kind)) {
+        // OMS-MND-261201-22..26: no attachment; the content is read from the database at send time
+        const doc = await deps.rpc('q2c_lifecycle_mail_doc', { p_kind: r.kind, p_doc_no: r.doc_no });
+        if (!doc) throw new Error('Lifecycle email source not found');
+        const m = lifecycleMail(r.kind, doc, r.language, (deps.env('Q2C_SITE_URL') ?? 'https://dev.omsaze.com').replace(/\/+$/, ''));
         body = { from, to: [r.to_email], subject: m.subject, html: m.html };
       } else {
         const isQ = r.kind === 'quotation_sent';
