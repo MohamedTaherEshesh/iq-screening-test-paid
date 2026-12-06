@@ -687,7 +687,14 @@ language sql stable security definer set search_path = '' as $$
                   and q.revision = (select max(revision) from public.corporate_quotations x where x.quote_no = q.quote_no)),
     'avg_days_to_close', (select round(avg(extract(epoch from closed_at - created_at)) / 86400, 1) from rs where closed_at is not null),
     'avg_hours_first_response', (select round(avg(extract(epoch from first_response_at - created_at)) / 3600, 1) from rs where first_response_at is not null),
-    'invites', coalesce((select jsonb_object_agg(status, n) from (select status, count(*) n from public.corporate_assessment_invites group by status) z), '{}'::jsonb)) $$;
+    'invites', coalesce((select jsonb_object_agg(status, n) from (select status, count(*) n from public.corporate_assessment_invites group by status) z), '{}'::jsonb),
+    'requests', coalesce((select jsonb_agg(x order by x ->> 'created_at' desc) from (
+                  select jsonb_build_object('reference', rs.reference, 'company', a.company_name, 'status', rs.status, 'stage', rs.stage, 'assignee', rs.assignee_email,
+                    'created_at', rs.created_at, 'first_response_at', rs.first_response_at, 'sla_response_due', rs.sla_response_due, 'sla_quote_due', rs.sla_quote_due,
+                    'response_late', rs.first_response_at is null and rs.sla_response_due < clock_timestamp() and rs.stage not in ('closed','rejected','cancelled'),
+                    'quote_late', rs.status in ('new','in_process','clarification') and rs.sla_quote_due < clock_timestamp() and rs.closed_at is null,
+                    'total_qty', rs.total_qty) x
+                  from rs join public.corporate_accounts a on a.id = rs.company_id order by rs.created_at desc limit 300) z), '[]'::jsonb)) $$;
 
 create or replace function public.q2c_sr_detail(p_reference text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

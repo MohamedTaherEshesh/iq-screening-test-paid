@@ -16,7 +16,7 @@ Deno.test('message email: company language first, message escaped, link to the c
   assertMatch(m.subject, /^OMSAZE: رسالة جديدة بخصوص طلبكم SRQ-261201-ABCDE \| OMSAZE: new message/);
   assert(m.html.indexOf('dir="rtl"') < m.html.indexOf('dir="ltr"'), 'Arabic block first for an Arabic company');
   assert(!m.html.includes('<script>') && m.html.includes('&lt;script&gt;') && m.html.includes('شركة &lt;ب&gt;'), 'escaped');
-  assert(m.html.includes('https://dev.omsaze.com/services.html#company'));
+  assert(m.html.includes('https://dev.omsaze.com/services.html#svcApp'));
   const q = lifecycleMail('message_posted', { reference: 'SRQ-1', company: 'C', message: { kind: 'question', body: 'How many?' } }, 'en', SITE);
   assertMatch(q.subject, /^OMSAZE: a question about your request SRQ-1 \| /);
 });

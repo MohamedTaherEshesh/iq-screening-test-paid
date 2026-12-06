@@ -59,6 +59,7 @@ async function q2c(b) {
   switch (b.action) {
     case 'overview': return { available: true, ...(await one(`select public.q2c_admin_overview() r`)), audit: (await db.query(`select * from public.corporate_q2c_audit order by changed_at desc limit 40`).catch(() => ({ rows: [] }))).rows };
     case 'delivery': return one(`select public.q2c_delivery_overview() r`);
+    case 'srDashboard': return one(`select public.q2c_sr_dashboard() r`);   // OMS-MND-261201-28 (needs 202611300030 applied)
     case 'reconciliation': return { report: await one(`select public.q2c_reconciliation($1::date,$2::date) r`, [b.from, b.to]), overview: await one(`select public.q2c_reconciliation_overview() r`) };
     case 'collectionNote': return one(`select public.q2c_collection_note($1,$2,$3::date,$4) r`, [b.invoice_no, b.note, b.promised_date || null, BY]);
   }
@@ -118,7 +119,7 @@ const TREE = {
   erp: [['delivery', 'Delivery to ERP'], ['interface', 'External ERP interface']],
   corporate: [['companies', 'Companies']],
   finance: [['collections', 'Collections'], ['reconciliation', 'Reconciliation'], ['fx', 'Currency & CBE rates'], ['locks', 'Price locks']],
-  requests: [['all', 'All requests'], ['q2c', 'Quotation to cash']],
+  requests: [['all', 'All requests'], ['q2c', 'Quotation to cash'], ['lifecycle', 'Lifecycle & closure'], ['staff', 'Staff & response times']],
   settings: [['rules', 'Pricing rules'], ['delivery', 'Email & ERP delivery'], ['audit', 'Audit logs'], ['access', 'Access & language']]
 };
 await page.goto(A); await page.waitForSelector('#sectionNav a');
@@ -137,7 +138,7 @@ for (const [sec, subs] of Object.entries(TREE)) {
     n++;
   }
 }
-expect(n === 24 && errors.length === 0, `ADMIN-112 all ${n} sub-tabs open with their own heading and no JavaScript error` + (errors.length ? ': ' + errors.join(' | ') : ''));
+expect(n === 26 && errors.length === 0, `ADMIN-112 all ${n} sub-tabs open with their own heading and no JavaScript error` + (errors.length ? ': ' + errors.join(' | ') : ''));
 
 // existing functions are where the owner expects them
 await page.goto(A + '#assessment/pricing'); await page.waitForSelector('#priceCard'); await page.waitForSelector('#commerce [data-tab]');

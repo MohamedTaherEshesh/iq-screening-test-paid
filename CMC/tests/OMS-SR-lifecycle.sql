@@ -1,4 +1,4 @@
--- OMS-MND-261201-21..28 service request lifecycle (202611300030): database test. DISPOSABLE PostgreSQL only.
+-- OMS-MND-261201-21..28 service request lifecycle (202611300030): database test (122 checks). DISPOSABLE PostgreSQL only.
 -- Run after the chain + 010 + 012 + 020 + 021 + 022 + 030 (CMC/tests/OMS-DEV-PKG-SR-lifecycle.sh builds it).
 \set ON_ERROR_STOP 1
 create temp table if not exists ctx (k text primary key, v text);
@@ -360,10 +360,12 @@ begin
   assert (d ->> 'sla_response_breached')::int >= 1 and (d ->> 'unassigned')::int >= 1, '28-2 SLA breaches and unassigned requests counted';
   assert (select (w ->> 'open')::int from jsonb_array_elements(d -> 'workload') w where w ->> 'email' = 'amal@omsaze.test') >= 1, '28-3 workload per staff member';
   assert (d -> 'won' ->> 'USD') is not null and d ->> 'avg_days_to_close' is not null and (d -> 'invites' ->> 'completed')::int = 2, '28-4 won value, cycle time, invitations';
+  assert exists (select 1 from jsonb_array_elements(d -> 'requests') r where r ->> 'reference' = pg_temp.ctx('reqNoStaff') and (r ->> 'response_late')::boolean)
+     and (select r ->> 'stage' from jsonb_array_elements(d -> 'requests') r where r ->> 'reference' = b) = 'closed', '28-4b request list with stage and late flags';
   x := public.q2c_sr_detail(b);
   assert x ->> 'stage' = 'closed' and jsonb_array_length(x -> 'closures') = 3 and jsonb_array_length(x -> 'invites') = 5
      and (x -> 'delivery' ->> 'used')::int = 2 and x -> 'reconcile' ->> 'ok' = 'true', '28-5 request detail: closures, invitations, delivery, reconciliation';
-  raise notice 'PASS -28 dashboard and detail (5 checks)';
+  raise notice 'PASS -28 dashboard and detail (6 checks)';
 end $$;
 
 -- ---------------------------------------------------------------- security

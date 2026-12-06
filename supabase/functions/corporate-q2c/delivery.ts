@@ -95,7 +95,7 @@ export function lifecycleMail(kind: string, d: Record<string, any>, language: st
   const ref = esc(d.reference), co = esc(d.company);
   const note = d.note ? `<p style="background:#f6f3ea;padding:8px 10px;border-radius:6px">${esc(d.note)}</p>` : '';
   const msg = d.message?.body ? `<blockquote style="border-left:3px solid #d7b56d;margin:8px 0;padding:6px 10px;white-space:pre-wrap">${esc(d.message.body)}</blockquote>` : '';
-  const portal = `${site}/services.html#company`;
+  const portal = `${site}/services.html#svcApp`;
   let en = '', ar = '', subject = '', subjectAr = '', sign = 'OMSAZE Customer Service Team<br>فريق خدمة عملاء OMSAZE';
   if (kind === 'message_posted') {
     const q = d.message?.kind === 'question';

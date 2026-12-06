@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # OMS-MND-261201-21..28 service request lifecycle (202611300030): full local test on a DISPOSABLE PostgreSQL 16 (never omsaze-staging).
 # Builds the chain + 010 + 012 + 020 + 021 + 022 (via OMS-DEV-PKG-083-095-098.sh, KEEP_DB), then:
-#   1. database test CMC/tests/OMS-SR-lifecycle.sql (121 checks), then the Deno email tests on that database (tests/q2c-lifecycle.test.ts)
+#   1. database test CMC/tests/OMS-SR-lifecycle.sql (122 checks), then the Deno email tests on that database (tests/q2c-lifecycle.test.ts)
 #   2. regression: the 083/095 and 098 tests and the Q2C delivery test with 030 applied
 #   3. concurrency CC1-CC4 in separate sessions
 #   4. rollback: refused while an assessment is in progress, then schema identical to before 030, then 030 applies again
