@@ -15,8 +15,8 @@ import { Bad, counterInput, id, invoiceNo, PO_MAX_BYTES, poFields, quoteInput, q
 import { money, q2cPdf } from './q2c-pdf.ts';
 import { deliverErp, Deps, sendDocumentEmails, Settings } from './delivery.ts';
 import { callbackEvent, corporatePaymobConfig, createInvoiceIntention } from './paymob.ts';
+import { originAllowed } from './_shared/admin-origins.ts'; // OMS-MND-261201-61
 
-const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const PO_BUCKET = 'corporate-po';
 const isoDate = (v: unknown, field: string) => {
   const t = String(v ?? '');
@@ -45,7 +45,7 @@ export function friendly(m: string): string {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin') ?? '';
-  const browser = ALLOWED_ORIGINS.has(origin);
+  const browser = originAllowed(origin);
   const cors: Record<string, string> = browser ? {
     'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, OPTIONS',
     'access-control-allow-headers': 'content-type,x-omsaze-admin-token,x-omsaze-company-token', 'access-control-max-age': '600',

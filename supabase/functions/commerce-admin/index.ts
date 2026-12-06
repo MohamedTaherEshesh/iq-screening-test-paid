@@ -8,8 +8,8 @@ import { resolveVerificationSecret, verificationHash } from './_shared/email-ver
 import { ADMIN_EMAIL, TOKEN_SCOPE } from './_shared/admin-identity.ts';
 import { parsePrice, parsePromotion, parseRate, parseScope, POLICY_KEYS } from './validate.ts';
 import { CBE_URL, fetchCbe, parseCbe, plausible, fetchMirror, crossCheckGap } from './cbe.ts';
+import { originAllowed } from './_shared/admin-origins.ts'; // OMS-MND-261201-61
 
-const ALLOWED_ORIGINS = new Set(['https://dev.omsaze.com', 'https://preview.omsaze.com']);
 const unb64 = (s: string) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
 
 async function tokenOk(raw: string | null, secret: string): Promise<boolean> {
@@ -32,7 +32,7 @@ export function friendly(m: string): string {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin') ?? '';
-  const allowed = ALLOWED_ORIGINS.has(origin);
+  const allowed = originAllowed(origin);
   const cors: Record<string, string> = allowed ? {
     'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, OPTIONS',
     'access-control-allow-headers': 'content-type,x-omsaze-admin-token', 'access-control-max-age': '600',

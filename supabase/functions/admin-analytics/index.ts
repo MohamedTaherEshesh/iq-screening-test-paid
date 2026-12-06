@@ -20,18 +20,13 @@
 import { stagingDb, requireStaging, timingSafeEqual } from './_shared/staging-db.ts';
 import { resolveVerificationSecret, verificationHash } from './_shared/email-verification.ts';
 import { sendAdminCode, sendCompanyMail, type CompanyMailKind } from './_shared/admin-mail.ts';
+import { originAllowed } from './_shared/admin-origins.ts'; // OMS-MND-261201-61
 
 const ADMIN_EMAIL = 'mohamedtahereshesh@gmail.com';
 const TOKEN_SCOPE = 'omsaze-admin-analytics';
 const TOKEN_TTL_SECONDS = 30 * 60;
 const CODE_TTL_SECONDS = 10 * 60;
 const MAX_ROWS = 5000;
-const ALLOWED_ORIGINS = new Set([
-  'https://dev.omsaze.com',
-  'https://preview.omsaze.com',
-  'https://omsaze.com',
-  'https://www.omsaze.com',
-]);
 
 const b64 = (s: string) => btoa(s).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const unb64 = (s: string) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
@@ -90,6 +85,31 @@ async function emailsById(sb: ReturnType<typeof stagingDb>, ids: Set<string>): P
     if (data.users.length < 1000) break;
   }
   return out;
+}
+
+// OMS-MND-261201-61: question bank size and quality per assessment. Counts only: never question text or answers.
+// Read in pages of 1000 (the API row cap) so large banks are counted in full.
+async function questionBankStats(sb: ReturnType<typeof stagingDb>) {
+  const byExam = new Map<string, any>();
+  const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
+  let total = 0;
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await sb.from('question_bank').select('exam_tags,status,difficulty,domain,english_only,updated_at').range(from, from + 999);
+    if (error) return { available: false, exams: [], total: 0 };
+    for (const q of data ?? []) {
+      total++;
+      const tags: string[] = Array.isArray(q.exam_tags) && q.exam_tags.length ? q.exam_tags : ['(no exam)'];
+      for (const t of tags) {
+        const e = byExam.get(t) ?? { exam: t, total: 0, status: {}, difficulty: {}, domain: {}, bilingual: 0, englishOnly: 0, lastUpdated: null };
+        e.total++; bump(e.status, q.status ?? 'unknown'); bump(e.difficulty, q.difficulty ?? 'unknown'); bump(e.domain, q.domain ?? 'unknown');
+        if (q.english_only) e.englishOnly++; else e.bilingual++;
+        if (q.updated_at && (!e.lastUpdated || q.updated_at > e.lastUpdated)) e.lastUpdated = q.updated_at;
+        byExam.set(t, e);
+      }
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return { available: true, exams: [...byExam.values()], total };
 }
 
 async function loadData(sb: ReturnType<typeof stagingDb>) {
@@ -162,7 +182,9 @@ async function loadData(sb: ReturnType<typeof stagingDb>) {
     payment: payByTest.get(r.session_id)?.state ?? null,
   }));
 
+  const questionBank = await questionBankStats(sb).catch(() => ({ available: false, exams: [], total: 0 }));
   return {
+    questionBank,
     payments, exams, results: resultRows, resultsAvailable: !results.error,
     prices: (prices.data ?? []).map((p: any) => ({ id: p.id, variable: p.variable_name, exam: p.exam_tag, currency: p.currency, usd: p.amount_cents / 100, from: p.valid_from, to: p.valid_to, by: p.changed_by, note: p.note })),
     pricesAvailable: !prices.error,
@@ -196,7 +218,7 @@ async function loadData(sb: ReturnType<typeof stagingDb>) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin') ?? '';
-  const allowed = ALLOWED_ORIGINS.has(origin);
+  const allowed = originAllowed(origin);
   const cors: Record<string, string> = allowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
