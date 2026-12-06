@@ -84,7 +84,13 @@ Deno.serve(async (req) => {
         .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
         .eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (error) return reply({error:'Could not read payment status'}, 503);
-      return reply({payment: data ?? null}, 200);
+      // OMS-DEF-261130-PAY-01: attempts left (column exists once 202612010001 is applied).
+      let attemptsLeft: number|null = null;
+      if (data) {
+        const { data: fa } = await db.from('exam_payments').select('failed_attempts').eq('id', data.id).maybeSingle();
+        if (fa && Number.isInteger(fa.failed_attempts)) attemptsLeft = Math.max(0, 3 - (fa.failed_attempts as number));
+      }
+      return reply({payment: data ? {...data, attempts_left: attemptsLeft} : null}, 200);
     }
 
     if (b.action === 'create') {
@@ -110,16 +116,24 @@ Deno.serve(async (req) => {
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
       if (reserveError && /Refresh the quote|quote expired/i.test(String(reserveError.message))) return reply({error:'The price was updated. Please confirm the new price.', code:'PRICE_CHANGED'}, 409);
       if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
-      if (reserved.existing && quote.amountCents !== undefined && (reserved.amount_cents !== quote.amountCents)) {
+      if (reserved.existing && !['failed','voided'].includes(reserved.state) && quote.amountCents !== undefined && (reserved.amount_cents !== quote.amountCents)) {
         return reply({error:'This order has a different locked conversion. Refresh the quote to confirm the current price.', code:'LOCKED_PRICE'}, 409);
       }
+      let paymobRef = String(reserved.id);   // Paymob special_reference must be new for every checkout
       if (reserved.existing) {
         if (reserved.state === 'paid') return reply({id: reserved.id, state: 'paid'}, 200);
         if (reserved.state === 'ready' && reserved.checkout_url) return reply({id: reserved.id, checkoutUrl: reserved.checkout_url, mode:'sandbox'}, 200);
-        return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
+        // OMS-DEF-261130-PAY-01: after a failed payment the candidate may start a new checkout (three attempts in all).
+        if (reserved.state !== 'failed' && reserved.state !== 'voided') return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
+        const { data: reopened, error: reopenError } = await db.rpc('reopen_exam_payment', {p_test_id: b.testId, p_candidate: candidateId});
+        if (reopenError) return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
+        if (reopened?.result === 'paid') return reply({id: reserved.id, state: 'paid'}, 200);
+        if (reopened?.result === 'exhausted') return reply({id: reserved.id, state: 'failed', code:'ATTEMPTS_EXHAUSTED', error:'Payment failed three times. Please contact OMSAZE support to complete your payment.'}, 409);
+        if (reopened?.result !== 'reopened') return reply({id: reserved.id, state: reopened?.state ?? reserved.state, error:'A payment is already in progress. Check its status.'}, 409);
+        paymobRef = `${reserved.id}-r${Date.now()}`;
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/', reserved.usd_cents || undefined);
+        const intention = await createPaymentTestIntention(paymobRef, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/', reserved.usd_cents || undefined);
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);

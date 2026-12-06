@@ -21,7 +21,12 @@ async function giveBack(db: Db, paymentId: string, err: string) {
 }
 async function sendReportIfNewlyPaid(db: Db, orderId: number) {
   const { data: p } = await db.from('exam_payments').select('id').eq('paymob_order_id', orderId).maybeSingle();
-  if (p?.id) await sendReport(db, String(p.id));
+  let id = p?.id as string|undefined;
+  if (!id) {   // OMS-DEF-261130-PAY-01: paid on an earlier checkout of the same payment
+    const { data: o } = await db.from('exam_payment_orders').select('payment_id').eq('paymob_order_id', orderId).maybeSingle();
+    id = o?.payment_id as string|undefined;
+  }
+  if (id) await sendReport(db, String(id));
 }
 async function retryDueReports(db: Db) {
   const { data, error } = await db.rpc('report_email_due', {p_limit: 3});
@@ -89,6 +94,8 @@ Deno.serve(async req=>{
   const {data:state,error}=await db.rpc('record_exam_payment_event',{p_txn:event.transaction,p_order:event.order,p_integration:config.integration,p_amount:event.amount,p_currency:'EGP',p_outcome:event.outcome});
   if(error)return reply({error:'Could not record callback'},503);
   if(state==='invalid'||state==='conflict')return reply({error:'Conflicting callback'},409);
+  // OMS-DEF-261130-PAY-01: a second successful charge for an already paid exam is kept for refund, not dropped.
+  if(state==='duplicate'){console.error('DUPLICATE PAYMENT needs refund: order',event.order,'transaction',event.transaction);return reply({ok:true,state})}
   if(state==='paid') await sendReportIfNewlyPaid(db, event.order);
   await retryDueReports(db);
   return reply({ok:true,state});
