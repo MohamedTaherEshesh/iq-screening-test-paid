@@ -3,12 +3,12 @@
 // which stays a standalone plumbing exercise that never unlocks anything.
 import {requireVerifiedSession, EmailVerificationRequired} from './_shared/payment-session-gate.ts';
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
-import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
-import {paymentTestConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
-import {currentSignedPrice, verifyPriceQuote, currentExamPrice, PriceChanged, DEFAULT_EXAM_TAG} from './_shared/usd-egp-price.ts';
-import {certificateVerification} from './_shared/certificate-verify.ts';
+import {isAllowedAssessmentOrigin} from './_shared/staging-origins.ts';
+import {paymentTestConfig, paymentReturnConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
+import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
-import {certificatePdfBytes} from './_shared/certificate.ts';
+import {certificateVerification} from './_shared/certificate-verify.ts';
+import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
@@ -21,7 +21,7 @@ function json(body: unknown, status: number, cors: Record<string,string>) {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
-  const originAllowed = isKnownStagingOrigin(origin);
+  const originAllowed = isAllowedAssessmentOrigin(origin);
   const cors: Record<string,string> = originAllowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
@@ -52,16 +52,8 @@ Deno.serve(async (req) => {
 
     const db = stagingDb();
 
-    // Exam of a finished session owned by this candidate (OMS-MND-261126-06: each exam has its own price).
-    const examTagOf = async (testId: unknown): Promise<string|null> => {
-      if (!isUuid(testId)) return null;
-      const { data } = await db.from('university_challenge_sessions').select('exam_tag').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
-      return (data?.exam_tag as string) || null;
-    };
-
     if (b.action === 'quote') {
-      const examTag = (await examTagOf(b.testId)) ?? DEFAULT_EXAM_TAG;
-      try { return reply({price: await currentSignedPrice(db, examTag)}, 200); }
+      try { return reply({price: await currentSignedPrice(db)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
     }
 
@@ -78,14 +70,8 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const config = paymentTestConfig();
       if (!config.enabled || !config.configured) return reply({error:'Payment is not configured. No checkout was created.', code:'SANDBOX_NOT_CONFIGURED'}, 503);
-      const examTag = await examTagOf(b.testId);
-      if (!examTag) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
-      let quote;
-      try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret(), await currentExamPrice(db, examTag), examTag); }
-      catch (e) {
-        if (e instanceof PriceChanged) return reply({error: e.message, code:'PRICE_CHANGED'}, 409);
-        return reply({error:'Refresh the conversion quote and try again.', code:'QUOTE_REFRESH_REQUIRED'}, 409);
-      }
+      let quote; try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret()); }
+      catch { return reply({error:'Refresh the conversion quote and try again.', code:'QUOTE_REFRESH_REQUIRED'}, 409); }
 
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
       if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
@@ -98,7 +84,7 @@ Deno.serve(async (req) => {
         return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, config, reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);
@@ -112,18 +98,23 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes,settings_version,candidate_name_ar').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
       const correct = Number(r.correct);
-      const total = 70;
+      const total = (session.answer_key as number[] | null)?.length ||
+        (session.item_codes as string[] | null)?.length || Number(r.total) || 70;
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
+      if (!certificateEligible(correct, total, await sessionPassMark(db, session))) {
+        return reply({error: lang === 'ar' ? 'درجتك أقل من حد النجاح المطلوب لشهادة الإتمام.' : 'Your score is below the pass mark for a completion certificate.', code: 'BELOW_PASS_MARK'}, 409);
+      }
       let bytes: Uint8Array;
       try {
-        const v = await certificateVerification(db, b.testId as string, session);
-        bytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
+        const verification = await certificateVerification(db, String(b.testId), session);
+        bytes = await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       const filename = `OMSAZE-${safeFileName(name)}-${isoDateUtc()}-Certificate.pdf`;
       return new Response(bytes, {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
@@ -134,7 +125,7 @@ Deno.serve(async (req) => {
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
-        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag')
+        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar')
         .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
@@ -149,16 +140,19 @@ Deno.serve(async (req) => {
       const skipped = total - attempted;
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
-      let certBytes: Uint8Array;
+      const verification = await certificateVerification(db, String(b.testId), session);
+      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
+      let certBytes: Uint8Array | null = null;
       try {
-        const v = await certificateVerification(db, b.testId as string, session);
-        certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
+        if (eligible) certBytes = await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
         await deliverReportMail({
           email, name, runId: String(b.testId), correct, total, attempted, skipped,
           submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
           domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+          verifyCode: verification.code, verifyUrl: verification.url,
         });
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');

@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OMSAZE Question-Bank Readiness</title>
+<style>
+:root { --bg:#0f1420; --card:#1a2233; --line:#2a3550; --fg:#e8ecf4; --mut:#9aa7bf; --warn:#e0a34a; --bad:#d64545; }
+* { box-sizing:border-box; }
+html, body { max-width:100%; overflow-x:hidden; overflow-x:clip; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+.wrap { max-width:1100px; margin:0 auto; padding:16px 13px 48px; min-width:0; }
+header.top { border-bottom:1px solid var(--line); padding-bottom:13px; margin-bottom:6px; }
+.toprow { display:flex; align-items:flex-start; justify-content:space-between; gap:11px; flex-wrap:wrap; }
+h1 { font-size:19px; margin:0 0 6px; line-height:1.3; overflow-wrap:break-word; }
+#langBtn { background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:6px 11px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; flex:none; }
+#langBtn:hover { border-color:var(--mut); }
+.note { color:var(--warn); font-size:13px; margin:4px 0; overflow-wrap:break-word; }
+.date { color:var(--mut); font-size:13px; overflow-wrap:break-word; }
+.devtag { display:inline-block; margin-top:6px; font-size:11px; color:var(--mut); border:1px solid var(--line); border-radius:999px; padding:3px 9px; }
+section { margin-top:26px; }
+h2 { font-size:18px; margin:0 0 9px; overflow-wrap:break-word; }
+h2 .sub { color:var(--mut); font-weight:400; font-size:13px; }
+.honesty { padding:13px 15px; background:#221a11; border:1px solid #6b4b35; border-radius:11px; }
+.honesty ul { margin:8px 0 0; padding-inline-start:19px; }
+.honesty li { margin:6px 0; font-size:13px; overflow-wrap:break-word; }
+.src-note { margin-top:9px; margin-bottom:0; font-size:11px; color:var(--mut); overflow-wrap:anywhere; }
+.tabwrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:11px; }
+table { border-collapse:collapse; width:100%; min-width:940px; background:var(--card); }
+th, td { padding:9px 11px; text-align:start; border-bottom:1px solid var(--line); font-size:13px; }
+th { color:var(--mut); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
+td.n { text-align:end; font-variant-numeric:tabular-nums; }
+td.na { color:var(--mut); }
+tr.tot td { font-weight:700; background:#222c42; }
+.cards { display:none; }
+.grand { margin-top:26px; padding:13px 18px; background:var(--card); border:1px solid var(--line); border-radius:11px; font-size:15px; line-height:1.6; overflow-wrap:break-word; }
+.grand b { font-size:19px; }
+.foot { color:var(--mut); font-size:11px; margin-top:18px; overflow-wrap:break-word; }
+.summary { padding:13px 15px; background:var(--card); border-radius:11px; }
+.compact { font-size:13px; overflow-wrap:break-word; }
+.mut { color:var(--mut); }
+.mapping { padding:13px 15px; background:#211e2a; border:1px solid #6b4b35; border-radius:11px; }
+.mapdec { padding:13px 15px; background:var(--card); border:1px solid var(--line); border-inline-start:3px solid var(--warn); border-radius:11px; }
+.mapdec h2 { font-size:16px; }
+.mapdec p { margin:8px 0 0; font-size:13px; overflow-wrap:break-word; }
+.mapping li { margin:9px 0; overflow-wrap:anywhere; }
+.mapping ul { padding-inline-start:19px; }
+.lat { direction:ltr; unicode-bidi:isolate; }
+.num { font-variant-numeric:tabular-nums; }
+.err { color:var(--bad); font-size:13px; margin-top:16px; overflow-wrap:break-word; }
+
+/* Phone: two-line block list, no horizontal scroll */
+@media (max-width:620px) {
+  body { font-size:13px; }
+  h1 { font-size:18px; }
+  h2 { font-size:16px; }
+  .wrap { padding:13px 11px 40px; }
+  .tabwrap { display:none; }
+  .cards { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:11px;
+           padding:9px 11px; margin-bottom:7px; overflow-wrap:anywhere; }
+  .card .rname { font-size:13px; font-weight:600; line-height:1.25; }
+  .card .rnum { margin-top:3px; font-size:11px; line-height:1.5;
+                 font-variant-numeric:tabular-nums; }
+  .card .l1, .card .l2 { display:flex; flex-wrap:wrap; }
+  .card .l2 { color:#c3cde0; }
+  .card .seg { white-space:nowrap; }
+  .card .seg + .seg::before { content:"\00b7"; color:var(--mut); margin:0 5px; }
+  .card .rmeta { margin-top:3px; font-size:11px; color:var(--mut); line-height:1.35; }
+  .card.tot { background:#222c42; border-color:#3a4a70; }
+  .card.tot .rname { font-size:15px; }
+  .card.tot .rnum { font-size:11px; font-weight:600; }
+  .grand { font-size:13px; padding:13px 15px; }
+  .grand b { font-size:18px; }
+}
+
+  /* Dec 7 2026 (owner: footer on bank-readiness.html and verify.html). Same
+     links, address and copyright as the site footer, drawn in this page's own
+     dark palette because this page does not load the site stylesheet. */
+  .page-footer { border-top:1px solid var(--line); margin-top:34px; padding:20px 0 8px; }
+  .pf-wrap { max-width:1100px; margin:0 auto; padding:0 13px; }
+  .pf-line, .pf-legal { margin:0 0 8px; color:var(--mut); font-size:13px; }
+  .pf-links { display:flex; flex-wrap:wrap; gap:14px; margin:0 0 10px; }
+  .pf-links a { color:var(--fg); text-decoration:none; font-size:13px; border-bottom:1px solid var(--line); }
+  .pf-links a:hover, .pf-links a:focus-visible { border-bottom-color:var(--fg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="toprow">
+      <h1 id="pageTitle">OMSAZE Question-Bank Readiness</h1>
+      <button id="langBtn" type="button" aria-label="Switch to Arabic">العربية</button>
+    </div>
+    <div class="date" id="genDate"></div>
+    <div><span class="devtag" id="devTag">Development inventory</span></div>
+    <p class="note" id="headlineNote"></p>
+    <noscript><p class="note">This page loads its figures from data/bank-readiness.json. Enable JavaScript to view them. / هذه الصفحة تحمّل أرقامها من data/bank-readiness.json. فعّل JavaScript لعرضها.</p></noscript>
+  </header>
+
+  <section class="honesty" id="honestyBox" aria-labelledby="honestyTitle">
+    <h2 id="honestyTitle"></h2>
+    <ul id="honestyList"></ul>
+    <p class="src-note"><span id="srcNoteLabel"></span> <span class="lat" id="sourceNote"></span></p>
+  </section>
+
+  <section class="mapdec" id="mappingDecision" aria-labelledby="mapDecTitle" hidden>
+    <h2 id="mapDecTitle"></h2>
+    <p class="compact" id="mapDecText"></p>
+  </section>
+
+  <div id="exams"></div>
+
+  <div class="grand" id="grand"></div>
+
+  <section class="summary" id="meanings"></section>
+
+  <section class="mapping" id="unmapped"></section>
+
+  <div class="foot" id="foot"></div>
+  <p class="err" id="loadError" hidden></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DATA_URL = 'data/bank-readiness.json';
+
+  var I18N = {
+    en: {
+      pfAddr: 'OMSAZE Consulting · Zaha Park Mall, 8th Floor, New Administrative Capital, Egypt',
+      pfPrivacy: 'Privacy and cookies', pfTerms: 'Terms', pfRefunds: 'Refunds', pfContact: 'Contact', pfAdmin: 'Admin',
+      pfRights: '© 2026 OMSAZE Consulting. All rights reserved.',
+      docTitle: 'OMSAZE Question-Bank Readiness',
+      switchLang: 'Switch to Arabic',
+      generated: 'Generated',
+      devInventory: 'Development inventory',
+      humanReview: 'Human review',
+      nativeReview: 'Native-language review',
+      honestyTitle: 'Inventory is not validated readiness',
+      hon1: '\u201CReady\u201D means inventory only \u2014 items counted in the bank, not items proven ready.',
+      hon2: 'Machine-checked counts only new variants rechecked under stricter gates. Earlier baseline records were not re-certified.',
+      hon3: 'Human review: {hr} \u00B7 Native-language review: {nlr} \u2014 neither has happened yet.',
+      hon4: 'Families needed is not yet determined: quality and diversity needs have not been validated. Closing the numerical gap does not by itself mean no further families are needed.',
+      hon5: 'Inventory is filled with related machine-checked template-family variants, not independent reviewed items.',
+      srcNoteLabel: 'Source note (from the data file):',
+      uniTier: 'University tier',
+      colArea: 'Area',
+      colInventory: 'Inventory',
+      colTarget: 'Target',
+      colGap: 'Gap',
+      colEn: 'EN',
+      colAr: 'AR',
+      colMachine: 'Machine-checked',
+      colBaseline: 'Baseline not re-certified',
+      colHuman: 'Human review',
+      colNative: 'Native review',
+      colFamilies: 'Families represented',
+      colFamNeeded: 'Families needed',
+      totalSuffix: 'total',
+      totalPrefix: '',
+      grandTitle: 'Grand total',
+      inventoryWord: 'inventory',
+      targetWord: 'target',
+      gapWord: 'gap',
+      machineWord: 'Machine-checked',
+      baselineWord: 'Baseline not re-certified',
+      notDetermined: 'Not yet determined',
+      meanTitle: 'What the counts mean',
+      meanP1: 'Machine checks cover {mc} new variants: formal answer verification, distinct options, numeric consistency, bilingual text presence, and no repeated normalised stems or unordered answer sets against the earlier mapped inventory and within each new exam batch. These are not checks of natural Arabic, construct validity, semantic near-duplicates, or calibrated difficulty.',
+      meanP2: 'The earlier {base} mapped records are included in inventory but were not re-certified by this stricter run. No record has human or native-language review. Difficulty remains a design estimate; empirical calibration is zero. Family counts show representation, not adequacy of construct coverage. Further family diversity and quality review are still needed even when the numerical gap is zero.',
+      unmappedTitle: 'Unmapped UCS-U items',
+      unmappedIntro: 'Excluded from all totals.',
+      unmappedProposed: 'Proposed areas only:',
+      unmappedOpen: 'Blueprint-owner approval and construct-fit review remain open. Original items unchanged.',
+      mappingTitle: 'UCS-U mapping approved',
+      mappingAreas: 'Approved areas:',
+      mapDecTitle: 'Mapping decision',
+      mapDecText: 'Approved on {date}: the 20 formerly unmapped UCS-U items are mapped (5 Critical thinking, 15 Information processing). Mapping approval is not item quality approval.',
+      mappingDecisionLabel: 'Decision (from the data file):',
+      mappingAreaApproved: 'Approved area:',
+      umOriginal: 'Original:',
+      umProposed: 'Proposed:',
+      umNotApplied: 'proposal only \u2014 not applied',
+      umReview: 'Review needed:',
+      umNotCounted: 'Not counted toward target',
+      foot: 'Development only. No production changes.',
+      loadError: 'Could not load the data file (data/bank-readiness.json). Check the file is deployed alongside this page.',
+      loading: 'Loading\u2026'
+    },
+    ar: {
+      pfAddr: 'OMSAZE للاستشارات · زها بارك مول، الدور الثامن، العاصمة الإدارية الجديدة، مصر',
+      pfPrivacy: 'الخصوصية وملفات تعريف الارتباط', pfTerms: 'الشروط', pfRefunds: 'المبالغ المستردة', pfContact: 'اتصل بنا', pfAdmin: 'الإدارة',
+      pfRights: '© 2026 OMSAZE للاستشارات. جميع الحقوق محفوظة.',
+      docTitle: '\u062C\u0627\u0647\u0632\u064A\u0629 \u0628\u0646\u0643 \u0623\u0633\u0626\u0644\u0629 OMSAZE',
+      switchLang: '\u0627\u0644\u062A\u0628\u062F\u064A\u0644 \u0625\u0644\u0649 \u0627\u0644\u0625\u0646\u062C\u0644\u064A\u0632\u064A\u0629',
+      generated: '\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0625\u0646\u0634\u0627\u0621',
+      devInventory: '\u062C\u0631\u062F \u062A\u0637\u0648\u064A\u0631\u064A',
+      humanReview: '\u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629',
+      nativeReview: '\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0644\u063A\u0629 \u0627\u0644\u0623\u0645',
+      honestyTitle: '\u0627\u0644\u062C\u0631\u062F \u0644\u064A\u0633 \u062C\u0627\u0647\u0632\u064A\u0629 \u0645\u064F\u062A\u062D\u0642\u064E\u0651\u0642\u064B\u0627 \u0645\u0646\u0647\u0627',
+      hon1: '\u00AB\u062C\u0627\u0647\u0632\u00BB \u062A\u0639\u0646\u064A \u0627\u0644\u062C\u0631\u062F \u0641\u0642\u0637 \u2014 \u0639\u0646\u0627\u0635\u0631 \u0645\u0639\u062F\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0628\u0646\u0643\u060C \u0644\u0627 \u0639\u0646\u0627\u0635\u0631 \u062B\u0628\u062A\u062A \u062C\u0627\u0647\u0632\u064A\u062A\u0647\u0627.',
+      hon2: '\u0627\u0644\u0641\u062D\u0635 \u0627\u0644\u0622\u0644\u064A \u064A\u0634\u0645\u0644 \u0641\u0642\u0637 \u0627\u0644\u0645\u062A\u063A\u064A\u0631\u0627\u062A \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u0627\u0644\u062A\u064A \u0623\u064F\u0639\u064A\u062F \u0641\u062D\u0635\u0647\u0627 \u0648\u0641\u0642 \u0636\u0648\u0627\u0628\u0637 \u0623\u0634\u062F\u0651\u061B \u0623\u0645\u0627 \u0633\u062C\u0644\u0627\u062A \u0627\u0644\u0623\u0633\u0627\u0633 \u0627\u0644\u0633\u0627\u0628\u0642\u0629 \u0641\u0644\u0645 \u064A\u064F\u0639\u064E\u062F \u0627\u0639\u062A\u0645\u0627\u062F\u0647\u0627.',
+      hon3: '\u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629: {hr} \u00B7 \u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0644\u063A\u0629 \u0627\u0644\u0623\u0645: {nlr} \u2014 \u0648\u0644\u0645 \u062A\u062D\u062F\u062B \u0623\u064A\u064C\u0651 \u0645\u0646\u0647\u0645\u0627 \u0628\u0639\u062F.',
+      hon4: '\u0639\u062F\u062F \u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0644\u0645 \u064A\u064F\u062D\u062F\u064E\u0651\u062F \u0628\u0639\u062F: \u0641\u0627\u062D\u062A\u064A\u0627\u062C\u0627\u062A \u0627\u0644\u062C\u0648\u062F\u0629 \u0648\u0627\u0644\u062A\u0646\u0648\u0651\u0639 \u0644\u0645 \u062A\u064F\u062A\u062D\u0642\u064E\u0651\u0642 \u0628\u0639\u062F\u060C \u0648\u0633\u062F\u064F\u0651 \u0627\u0644\u0641\u062C\u0648\u0629 \u0627\u0644\u0639\u062F\u062F\u064A\u0629 \u0648\u062D\u062F\u0647 \u0644\u0627 \u064A\u0639\u0646\u064A \u0639\u062F\u0645 \u0627\u0644\u062D\u0627\u062C\u0629 \u0625\u0644\u0649 \u0639\u0627\u0626\u0644\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629.',
+      hon5: '\u0627\u0644\u062C\u0631\u062F \u0645\u0645\u0644\u0648\u0621 \u0628\u0645\u062A\u063A\u064A\u0631\u0627\u062A \u0645\u062A\u0631\u0627\u0628\u0637\u0629 \u0645\u0641\u062D\u0648\u0635\u0629 \u0622\u0644\u064A\u064B\u0627 \u0645\u0646 \u0639\u0627\u0626\u0644\u0627\u062A \u0642\u0648\u0627\u0644\u0628\u060C \u0644\u0627 \u0628\u0639\u0646\u0627\u0635\u0631 \u0645\u0633\u062A\u0642\u0644\u0629 \u0645\u064F\u0631\u0627\u062C\u064E\u0639\u0629.',
+      srcNoteLabel: '\u0645\u0644\u0627\u062D\u0638\u0629 \u0627\u0644\u0645\u0635\u062F\u0631 (\u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A):',
+      uniTier: '\u0627\u0644\u0645\u0633\u062A\u0648\u0649 \u0627\u0644\u062C\u0627\u0645\u0639\u064A',
+      colArea: '\u0627\u0644\u0645\u062C\u0627\u0644',
+      colInventory: '\u0627\u0644\u062C\u0631\u062F',
+      colTarget: '\u0627\u0644\u0647\u062F\u0641',
+      colGap: '\u0627\u0644\u0641\u062C\u0648\u0629',
+      colEn: '\u0627\u0644\u0625\u0646\u062C\u0644\u064A\u0632\u064A\u0629',
+      colAr: '\u0627\u0644\u0639\u0631\u0628\u064A\u0629',
+      colMachine: '\u0641\u064F\u062D\u0635 \u0622\u0644\u064A\u064B\u0627',
+      colBaseline: '\u062e\u0637 \u0627\u0644\u0623\u0633\u0627\u0633 \u063a\u064a\u0631 \u0645\u064f\u0639\u0627\u062f \u0627\u0639\u062a\u0645\u0627\u062f\u0647',
+      colHuman: '\u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629',
+      colNative: '\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0644\u063A\u0629 \u0627\u0644\u0623\u0645',
+      colFamilies: '\u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062A \u0627\u0644\u0645\u0645\u062B\u064E\u0651\u0644\u0629',
+      colFamNeeded: '\u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629',
+      totalSuffix: '',
+      totalPrefix: '\u0625\u062C\u0645\u0627\u0644\u064A',
+      grandTitle: '\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0639\u0627\u0645',
+      inventoryWord: '\u0645\u0646 \u0627\u0644\u062C\u0631\u062F',
+      targetWord: '\u0645\u0633\u062A\u0647\u062F\u0641\u0629',
+      gapWord: '\u0627\u0644\u0641\u062C\u0648\u0629',
+      machineWord: '\u0641\u064F\u062D\u0635 \u0622\u0644\u064A\u064B\u0627',
+      baselineWord: '\u062e\u0637 \u0627\u0644\u0623\u0633\u0627\u0633 \u063a\u064a\u0631 \u0645\u064f\u0639\u0627\u062f \u0627\u0639\u062a\u0645\u0627\u062f\u0647',
+      notDetermined: '\u0644\u0645 \u062A\u064F\u062D\u062F\u064E\u0651\u062F \u0628\u0639\u062F',
+      meanTitle: '\u0645\u0627\u0630\u0627 \u062A\u0639\u0646\u064A \u0627\u0644\u0623\u0639\u062F\u0627\u062F',
+      meanP1: '\u064A\u0634\u0645\u0644 \u0627\u0644\u0641\u062D\u0635 \u0627\u0644\u0622\u0644\u064A {mc} \u0645\u062A\u063A\u064A\u0631\u064B\u0627 \u062C\u062F\u064A\u062F\u064B\u0627: \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0634\u0643\u0644\u064A \u0645\u0646 \u0627\u0644\u0625\u062C\u0627\u0628\u0629\u060C \u0648\u062A\u0645\u064A\u064F\u0651\u0632 \u0627\u0644\u062E\u064A\u0627\u0631\u0627\u062A\u060C \u0648\u0627\u062A\u0633\u0627\u0642 \u0627\u0644\u0623\u0639\u062F\u0627\u062F\u060C \u0648\u0648\u062C\u0648\u062F \u0627\u0644\u0646\u0635 \u062B\u0646\u0627\u0626\u064A \u0627\u0644\u0644\u063A\u0629\u060C \u0648\u0639\u062f\u0645 \u062a\u0643\u0631\u0627\u0631 \u0646\u0635\u0648\u0635 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0628\u0639\u062f \u0627\u0644\u062a\u0637\u0628\u064a\u0639 \u0623\u0648 \u0645\u062c\u0645\u0648\u0639\u0627\u062a \u0627\u0644\u0625\u062c\u0627\u0628\u0627\u062a \u063a\u064a\u0631 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 \u0645\u0642\u0627\u0631\u0646\u0629\u064b \u0628\u0627\u0644\u062c\u0631\u062f \u0627\u0644\u0633\u0627\u0628\u0642 \u0627\u0644\u0645\u0631\u0628\u0648\u0637 \u0648\u062F\u0627\u062E\u0644 \u0643\u0644 \u062F\u0641\u0639\u0629 \u0627\u062E\u062A\u0628\u0627\u0631 \u062C\u062F\u064A\u062F\u0629. \u0648\u0647\u0630\u0647 \u0644\u064A\u0633\u062A \u0641\u062D\u0648\u0635\u0627\u062A \u0644\u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u0639\u0631\u0628\u064A\u0629 \u0627\u0644\u0637\u0628\u064A\u0639\u064A\u0629\u060C \u0623\u0648 \u0644\u0635\u062F\u0642 \u0627\u0644\u0628\u0646\u064A\u0629\u060C \u0623\u0648 \u0644\u0623\u0634\u0628\u0627\u0647 \u0627\u0644\u0645\u0643\u0631\u0631\u0627\u062A \u0627\u0644\u062F\u0644\u0627\u0644\u064A\u0629\u060C \u0623\u0648 \u0644\u0635\u0639\u0648\u0628\u0629 \u0645\u0639\u0627\u064A\u064E\u0631\u0629.',
+      meanP2: '\u0623\u0645\u0627 \u0627\u0644\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0633\u0627\u0628\u0642\u0629 \u0627\u0644\u0645\u0631\u0628\u0648\u0637\u0629 \u0648\u0639\u062f\u062f\u0647\u0627 {base} \u0641\u0647\u064A \u0645\u0634\u0645\u0648\u0644\u0629 \u0641\u064A \u0627\u0644\u062C\u0631\u062F \u0644\u0643\u0646\u0647\u0627 \u0644\u0645 \u064A\u064F\u0639\u064E\u062F \u0627\u0639\u062A\u0645\u0627\u062F\u0647\u0627 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062C\u0648\u0644\u0629 \u0627\u0644\u0623\u0634\u062F\u0651. \u0648\u0644\u0627 \u064A\u0648\u062C\u062F \u0623\u064A \u0633\u062C\u0644 \u062E\u0636\u0639 \u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0628\u0634\u0631\u064A\u0629 \u0623\u0648 \u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0644\u063A\u062A\u0647 \u0627\u0644\u0623\u0645. \u0648\u062A\u0628\u0642\u0649 \u0627\u0644\u0635\u0639\u0648\u0628\u0629 \u062A\u0642\u062F\u064A\u0631\u064B\u0627 \u062A\u0635\u0645\u064A\u0645\u064A\u064B\u0627\u061B \u0641\u0627\u0644\u0645\u0639\u0627\u064A\u0631\u0629 \u0627\u0644\u062A\u062C\u0631\u064A\u0628\u064A\u0629 \u0635\u0641\u0631. \u0648\u062A\u064F\u0638\u0647\u0631 \u0623\u0639\u062F\u0627\u062F \u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062A \u0627\u0644\u062A\u0645\u062B\u064A\u0644\u064E \u0644\u0627 \u0643\u0641\u0627\u064A\u0629 \u062A\u063A\u0637\u064A\u0629 \u0627\u0644\u0628\u0646\u064A\u0629. \u0648\u0644\u0627 \u064A\u0632\u0627\u0644 \u064A\u0644\u0632\u0645 \u0645\u0632\u064A\u062F \u0645\u0646 \u062A\u0646\u0648\u0639 \u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062A \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u062C\u0648\u062F\u0629 \u062D\u062A\u0649 \u0639\u0646\u062F\u0645\u0627 \u062A\u0643\u0648\u0646 \u0627\u0644\u0641\u062C\u0648\u0629 \u0627\u0644\u0639\u062F\u062F\u064A\u0629 \u0635\u0641\u0631\u064B\u0627.',
+      unmappedTitle: '\u0639\u0646\u0627\u0635\u0631 UCS-U \u063a\u064a\u0631 \u0627\u0644\u0645\u0631\u0628\u0648\u0637\u0629',
+      unmappedIntro: '\u0645\u0633\u062A\u062B\u0646\u0627\u0629 \u0645\u0646 \u062C\u0645\u064A\u0639 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0627\u062A.',
+      unmappedProposed: '\u0627\u0644\u0645\u062C\u0627\u0644\u0627\u062A \u0627\u0644\u0645\u0642\u062A\u0631\u062D\u0629 \u0641\u0642\u0637:',
+      unmappedOpen: '\u0644\u0627 \u062A\u0632\u0627\u0644 \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u0627\u0644\u0643 \u0627\u0644\u0645\u062E\u0637\u0637 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0644\u0627\u0621\u0645\u0629 \u0627\u0644\u0628\u0646\u064A\u0629 \u0645\u0641\u062A\u0648\u062D\u062A\u064A\u0646. \u0648\u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u0623\u0635\u0644\u064A\u0629 \u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631.',
+      mappingTitle: '\u062a\u0645 \u0627\u0639\u062a\u0645\u0627\u062f \u0631\u0628\u0637 \u0639\u0646\u0627\u0635\u0631 UCS-U',
+      mappingAreas: '\u0627\u0644\u0645\u062C\u0627\u0644\u0627\u062A \u0627\u0644\u0645\u0639\u062A\u0645\u064E\u062F\u0629:',
+      mapDecTitle: '\u0642\u0631\u0627\u0631 \u0627\u0644\u0631\u0628\u0637',
+      mapDecText: '\u062a\u0645\u062a \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0628\u062a\u0627\u0631\u064a\u062e {date}: \u0631\u064f\u0628\u0637\u062a \u0639\u0646\u0627\u0635\u0631 UCS-U \u0627\u0644\u0639\u0634\u0631\u0648\u0646 \u0627\u0644\u062a\u064a \u0643\u0627\u0646\u062a \u063a\u064a\u0631 \u0645\u0631\u0628\u0648\u0637\u0629 (5 \u0641\u064a \u0627\u0644\u062a\u0641\u0643\u064a\u0631 \u0627\u0644\u0646\u0627\u0642\u062f\u060c 15 \u0641\u064a \u0645\u0639\u0627\u0644\u062c\u0629 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062a). \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0644\u0649 \u0627\u0644\u0631\u0628\u0637 \u0644\u064a\u0633\u062a \u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0644\u0649 \u062c\u0648\u062f\u0629 \u0627\u0644\u0639\u0646\u0627\u0635\u0631.',
+      mappingDecisionLabel: '\u0646\u0635 \u0627\u0644\u0642\u0631\u0627\u0631 (\u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A):',
+      mappingAreaApproved: '\u0627\u0644\u0645\u062C\u0627\u0644 \u0627\u0644\u0645\u0639\u062A\u0645\u064E\u062F:',
+      umOriginal: '\u0627\u0644\u0623\u0635\u0644:',
+      umProposed: '\u0627\u0644\u0645\u0642\u062A\u0631\u062D:',
+      umNotApplied: '\u0645\u0642\u062A\u0631\u062D \u0641\u0642\u0637 \u2014 \u0644\u0645 \u064A\u064F\u0637\u0628\u064E\u0651\u0642',
+      umReview: '\u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629:',
+      umNotCounted: '\u063A\u064A\u0631 \u0645\u062D\u0633\u0648\u0628\u0629 \u0636\u0645\u0646 \u0627\u0644\u0647\u062F\u0641',
+      foot: '\u0644\u0644\u062A\u0637\u0648\u064A\u0631 \u0641\u0642\u0637. \u0644\u0627 \u062A\u063A\u064A\u064A\u0631\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0625\u0646\u062A\u0627\u062C.',
+      loadError: '\u062A\u0639\u0630\u064E\u0651\u0631 \u062A\u062D\u0645\u064A\u0644 \u0645\u0644\u0641 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A (data/bank-readiness.json). \u062A\u0623\u0643\u062F \u0645\u0646 \u0646\u0634\u0631 \u0627\u0644\u0645\u0644\u0641 \u0645\u0639 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062D\u0629.',
+      loading: '\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0645\u064A\u0644\u2026'
+    }
+  };
+
+  var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS_AR = ['\u064a\u0646\u0627\u064a\u0631', '\u0641\u0628\u0631\u0627\u064a\u0631', '\u0645\u0627\u0631\u0633', '\u0623\u0628\u0631\u064a\u0644', '\u0645\u0627\u064a\u0648', '\u064a\u0648\u0646\u064a\u0648', '\u064a\u0648\u0644\u064a\u0648', '\u0623\u063a\u0633\u0637\u0633', '\u0633\u0628\u062a\u0645\u0628\u0631', '\u0623\u0643\u062a\u0648\u0628\u0631', '\u0646\u0648\u0641\u0645\u0628\u0631', '\u062f\u064a\u0633\u0645\u0628\u0631'];
+
+  // Render an ISO date (YYYY-MM-DD) from the data file in the current
+  // language, e.g. 5 December 2026. An unparseable value is returned
+  // as-is rather than inventing a date.
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return String(iso || '');
+    var mo = parseInt(m[2], 10) - 1;
+    if (mo < 0 || mo > 11) return String(iso);
+    var day = parseInt(m[3], 10);
+    if (lang === 'ar') return day + ' ' + MONTHS_AR[mo] + ' ' + m[1];
+    return day + ' ' + MONTHS_EN[mo] + ' ' + m[1];
+  }
+
+  // Arabic rendering of the data file's source note (DATA.note),
+  // keyed by the exact English note text. If the note in the data
+  // file changes, the key no longer matches and the English note is
+  // shown instead -- a stale translation is never shown. Technical
+  // keys stay in Latin.
+  var NOTE_AR = {
+    'Inventory filled with related machine-checked template-family variants, not independent reviewed items. ready means inventory, not validated readiness. machine_checked counts only the new variants rechecked under the stricter gates. Earlier baseline records are not re-certified. Human review and native-language review remain zero. families_needed is null because quality/diversity needs have not been validated; zero numerical gap does not imply zero families needed. Mapping of 20 formerly unmapped UCS-U masters was approved on 5 December 2026 and is included in inventory totals. No generation was rerun; machine_checked is unchanged.': '\u0627\u0644\u062c\u0631\u062f \u0645\u0645\u0644\u0648\u0621 \u0628\u0645\u062a\u063a\u064a\u0631\u0627\u062a \u0645\u062a\u0631\u0627\u0628\u0637\u0629 \u0645\u0641\u062d\u0648\u0635\u0629 \u0622\u0644\u064a\u064b\u0627 \u0645\u0646 \u0639\u0627\u0626\u0644\u0627\u062a \u0642\u0648\u0627\u0644\u0628\u060c \u0644\u0627 \u0639\u0646\u0627\u0635\u0631 \u0645\u0633\u062a\u0642\u0644\u0629 \u0645\u064f\u0631\u0627\u062c\u064e\u0639\u0629. \u062c\u0627\u0647\u0632 (ready) \u062a\u0639\u0646\u064a \u0627\u0644\u062c\u0631\u062f\u060c \u0644\u0627 \u0627\u0644\u062c\u0627\u0647\u0632\u064a\u0629 \u0627\u0644\u0645\u064f\u062a\u062d\u0642\u064e\u0651\u0642 \u0645\u0646\u0647\u0627. \u0627\u0644\u0645\u0641\u062d\u0648\u0635 \u0622\u0644\u064a\u064b\u0627 (machine_checked) \u064a\u0639\u062f\u0651 \u0627\u0644\u0645\u062a\u063a\u064a\u0631\u0627\u062a \u0627\u0644\u062c\u062f\u064a\u062f\u0629 \u0641\u0642\u0637 \u0627\u0644\u062a\u064a \u0623\u064f\u0639\u064a\u062f \u0641\u062d\u0635\u0647\u0627 \u0648\u0641\u0642 \u0627\u0644\u0636\u0648\u0627\u0628\u0637 \u0627\u0644\u0623\u0634\u062f\u0651. \u0648\u0644\u0645 \u064a\u064f\u0639\u064e\u062f \u0627\u0639\u062a\u0645\u0627\u062f \u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633 \u0627\u0644\u0633\u0627\u0628\u0642\u0629. \u0648\u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u0628\u0634\u0631\u064a\u0629 \u0648\u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0623\u0645 \u0635\u0641\u0631. \u0627\u0644\u0639\u0627\u0626\u0644\u0627\u062a \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 (families_needed) \u0642\u064a\u0645\u0629 \u0641\u0627\u0631\u063a\u0629 \u0644\u0623\u0646 \u0627\u062d\u062a\u064a\u0627\u062c\u0627\u062a \u0627\u0644\u062c\u0648\u062f\u0629 \u0648\u0627\u0644\u062a\u0646\u0648\u0639 \u0644\u0645 \u062a\u064f\u062a\u062d\u0642\u064e\u0651\u0642 \u0628\u0639\u062f\u061b \u0648\u0627\u0644\u0641\u062c\u0648\u0629 \u0627\u0644\u0639\u062f\u062f\u064a\u0629 \u0635\u0641\u0631 \u0644\u0627 \u062a\u0639\u0646\u064a \u0639\u062f\u0645 \u0627\u0644\u062d\u0627\u062c\u0629 \u0625\u0644\u0649 \u0639\u0627\u0626\u0644\u0627\u062a \u0625\u0636\u0627\u0641\u064a\u0629. \u0648\u0627\u0639\u062a\u064f\u0645\u062f \u0631\u0628\u0637 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0627\u0644\u0639\u0634\u0631\u0648\u0646 \u0645\u0646 \u0639\u0646\u0627\u0635\u0631 UCS-U \u0627\u0644\u062a\u064a \u0643\u0627\u0646\u062a \u063a\u064a\u0631 \u0645\u0631\u0628\u0648\u0637\u0629 \u0641\u064a 5 \u062f\u064a\u0633\u0645\u0628\u0631 2026\u060c \u0648\u0647\u064a \u0645\u0634\u0645\u0648\u0644\u0629 \u0641\u064a \u0625\u062c\u0645\u0627\u0644\u064a\u0627\u062a \u0627\u0644\u062c\u0631\u062f. \u0648\u0644\u0645 \u062a\u064f\u0639\u064e\u062f \u0639\u0645\u0644\u064a\u0629 \u0627\u0644\u062a\u0648\u0644\u064a\u062f\u061b \u0648\u0642\u064a\u0645\u0629 \u0627\u0644\u0645\u0641\u062d\u0648\u0635 \u0622\u0644\u064a\u064b\u0627 (machine_checked) \u0644\u0645 \u062a\u062a\u063a\u064a\u0631.'
+  };
+
+  // Arabic rendering of the data file's mapping decision
+  // (DATA.approved_ucs_u_mapping.decision), keyed by the exact English
+  // decision text. If the decision in the data file changes, the key no
+  // longer matches and the English decision is shown instead, so a stale
+  // translation is never shown.
+  // B12 (Dec 5 2026): the source note must not repeat the inventory
+  // sentence (kept once, in hon5) or the mapping-approval sentence
+  // (kept once, in the Mapping decision block) verbatim. Those two
+  // sentences are stripped from the displayed note in each language;
+  // the rest of the note stays. If the data file's note changes, the
+  // NOTE_AR key no longer matches and the trimmed English is shown,
+  // as before -- a stale translation is never shown.
+  var NOTE_TRIM_EN = [
+    'Inventory filled with related machine-checked template-family variants, not independent reviewed items. ',
+    'Mapping of 20 formerly unmapped UCS-U masters was approved on 5 December 2026 and is included in inventory totals. '
+  ];
+  var NOTE_TRIM_AR = [
+    '\u0627\u0644\u062c\u0631\u062f \u0645\u0645\u0644\u0648\u0621 \u0628\u0645\u062a\u063a\u064a\u0631\u0627\u062a \u0645\u062a\u0631\u0627\u0628\u0637\u0629 \u0645\u0641\u062d\u0648\u0635\u0629 \u0622\u0644\u064a\u064b\u0627 \u0645\u0646 \u0639\u0627\u0626\u0644\u0627\u062a \u0642\u0648\u0627\u0644\u0628\u060c \u0644\u0627 \u0639\u0646\u0627\u0635\u0631 \u0645\u0633\u062a\u0642\u0644\u0629 \u0645\u064f\u0631\u0627\u062c\u064e\u0639\u0629. ',
+    '\u0648\u0627\u0639\u062a\u064f\u0645\u062f \u0631\u0628\u0637 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0627\u0644\u0639\u0634\u0631\u0648\u0646 \u0645\u0646 \u0639\u0646\u0627\u0635\u0631 UCS-U \u0627\u0644\u062a\u064a \u0643\u0627\u0646\u062a \u063a\u064a\u0631 \u0645\u0631\u0628\u0648\u0637\u0629 \u0641\u064a 5 \u062f\u064a\u0633\u0645\u0628\u0631 2026\u060c \u0648\u0647\u064a \u0645\u0634\u0645\u0648\u0644\u0629 \u0641\u064a \u0625\u062c\u0645\u0627\u0644\u064a\u0627\u062a \u0627\u0644\u062c\u0631\u062f. '
+  ];
+  function trimNote(text, strips) {
+    var out = text || '';
+    strips.forEach(function (s) { out = out.split(s).join(''); });
+    return out.replace(/  +/g, ' ').replace(/^\s+/, '');
+  }
+
+  var DECISION_AR = {
+    'Apply proposed UCS-U area mapping: 5 Critical thinking, 15 Information processing. Mapping approval is not item quality approval.': '\u062a\u0637\u0628\u064a\u0642 \u0631\u0628\u0637 \u0627\u0644\u0645\u062c\u0627\u0644\u0627\u062a \u0627\u0644\u0645\u0642\u062a\u0631\u062d \u0644\u0639\u0646\u0627\u0635\u0631 UCS-U: 5 \u0641\u064a \u0627\u0644\u062a\u0641\u0643\u064a\u0631 \u0627\u0644\u0646\u0627\u0642\u062f\u060c 15 \u0641\u064a \u0645\u0639\u0627\u0644\u062c\u0629 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062a. \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0644\u0649 \u0627\u0644\u0631\u0628\u0637 \u0644\u064a\u0633\u062a \u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0644\u0649 \u062c\u0648\u062f\u0629 \u0627\u0644\u0639\u0646\u0627\u0635\u0631.'
+  };
+  var AREA_AR = {
+    'Numerical reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0639\u062F\u062F\u064A',
+    'Analytical reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u062A\u062D\u0644\u064A\u0644\u064A',
+    'Logical reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0645\u0646\u0637\u0642\u064A',
+    'Verbal reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0644\u0641\u0638\u064A',
+    'Visual and spatial reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0628\u0635\u0631\u064A \u0648\u0627\u0644\u0645\u0643\u0627\u0646\u064A',
+    'Abstract reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0645\u062C\u0631\u064E\u0651\u062F',
+    'Imagination': '\u0627\u0644\u062A\u062E\u064A\u0651\u0644',
+    'Creative reasoning': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0625\u0628\u062F\u0627\u0639\u064A',
+    'Critical thinking': '\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0627\u0644\u0646\u0627\u0642\u062F',
+    'Information processing': '\u0645\u0639\u0627\u0644\u062C\u0629 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062A',
+    'Problem-solving': '\u062D\u0644 \u0627\u0644\u0645\u0634\u0643\u0644\u0627\u062A',
+    'Attention': '\u0627\u0644\u0627\u0646\u062A\u0628\u0627\u0647',
+    'Decision-making': '\u0627\u062A\u062E\u0627\u0630 \u0627\u0644\u0642\u0631\u0627\u0631',
+    'Working memory': '\u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0639\u0627\u0645\u0644\u0629',
+    'Cognitive flexibility': '\u0627\u0644\u0645\u0631\u0648\u0646\u0629 \u0627\u0644\u0645\u0639\u0631\u0641\u064A\u0629',
+    'Planning': '\u0627\u0644\u062A\u062E\u0637\u064A\u0637'
+  };
+
+  var lang = 'en';
+  var DATA = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function getLang() {
+    try {
+      return window.localStorage.getItem('omsaze-language') === 'ar' ? 'ar' : 'en';
+    } catch (e) {
+      return 'en';
+    }
+  }
+
+  function t(key) {
+    var pack = I18N[lang] || I18N.en;
+    if (pack[key] !== undefined && pack[key] !== '') return pack[key];
+    return I18N.en[key] || key;
+  }
+
+  function areaLabel(name) {
+    if (lang === 'ar' && AREA_AR[name]) return AREA_AR[name];
+    return name;
+  }
+
+  // Wrap an area label in an LTR isolate only when the label itself is Latin
+  // (English mode, or an unmapped name with no Arabic translation). Arabic
+  // labels stay in the surrounding RTL flow.
+  function areaSpan(name) {
+    var label = areaLabel(name);
+    if (lang === 'ar' && AREA_AR[name]) return esc(label);
+    return '<span class="lat">' + esc(label) + '</span>';
+  }
+
+  function fmt(n) {
+    if (n === null || n === undefined) return t('notDetermined');
+    return Number(n).toLocaleString('en-US');
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('docTitle');
+    var btn = $('langBtn');
+    btn.textContent = lang === 'ar' ? 'English' : '\u0627\u0644\u0639\u0631\u0628\u064A\u0629';
+    btn.setAttribute('aria-label', t('switchLang'));
+    $('pageTitle').textContent = t('docTitle');
+    ['pfAddr','pfPrivacy','pfTerms','pfRefunds','pfContact','pfAdmin','pfRights'].forEach(function (id) { var el = $(id); if (el) el.textContent = t(id); });
+  }
+
+  function totalLabel(examName) {
+    if (lang === 'ar') return t('totalPrefix') + ' ' + examName;
+    return examName + ' ' + t('totalSuffix');
+  }
+
+  function areaRow(a) {
+    return '<tr>' +
+      '<td>' + esc(areaLabel(a.area)) + '</td>' +
+      '<td class="n">' + fmt(a.ready) + '</td>' +
+      '<td class="n">' + fmt(a.target) + '</td>' +
+      '<td class="n">' + fmt(a.gap) + '</td>' +
+      '<td class="n">' + fmt(a.english) + '</td>' +
+      '<td class="n">' + fmt(a.arabic) + '</td>' +
+      '<td class="n">' + fmt(a.machine_checked) + '</td>' +
+      '<td class="n">' + fmt(a.baseline_not_recertified) + '</td>' +
+      '<td class="n">' + fmt(a.human_reviewed) + '</td>' +
+      '<td class="n">' + fmt(a.native_language_reviewed) + '</td>' +
+      '<td class="n">' + fmt(a.families_represented) + '</td>' +
+      '<td class="na">' + fmt(a.families_needed) + '</td>' +
+      '</tr>';
+  }
+
+  function areaCard(a, isTotal, label) {
+    var name = isTotal ? label : areaLabel(a.area);
+    var fams = isTotal ? a.familiesSum : a.families_represented;
+    return '<div class="card' + (isTotal ? ' tot' : '') + '">' +
+      '<div class="rname">' + esc(name) + '</div>' +
+      '<div class="rnum"><div class="l1">' +
+      '<span class="seg"><span class="num">' + fmt(a.ready) + '</span> ' + esc(t('colInventory')) + ' / <span class="num">' + fmt(a.target) + '</span></span>' +
+      '<span class="seg">' + esc(t('colGap')) + ' <span class="num">' + fmt(a.gap) + '</span></span>' +
+      '<span class="seg">' + esc(t('colEn')) + ' <span class="num">' + fmt(a.english) + '</span></span>' +
+      '<span class="seg">' + esc(t('colAr')) + ' <span class="num">' + fmt(a.arabic) + '</span></span>' +
+      '</div><div class="l2">' +
+      '<span class="seg">' + esc(t('colMachine')) + ' <span class="num">' + fmt(a.machine_checked) + '</span></span>' +
+      '<span class="seg">' + esc(t('colHuman')) + ' <span class="num">' + fmt(a.human_reviewed) + '</span></span>' +
+      '<span class="seg">' + esc(t('colNative')) + ' <span class="num">' + fmt(a.native_language_reviewed) + '</span></span>' +
+      '</div></div>' +
+      '<div class="rmeta">' + esc(t('colFamilies')) + ' <span class="num">' + fmt(fams) + '</span>' +
+      ' \u00B7 ' + esc(t('colBaseline')) + ' <span class="num">' + fmt(a.baseline_not_recertified) + '</span>' +
+      ' \u00B7 ' + esc(t('colFamNeeded')) + ': ' + esc(fmt(a.families_needed)) + '</div>' +
+      '</div>';
+  }
+
+  function renderExam(exam) {
+    var rows = '';
+    var cards = '';
+    var famSum = 0;
+    exam.areas.forEach(function (a) {
+      rows += areaRow(a);
+      cards += areaCard(a, false, '');
+      famSum += a.families_represented || 0;
+    });
+    var tot = exam.total;
+    rows += '<tr class="tot">' +
+      '<td>' + esc(totalLabel(exam.exam)) + '</td>' +
+      '<td class="n">' + fmt(tot.ready) + '</td>' +
+      '<td class="n">' + fmt(tot.target) + '</td>' +
+      '<td class="n">' + fmt(tot.gap) + '</td>' +
+      '<td class="n">' + fmt(tot.english) + '</td>' +
+      '<td class="n">' + fmt(tot.arabic) + '</td>' +
+      '<td class="n">' + fmt(tot.machine_checked) + '</td>' +
+      '<td class="n">' + fmt(tot.baseline_not_recertified) + '</td>' +
+      '<td class="n">' + fmt(tot.human_reviewed) + '</td>' +
+      '<td class="n">' + fmt(tot.native_language_reviewed) + '</td>' +
+      '<td class="n">' + fmt(famSum) + '</td>' +
+      '<td class="na">' + fmt(tot.families_needed) + '</td>' +
+      '</tr>';
+    var totForCard = {
+      ready: tot.ready, target: tot.target, gap: tot.gap,
+      english: tot.english, arabic: tot.arabic,
+      machine_checked: tot.machine_checked,
+      baseline_not_recertified: tot.baseline_not_recertified,
+      human_reviewed: tot.human_reviewed,
+      native_language_reviewed: tot.native_language_reviewed,
+      families_needed: tot.families_needed,
+      familiesSum: famSum
+    };
+    cards += areaCard(totForCard, true, totalLabel(exam.exam));
+
+    var head = '<tr><th>' + esc(t('colArea')) + '</th>' +
+      '<th>' + esc(t('colInventory')) + '</th>' +
+      '<th>' + esc(t('colTarget')) + '</th>' +
+      '<th>' + esc(t('colGap')) + '</th>' +
+      '<th>' + esc(t('colEn')) + '</th>' +
+      '<th>' + esc(t('colAr')) + '</th>' +
+      '<th>' + esc(t('colMachine')) + '</th>' +
+      '<th>' + esc(t('colBaseline')) + '</th>' +
+      '<th>' + esc(t('colHuman')) + '</th>' +
+      '<th>' + esc(t('colNative')) + '</th>' +
+      '<th>' + esc(t('colFamilies')) + '</th>' +
+      '<th>' + esc(t('colFamNeeded')) + '</th></tr>';
+
+    return '<section><h2><span class="lat">' + esc(exam.exam) + '</span> <span class="sub">' + esc(t('uniTier')) + '</span></h2>' +
+      '<div class="tabwrap"><table><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="cards">' + cards + '</div></section>';
+  }
+
+  function renderUnmapped(u, mapping) {
+    // Approved state: no unmapped items left and the mapping was approved.
+    // The block states the approval (decision text + date, both read from
+    // the data file) and that mapping approval is not item quality
+    // approval. Everything comes from the JSON; nothing about the old
+    // 20-unmapped figures is hardcoded here.
+    if (u.count === 0 && mapping && mapping.items && mapping.items.length) {
+      var approvedCount = mapping.count || mapping.items.length;
+      var byArea = {};
+      mapping.items.forEach(function (it) {
+        var key = it.approved_area || '';
+        byArea[key] = (byArea[key] || 0) + 1;
+      });
+      var breakdown = Object.keys(byArea).sort().map(function (key) {
+        return areaSpan(key) + ': <span class="num">' + fmt(byArea[key]) + '</span>';
+      }).join(' \u00B7 ');
+      var lis = '';
+      mapping.items.forEach(function (it) {
+        lis += '<li class="um-item"><b class="lat">' + esc(it.item_code) + '</b>' +
+          '<br><span class="mut">' + esc(t('mappingAreaApproved')) + ' ' + areaSpan(it.approved_area) + ' \u00B7 <span class="lat">' + esc(mapping.approved_on) + '</span></span></li>';
+      });
+      var decAr = (lang === 'ar') ? DECISION_AR[mapping.decision] : null;
+      return '<h2>' + esc(t('mappingTitle')) + ' (<span class="num">' + fmt(approvedCount) + '</span>)</h2>' +
+        '<p class="compact">' + esc(t('mappingAreas')) + ' ' + breakdown + '.</p>' +
+        '<p class="compact"><span class="mut">' + esc(t('mappingDecisionLabel')) + '</span> ' + (decAr ? esc(decAr) : '<span class="lat">' + esc(mapping.decision) + '</span>') + '</p>' +
+        '<ul>' + lis + '</ul>';
+    }
+    var byArea = {};
+    u.items.forEach(function (it) {
+      var key = it.proposed_area || '';
+      byArea[key] = (byArea[key] || 0) + 1;
+    });
+    var breakdown = Object.keys(byArea).sort().map(function (key) {
+      return areaSpan(key) + ': <span class="num">' + fmt(byArea[key]) + '</span>';
+    }).join(' \u00B7 ');
+    var lis = '';
+    u.items.forEach(function (it) {
+      lis += '<li class="um-item"><b class="lat">' + esc(it.item_code) + '</b> \u00B7 <span class="lat">' + esc(it.sub_competency) + '</span>' +
+        '<br><span class="mut">' + esc(t('umOriginal')) + ' <span class="lat">' + esc(it.original_competency) + '</span> \u2014 <span class="lat">' + esc(it.original_framework_competency) + '</span></span>' +
+        '<br><span class="mut">' + esc(t('umProposed')) + ' ' + areaSpan(it.proposed_area) + ' \u00B7 ' + esc(t('umNotApplied')) + '</span>' +
+        '<br><span class="mut">' + esc(t('umReview')) + ' <span class="lat">' + esc(it.review_needed) + '</span></span>' +
+        '<br><span class="mut">' + esc(t('umNotCounted')) + '</span></li>';
+    });
+    return '<h2>' + esc(t('unmappedTitle')) + ' (<span class="num">' + fmt(u.count) + '</span>)</h2>' +
+      '<p class="compact">' + esc(t('unmappedIntro')) + ' ' + esc(t('unmappedProposed')) + ' ' + breakdown + '. ' + esc(t('unmappedOpen')) + '</p>' +
+      '<ul>' + lis + '</ul>';
+  }
+
+  function render() {
+    if (!DATA) return;
+    var gt = DATA.grand_total;
+
+    $('genDate').innerHTML = esc(t('generated')) + ': <span class="lat">' + esc(DATA.generated_at) + '</span>';
+    $('devTag').textContent = t('devInventory');
+    $('headlineNote').innerHTML = esc(t('humanReview')) + ': <span class="num">' + fmt(gt.human_reviewed) + '</span> \u00B7 ' + esc(t('nativeReview')) + ': <span class="num">' + fmt(gt.native_language_reviewed) + '</span>';
+
+    $('honestyTitle').textContent = t('honestyTitle');
+    $('honestyList').innerHTML =
+      '<li>' + esc(t('hon1')) + '</li>' +
+      '<li>' + esc(t('hon2')) + '</li>' +
+      '<li>' + esc(t('hon3').replace('{hr}', fmt(gt.human_reviewed)).replace('{nlr}', fmt(gt.native_language_reviewed))) + '</li>' +
+      '<li>' + esc(t('hon4')) + '</li>' +
+      '<li>' + esc(t('hon5')) + '</li>';
+    $('srcNoteLabel').textContent = t('srcNoteLabel');
+    var sn = $('sourceNote');
+    var noteAr = (lang === 'ar') ? NOTE_AR[DATA.note] : null;
+    if (noteAr) { sn.textContent = trimNote(noteAr, NOTE_TRIM_AR); sn.classList.remove('lat'); }
+    else { sn.textContent = trimNote(DATA.note, NOTE_TRIM_EN); sn.classList.add('lat'); }
+
+    var md = $('mappingDecision');
+    var mapping = DATA.approved_ucs_u_mapping;
+    if (mapping && mapping.approved_on) {
+      $('mapDecTitle').textContent = t('mapDecTitle');
+      $('mapDecText').textContent = t('mapDecText').replace('{date}', fmtDate(mapping.approved_on));
+      md.hidden = false;
+    } else {
+      md.hidden = true;
+    }
+
+    var examsHtml = '';
+    DATA.exams.forEach(function (exam) { examsHtml += renderExam(exam); });
+    $('exams').innerHTML = examsHtml;
+
+    $('grand').innerHTML = esc(t('grandTitle')) + ': <b><span class="num">' + fmt(gt.ready) + '</span></b> ' + esc(t('inventoryWord')) + ' / <b><span class="num">' + fmt(gt.target) + '</span></b> ' + esc(t('targetWord')) + ' \u00B7 ' + esc(t('gapWord')) + ' <b><span class="num">' + fmt(gt.gap) + '</span></b>' +
+      '<br>' + esc(t('colEn')) + ' <span class="num">' + fmt(gt.english) + '</span> \u00B7 ' + esc(t('colAr')) + ' <span class="num">' + fmt(gt.arabic) + '</span>' +
+      '<br>' + esc(t('machineWord')) + ': <span class="num">' + fmt(gt.machine_checked) + '</span> \u00B7 ' + esc(t('baselineWord')) + ': <span class="num">' + fmt(gt.baseline_not_recertified) + '</span>' +
+      '<br>' + esc(t('humanReview')) + ': <span class="num">' + fmt(gt.human_reviewed) + '</span> \u00B7 ' + esc(t('nativeReview')) + ': <span class="num">' + fmt(gt.native_language_reviewed) + '</span>' +
+      '<br>' + esc(t('colFamNeeded')) + ': ' + esc(fmt(gt.families_needed));
+
+    $('meanings').innerHTML = '<h2>' + esc(t('meanTitle')) + '</h2>' +
+      '<p class="compact">' + esc(t('meanP1').replace('{mc}', fmt(gt.machine_checked))) + '</p>' +
+      '<p class="compact">' + esc(t('meanP2').replace('{base}', fmt(gt.baseline_not_recertified))) + '</p>';
+
+    $('unmapped').innerHTML = renderUnmapped(DATA.unmapped_ucs_u, DATA.approved_ucs_u_mapping);
+
+    $('foot').textContent = t('foot');
+  }
+
+  function setLang(next) {
+    lang = next;
+    try { window.localStorage.setItem('omsaze-language', next); } catch (e) { /* private mode */ }
+    applyLang();
+    render();
+  }
+
+  lang = getLang();
+  applyLang();
+  /* the footer sits after this script, so run it once the page is parsed */
+  document.addEventListener('DOMContentLoaded', applyLang);
+  $('genDate').textContent = t('loading');
+  $('langBtn').addEventListener('click', function () {
+    setLang(lang === 'ar' ? 'en' : 'ar');
+  });
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'omsaze-language') {
+      lang = getLang();
+      applyLang();
+      render();
+    }
+  });
+
+  fetch(DATA_URL).then(function (resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  }).then(function (data) {
+    DATA = data;
+    render();
+  }).catch(function () {
+    var err = $('loadError');
+    err.textContent = t('loadError');
+    err.hidden = false;
+    $('genDate').textContent = '';
+  });
+})();
+</script>
+
+  <footer class="page-footer">
+    <div class="pf-wrap">
+      <p class="pf-line" id="pfAddr">OMSAZE Consulting &middot; Zaha Park Mall, 8th Floor, New Administrative Capital, Egypt</p>
+      <nav class="pf-links" aria-label="Legal">
+        <a href="privacy.html" id="pfPrivacy">Privacy and cookies</a>
+        <a href="terms.html" id="pfTerms">Terms</a>
+        <a href="refund.html" id="pfRefunds">Refunds</a>
+        <a href="contact.html" id="pfContact">Contact</a>
+        <a href="admin.html" id="pfAdmin">Admin</a>
+      </nav>
+      <p class="pf-legal" id="pfRights">&copy; 2026 OMSAZE Consulting. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>

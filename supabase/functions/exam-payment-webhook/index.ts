@@ -1,8 +1,8 @@
 import {requireStaging,stagingDb} from './_shared/staging-db.ts';
 import {paymentTestConfig,paymentTestOutcome} from './_shared/payment-test-contract.ts';
 import {verifyPaymobSandboxHmac} from './_shared/paymob-sandbox-webhook.ts';
-import {certificatePdfBytes} from './_shared/certificate.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
+import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 
 async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: number) {
@@ -17,7 +17,7 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
     const email = user.email.toLowerCase();
 
     const { data: session } = await db.from('university_challenge_sessions')
-      .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag')
+      .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar')
       .eq('id', payment.test_id).maybeSingle();
     if (!session || !session.submitted || !session.result) return;
     const r = session.result as Record<string, unknown>;
@@ -33,12 +33,17 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
     const name = (session.candidate_name as string) || email;
     const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
 
-    const v = await certificateVerification(db, String(payment.test_id), session);
-    const certBytes = await certificatePdfBytes({name, date: v.date, correct, total, pctl: 0, iq: 0, lang, verifyCode: v.code, verifyUrl: v.url, examTag: session.exam_tag as string});
+    const verification = await certificateVerification(db, String(payment.test_id), session);
+    const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
+    const certBytes = eligible
+      ? await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string})
+      : null;
     await deliverReportMail({
       email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
       submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
       domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+      verifyCode: verification.code, verifyUrl: verification.url,
     });
     await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
   } catch (e) {

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Admin | OMSAZE</title>
+  <!-- OMS-MND-261125-06: owner-only admin analytics. Not linked from the site. Data is loaded only after server-side sign-in. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=optional" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/q2c.css">
+</head>
+<body class="admin">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header admin-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html"><img src="assets/img/omsaze-next-rise-logo.png" alt="OMSAZE home" data-alt-en="OMSAZE home" data-alt-ar="OMSAZE — الصفحة الرئيسية"></a>
+      <div class="admin-head-right">
+        <a class="back-link" href="index.html">&larr; Back to website</a>
+        <span class="admin-badge">Admin</span>
+        <button class="btn btn-line btn-sm" id="signOut" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Sign-in -->
+    <section class="section admin-login" id="login">
+      <div class="wrap">
+        <div class="login-card">
+          <!-- Dec 5 2026: language toggle on the login screen, same saved
+               language as the admin menus (omsaze-language). Pill-outline
+               button; width:auto overrides .login-card .btn width:100%. -->
+          <button type="button" class="btn btn-line btn-sm" id="loginLangBtn" style="width:auto">العربية</button>
+          <p class="eyebrow">Owner area</p>
+          <h1>Admin sign-in</h1>
+          <p class="muted">Two quick steps. Only the owner can open this page.</p>
+          <ol class="login-steps" aria-label="Sign-in steps">
+            <li id="st1" class="is-current"><span>1</span>Email</li>
+            <li id="st2"><span>2</span>Code and passcode</li>
+          </ol>
+          <form id="stepEmail" novalidate>
+            <p class="step-title">Step 1 of 2: enter your owner email</p>
+            <label for="email">Owner email</label>
+            <input id="email" type="email" autocomplete="username" required>
+            <button class="btn btn-navy" id="sendBtn" type="submit">Send code</button>
+          </form>
+          <form id="stepCode" novalidate hidden>
+            <p class="step-title">Step 2 of 2: enter the code from the email<span id="passTitle" hidden> and your passcode</span></p>
+            <p class="sent-to" id="sentTo"></p>
+            <label for="code">Code from the email</label>
+            <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+            <div id="passWrap" hidden>
+              <label for="passcode">Passcode</label>
+              <input id="passcode" type="password" autocomplete="current-password">
+            </div>
+            <button class="btn btn-navy" id="loginBtn" type="submit">Sign in</button>
+            <div class="step-links"><button type="button" class="linkbtn" id="resend">Send a new code</button><button type="button" class="linkbtn" id="changeEmail">Use another email</button></div>
+          </form>
+          <p class="login-msg" id="loginMsg" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <div class="admin-shell" id="app" hidden>
+      <nav class="admin-nav" aria-label="Admin sections">
+        <p class="admin-nav-title" id="navTitle">Sections</p>
+        <ul id="sectionNav"></ul>
+        <!-- OMS-MND-261130-38: language for the admin menus (pricing screens follow it too) -->
+        <button type="button" class="nav-lang" id="langBtn">العربية</button>
+        <a class="nav-back" href="admin-q2c.html">Quotation to cash (full page) &rarr;</a>
+        <a class="nav-back" href="index.html">&larr; Back to website</a>
+      </nav>
+      <div class="admin-main" id="view" tabindex="-1"></div>
+    </div>
+  </main>
+
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+  <dialog class="txn-dialog" id="txnDialog" aria-labelledby="txnTitle">
+    <div class="txn-dialog-head"><h2 id="txnTitle">Transaction</h2><button class="icon-btn" type="button" id="txnClose" aria-label="Close">&times;</button></div>
+    <dl id="txnDetail"></dl>
+  </dialog>
+
+  <dialog class="q2c-dialog" id="q2cDialog" aria-labelledby="q2cDlgTitle"><form method="dialog" id="q2cDlgForm"></form></dialog>
+  <script src="assets/js/admin-exam-settings.js"></script>
+  <script src="assets/js/admin-commerce.js"></script>
+  <script src="assets/js/admin-q2c.js"></script>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

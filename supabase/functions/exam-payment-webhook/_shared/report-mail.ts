@@ -6,12 +6,13 @@ import { safeFileName, isoDateUtc, winAnsiSafe } from './brand.ts';
 import { loadBrand, OMS, SIGNER } from './omsaze-pdf-brand.ts';
 import { hasArabic, loadArabicFonts, mirrorPage } from './rtl-pdf.ts';
 import { examName } from './exam-names.ts';
+import qrcode from 'npm:qrcode-generator@1.4.4';
 
 export type DomainStat = { domain: string; correct: number; attempted: number; skipped: number; total: number };
 
 const DOMAIN_LABEL: Record<string, string> = {
   numerical: 'Numerical', analytical: 'Analytical', visual: 'Visual', spatial: 'Spatial',
-  logical: 'Logical', linguistic: 'Linguistic', creative: 'Creative problem solving',
+  logical: 'Logical', linguistic: 'Linguistic', creative: 'Creative problem solving', critical: 'Critical thinking',
 };
 const DOMAIN_LABEL_AR: Record<string, string> = {
   numerical: 'الاستدلال العددي', analytical: 'الاستدلال التحليلي', visual: 'الاستدلال البصري', spatial: 'التخيل المكاني',
@@ -25,6 +26,7 @@ const DOMAIN_TECHNIQUE_AR: Record<string, string> = {
   logical: 'افصل النتائج المؤكدة عن الاحتمالات، وابحث عن مثال مضاد.',
   linguistic: 'اقرأ الصياغة بدقة، واجعل كل استنتاج واضحا ومكتوبا.',
   creative: 'جرب طريقة تمثيل مختلفة أو مثالا مضادا صغيرا.',
+  critical: 'حدد الافتراض وراء كل حجة، واسأل ما الدليل الذي يدعمها.',
 };
 const DOMAIN_TECHNIQUE: Record<string, string> = {
   numerical: 'Rebuild the calculation, check units, and compare every alternative.',
@@ -34,6 +36,7 @@ const DOMAIN_TECHNIQUE: Record<string, string> = {
   logical: 'Separate guaranteed conclusions from possibilities; look for counterexamples.',
   linguistic: 'Read the wording closely and make each inference explicit.',
   creative: 'Try a different representation or a small counterexample.',
+  critical: 'Name the assumption behind each argument and ask what evidence supports it.',
 };
 
 export function computeDomainStats(answers: (number | null | undefined)[], domains: string[], answerKey: number[]): DomainStat[] {
@@ -76,11 +79,14 @@ export type ReportMail = {
   correct: number; total: number; attempted: number; skipped: number;
   submittedAt: string;
   domainStats: DomainStat[];
-  certificateBytes: Uint8Array;
+  // Optional: a failing score gets the report without a completion certificate (owner rule, 2026-12-04).
+  certificateBytes?: Uint8Array | null;
   // 'ar' gives an Arabic report and email; file names stay ASCII (OMS-MND-261126-01). English is the default.
   lang?: 'en' | 'ar';
   // OMS-MND-261126-08: exam ID, used only to print the exam's display name.
   examTag?: string | null;
+  // OMS-DEV-063: the certificate verification code and URL; the report prints the same ID and QR.
+  verifyCode?: string; verifyUrl?: string;
 };
 
 function fmtDate(iso: string): string {
@@ -141,8 +147,6 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const bold = ar && AR ? AR.bold : B.bold;
   const display = ar && AR ? AR.bold : B.display;
   const nameFont = arabicName && AR ? AR.bold : bold;
-  const logoImg = B.logo;
-  const logoDims = logoImg.scale(30 / logoImg.height);
 
   const N = d.total, C = d.correct, A = d.attempted, S = d.skipped, W = Math.max(0, A - C);
   const domains = d.domainStats;
@@ -167,21 +171,32 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
         ? t('A handful of domains ran noticeably ahead of the others -- common for an early, unweighted practice run.', 'تقدمت بعض المجالات بشكل واضح على غيرها، وهذا شائع في محاولة تدريب مبكرة غير موزونة.')
         : t('Domain rates varied widely in this run. A spread this size is still within range for a short, unweighted practice sample, but it is worth a second attempt before drawing conclusions about any single domain.', 'تفاوتت نسب المجالات كثيرا في هذه المحاولة. هذا التفاوت ما زال مقبولا في عينة تدريب قصيرة غير موزونة، لكن الأفضل إجراء محاولة ثانية قبل الحكم على أي مجال منفرد.');
 
-  function newPage() {
+  const reportId = d.verifyCode && /^[A-Za-z0-9-]{4,64}$/.test(d.verifyCode) ? d.verifyCode : String(d.runId).slice(0, 36);
+  const verifyUrl = d.verifyUrl && /^https:\/\//.test(d.verifyUrl) ? d.verifyUrl : '';
+
+  // OMS-DEV-063: pages are registered by key, put in reading order at the end, and numbered then.
+  const pageReg: { key: string; raw: any; page: any }[] = [];
+  let tocRows: { page: any; y: number; label: string; key: string }[] = [];
+  function newPage(key = 'p' + pageReg.length) {
     const raw = pdf.addPage([PAGE_W, PAGE_H]);
     // Arabic pages are mirrored: the English left-aligned layout becomes right-aligned.
     const page: any = ar ? mirrorPage(raw, PAGE_W) : raw;
-    page.drawRectangle({ x: 0, y: PAGE_H - 6, width: PAGE_W, height: 6, color: OMS.GOLD });
+    pageReg.push({ key, raw, page });
     return page;
   }
   function header(page: any, eyebrow: string) {
-    page.drawImage(logoImg, { x: MARGIN, y: PAGE_H - 44, width: logoDims.width, height: logoDims.height });
-    page.drawText(eyebrow, { x: MARGIN, y: PAGE_H - 62, size: 8.5, font: bold, color: OMS.GOLD_DARK });
+    const label = 'MINDProof  ·  OMSAZE';
+    page.drawText(label, { x: MARGIN, y: PAGE_H - 34, size: 8, font: bold, color: NAVY });
+    const record = t('REPORT', 'التقرير') + '  ·  ' + reportId;
+    page.drawText(record, { x: PAGE_W - MARGIN - font.widthOfTextAtSize(record, 7.5), y: PAGE_H - 34, size: 7.5, font, color: MUTED2 });
+    page.drawLine({ start: { x: MARGIN, y: PAGE_H - 43 }, end: { x: PAGE_W - MARGIN, y: PAGE_H - 43 }, thickness: 0.6, color: GRAY_LINE });
+    page.drawText(eyebrow, { x: MARGIN, y: PAGE_H - 68, size: 8.5, font: bold, color: OMS.GOLD_DARK });
   }
-  function footer(page: any, pageLabel: string) {
+  function footer(_page: any) { /* drawn in finalizeFooters once the page order is known */ }
+  function drawFooter(page: any, pageLabel: string) {
     page.drawLine({ start: { x: MARGIN, y: 56 }, end: { x: PAGE_W - MARGIN, y: 56 }, thickness: 0.6, color: GRAY_LINE });
-    page.drawText(t(`Run ${d.runId}`, `رقم المحاولة ${d.runId}`), { x: MARGIN, y: 42, size: 7.5, font, color: MUTED2 });
-    const lbl = t(`qa-pdf-v4-design | ${pageLabel}`, `صفحة ${pageLabel}`);
+    page.drawText(t('Reasoning Profile Report', 'تقرير الملف الاستدلالي'), { x: MARGIN, y: 42, size: 7.5, font, color: MUTED2 });
+    const lbl = t(`MindProof report | ${pageLabel}`, `صفحة ${pageLabel}`);
     const w = font.widthOfTextAtSize(lbl, 7.5);
     page.drawText(lbl, { x: PAGE_W - MARGIN - w, y: 42, size: 7.5, font, color: MUTED2 });
   }
@@ -191,14 +206,14 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const k = ar ? -1 : 1; // keep the tick pointing the right way on mirrored Arabic pages
     page.drawLine({ start: { x: cx - 9 * k, y: cy + 1 }, end: { x: cx - 2 * k, y: cy - 6 }, thickness: 2, color: TEAL });
     page.drawLine({ start: { x: cx - 2 * k, y: cy - 6 }, end: { x: cx + 10 * k, y: cy + 10 }, thickness: 2, color: TEAL });
-    const l1 = 'OMSAZE', l2 = 'VERIFIED';
+    const l1 = 'OMSAZE', l2 = 'MINDPROOF';
     page.drawText(l1, { x: cx - bold.widthOfTextAtSize(l1, 6.5) / 2, y: cy - 36, size: 6.5, font: bold, color: NAVY });
     page.drawText(l2, { x: cx - bold.widthOfTextAtSize(l2, 6.5) / 2, y: cy - 45, size: 6.5, font: bold, color: NAVY });
   }
 
   // ---------------- Page 1 — Overview ----------------
   {
-    const page = newPage();
+    const page = newPage('overview');
     header(page, t('PRACTICE INSIGHTS / OVERVIEW', 'نتائج التدريب / نظرة عامة'));
     verificationSeal(page, PAGE_W - MARGIN - 30, PAGE_H - 108);
     let y = PAGE_H - 110;
@@ -274,13 +289,13 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const boxH = 50;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: PAGE_W - 2 * MARGIN, height: boxH, color: rgb(0.933, 0.949, 0.949) });
     page.drawText(t('READ THE PROFILE IN CONTEXT', 'اقرأ النتائج في سياقها'), { x: MARGIN + 16, y: y - 18, size: 8, font: bold, color: NAVY });
-    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an IQ score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
-    footer(page, '1 / 4');
+    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an intelligence test score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
+    footer(page);
   }
 
   // ---------------- Page 2 — Domain performance map (radar) ----------------
   {
-    const page = newPage();
+    const page = newPage('radar');
     header(page, t('PRACTICE INSIGHTS / DOMAIN MAP', 'نتائج التدريب / خريطة المجالات'));
     let y = PAGE_H - 110;
     page.drawText(t('Your domain performance map', 'خريطة أدائك في المجالات'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
@@ -318,12 +333,12 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     page.drawText(t('Consistency across domains: ', 'الاتساق بين المجالات: ') + consistency, { x: MARGIN, y, size: 11, font: bold, color: NAVY });
     y -= 16;
     drawParagraph(page, consistencyNote, MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
-    footer(page, '2 / 4');
+    footer(page);
   }
 
   // ---------------- Page 3 — Domain breakdown ----------------
   {
-    const page = newPage();
+    const page = newPage('breakdown');
     header(page, t('PRACTICE INSIGHTS / DOMAIN ANALYSIS', 'نتائج التدريب / تحليل المجالات'));
     let y = PAGE_H - 110;
     page.drawText(t('Your domain breakdown', 'تفاصيل أدائك في كل مجال'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
@@ -352,12 +367,12 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
       page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.5, color: GRAY_LINE });
       y -= 11;
     });
-    footer(page, '3 / 4');
+    footer(page);
   }
 
   // ---------------- Page 4 — Practice plan + methodology ----------------
   {
-    const page = newPage();
+    const page = newPage('plan');
     header(page, t('PRACTICE INSIGHTS / PRACTICE PLAN', 'نتائج التدريب / خطة التدريب'));
     let y = PAGE_H - 110;
     page.drawText(t('Turn results into practice', 'حول النتائج إلى تدريب'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
@@ -365,7 +380,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     y = drawParagraph(page, t('Priorities are ordered by lowest exact domain key-agreement rate. Ties use the higher skipped share, then alphabetical domain ID.', 'رتبت الأولويات من أقل نسبة إجابات صحيحة في المجال، وعند التساوي حسب نسبة الأسئلة المتروكة الأعلى.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 18;
 
     if (A === 0 || C === N) {
-      page.drawText(t('No domain-level practice priorities apply to this run -- see the note on page 1.', 'لا توجد أولويات تدريب على مستوى المجالات لهذه المحاولة، راجع الملاحظة في الصفحة الأولى.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
+      page.drawText(t('No domain-level practice priorities apply to this run -- see the note on the profile page.', 'لا توجد أولويات تدريب على مستوى المجالات لهذه المحاولة، راجع الملاحظة في صفحة الملف التدريبي.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
       y -= 22;
     } else {
       top3.forEach((s, i) => {
@@ -392,37 +407,380 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
 
     page.drawText(t('How to use your next attempt', 'كيف تستفيد من محاولتك القادمة'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
     y -= 18;
-    drawParagraph(page, t('Review the method first. Use new, reviewed questions rather than memorizing the same draft items. This run contains no response-time evidence, calibrated norms or validated IQ estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
-    const sigY = MARGIN + 40;
+    drawParagraph(page, t('Review the method first. Use new, reviewed questions rather than memorizing the same draft items. This run contains no response-time evidence, calibrated norms or validated intelligence estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
+    footer(page);
+  }
+
+
+  // OMS-DEV-063: evidence-based development appendix; no changes to mail transport.
+  const evidence = domains.filter(s => s.total >= 5 && s.attempted / s.total >= 0.6);
+  const rate = (s: DomainStat) => s.correct / s.total;
+  const ranked = [...evidence].sort((a,b) => rate(b)-rate(a) || a.domain.localeCompare(b.domain));
+  const strengths = ranked.filter(s => rate(s) >= .75).slice(0,3);
+  const gaps = [...ranked].reverse().filter(s => rate(s) < .75).slice(0,3);
+  const limited = domains.filter(s => !evidence.includes(s));
+  const label = (s: DomainStat) => (DL[s.domain] ?? t('Other assessed domain','مجال آخر مقاس')) + ': ' + s.correct + '/' + s.total;
+  const names = (ss: DomainStat[]) => ss.map(label).join(' | ');
+  const exposure: Record<string,[string,string]> = {
+    numerical: ['Compare budgets and spreadsheet calculations; check units and assumptions.','قارن الميزانيات وحسابات الجداول وتحقق من الوحدات والافتراضات.'],
+    analytical: ['Map constraints in a business or study case and compare alternatives.','حدد قيود حالة دراسية أو عملية وقارن البدائل.'],
+    visual: ['Interpret charts and process maps; explain the pattern with evidence.','فسر الرسوم وخرائط العمليات واشرح النمط بالأدلة.'],
+    spatial: ['Practice diagrams, rotations and layout planning.','تدرب على المخططات والدوران وتخطيط المساحات.'],
+    logical: ['Build decision trees and test conclusions with counterexamples.','ابن أشجار القرارات واختبر الاستنتاجات بأمثلة مضادة.'],
+    linguistic: ['Summarize a briefing and distinguish claims from evidence.','لخص موجزا وميز بين الادعاءات والأدلة.'],
+    creative: ['Compare alternative solutions to an unfamiliar practical problem.','قارن حلولا بديلة لمشكلة عملية غير مألوفة.'],
+    critical: ['Compare sources and challenge assumptions in a short case.','قارن المصادر واختبر الافتراضات في حالة قصيرة.']
+  };
+  const practice = (s: DomainStat) => {const v = exposure[s.domain]; return v ? t(v[0],v[1]) : t('Review new items in this domain with a qualified reviewer.','راجع أسئلة جديدة في هذا المجال مع مراجع مؤهل.');};
+  function insightPage(title: string, eyebrow: string, sections: [string,string][], key: string) {
+    let page = newPage(key); header(page, eyebrow);
+    let y = PAGE_H-110;
+    y = drawParagraph(page,title,MARGIN,y,PAGE_W-2*MARGIN,22,display,NAVY,27)-18;
+    for (const [heading,body] of sections) {
+      const lines = wrapText(body,PAGE_W-2*MARGIN,10.5,font);
+      if (y - lines.length * 15 - 22 < 80) { footer(page); page = newPage(key + '+'); header(page, eyebrow); y = PAGE_H - 110; }
+      y = drawParagraph(page,heading,MARGIN,y,PAGE_W-2*MARGIN,13,bold,NAVY,17)-5;
+      y = drawParagraph(page,body,MARGIN,y,PAGE_W-2*MARGIN,10.5,font,BODY,15)-22;
+    }
+    footer(page);
+  }
+  insightPage(t('Personal SWOT profile','تحليل شخصي للقدرات'),t('DEVELOPMENT / EVIDENCE','التطوير / الأدلة'),[
+    [t('Strengths in this attempt','نقاط القوة في هذه المحاولة'),strengths.length ? names(strengths) : t('No domain meets the provisional strength rule with sufficient responses.','لا يوجد مجال يستوفي قاعدة القوة الأولية مع إجابات كافية.')],
+    [t('Development areas','مجالات التطوير'),gaps.length ? names(gaps) : t('No priority gap meets the current evidence rule.','لا توجد فجوة ذات أولوية وفقا لقاعدة الأدلة الحالية.')],
+    [t('Opportunities to explore','فرص للاستكشاف'),strengths.length ? strengths.map(s=>practice(s)).join(' ') : t('Explore varied tasks before identifying potential strengths.','استكشف مهاما متنوعة قبل تحديد نقاط القوة المحتملة.')],
+    [t('Potential challenges','التحديات المحتملة'),limited.length ? t('Limited response evidence: ','أدلة إجابة محدودة: ')+names(limited.slice(0,4)) : t('Unfamiliar formats, time pressure or language may influence performance; these were not independently measured.','قد تؤثر الصيغ غير المألوفة أو ضغط الوقت أو اللغة في الأداء ولم تقاس بصورة مستقلة.')],
+    [t('Interpretation limits','حدود التفسير'),t('Rules are provisional: at least five items and 60% attempted; 75% correct marks a sample strength. These are not validated ability or population norms.','القواعد أولية: خمسة أسئلة على الأقل ومحاولة 60% منها، ونسبة 75% صحيحة مؤشر قوة في العينة وليست معيارا مقننا.')]
+  ],'swot');
+  insightPage(t('Talent and career exploration','استكشاف المواهب والمسار المهني'),t('DEVELOPMENT / EXPOSURE','التطوير / الخبرة العملية'),[
+    [t('Potential talent indicators','مؤشرات المواهب المحتملة'),strengths.length ? t('Explore practical tasks supported by these measured domains: ','استكشف مهاما عملية تدعمها المجالات المقاسة التالية: ')+names(strengths) : t('There is insufficient evidence to identify a strength-based talent indicator.','لا توجد أدلة كافية لتحديد مؤشر موهبة قائم على نقاط القوة.')],
+    [t('Practical applications','التطبيقات العملية'),(strengths.length?strengths:gaps).map(s=>label(s)+': '+practice(s)).join(' ') || t('Try a range of supervised learning tasks.','جرب مجموعة من المهام التعليمية تحت الإشراف.')],
+    [t('Recommended exposure','الخبرات المقترحة'),gaps.map(s=>label(s)+': '+practice(s)).join(' ') || t('Maintain practice with new tasks and seek feedback.','واصل التدريب على مهام جديدة واطلب التغذية الراجعة.')],
+    [t('Career interpretation','التفسير المهني'),t('Use these examples to explore academic or workplace activities appropriate to your experience. Interests, qualifications, motivation and interpersonal skills need separate evidence. Do not use this report for hiring or exclusion decisions.','استخدم الأمثلة لاستكشاف أنشطة دراسية أو مهنية تناسب خبرتك. تتطلب الميول والمؤهلات والدافعية والمهارات الشخصية أدلة مستقلة. لا يستخدم التقرير لاتخاذ قرارات التوظيف أو الاستبعاد.')]
+  ],'career');
+  insightPage(t('30-60-90 day action plan','خطة تطوير لمدة 90 يوما'),t('DEVELOPMENT / ACTION','التطوير / العمل'),[
+    [t('Days 1-30 | Foundation','الأيام 1-30 | الأساس'),t('Establish a baseline using new reviewed tasks. Schedule three short practice sessions weekly. ','حدد خط أساس بمهام جديدة مراجعة وحدد ثلاث جلسات تدريب قصيرة أسبوعيا. ')+(gaps.length?names(gaps.slice(0,2)):t('Explore all measured domains.','استكشف جميع المجالات المقاسة.'))],
+    [t('Days 31-60 | Application','الأيام 31-60 | التطبيق'),(gaps.length?gaps.slice(0,2).map(practice).join(' '):t('Complete a practical case and explain the reasoning to a mentor.','أنجز حالة عملية واشرح التفكير لمرشد.'))],
+    [t('Days 61-90 | Consolidation','الأيام 61-90 | التثبيت'),t('Complete a new comparable practice assessment. Compare correct, attempted and skipped counts, and document one practical example of progress.','أكمل تقييما تدريبيا جديدا قابلا للمقارنة وقارن عدد الإجابات الصحيحة والمحاولات والأسئلة المتروكة ووثق مثالا عمليا للتقدم.')],
+    [t('Review with a mentor','المراجعة مع مرشد'),t('Review progress every two weeks. Adjust learning goals based on work samples and feedback, not this score alone.','راجع التقدم كل أسبوعين وعدل أهداف التعلم بناء على نماذج العمل والتغذية الراجعة وليس الدرجة وحدها.')]
+  ],'plan90');
+
+  // ======== OMS-DEV-063: full 15-page report (cover, contents, charts, deep dives, risk, schedule, verification) ========
+  const W_ = PAGE_W - 2 * MARGIN;
+  const SUB = rgb(0.278, 0.325, 0.4);
+  const GREY_SKIP = rgb(0.8, 0.82, 0.84);
+  const AMBER = rgb(0.78, 0.54, 0.09);
+  const rawOf = (page: any) => pageReg.find(r => r.page === page)!.raw;
+  // QR drawn on the raw page (never mirrored) with a 4-module quiet zone so phone cameras read it.
+  function drawQr(page: any, x: number, y: number, size: number, url: string) {
+    const raw = rawOf(page);
+    const qx = ar ? PAGE_W - x - size : x;
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    const n = qr.getModuleCount(), cell = size / (n + 8);
+    raw.drawRectangle({ x: qx, y, width: size, height: size, color: OMS.WHITE, borderColor: GRAY_LINE, borderWidth: 0.6 });
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) raw.drawRectangle({ x: qx + (c + 4) * cell, y: y + size - (r + 5) * cell, width: cell + 0.02, height: cell + 0.02, color: NAVY });
+    }
+  }
+  function title(page: any, text: string, y: number, lead?: string): number {
+    page.drawText(text, { x: MARGIN, y, size: 24, font: display, color: NAVY });
+    y -= 26;
+    if (lead) y = drawParagraph(page, lead, MARGIN, y, W_, 9.5, font, SUB, 13) - 14;
+    return y;
+  }
+  // Flowing text: starts a continuation page when the current one is full (never throws).
+  function flow(key: string, eyebrow: string) {
+    let page = newPage(key); header(page, eyebrow);
+    const st = { page, y: PAGE_H - 110 };
+    return {
+      st,
+      need(h: number) { if (st.y - h < 80) { footer(st.page); st.page = newPage(key + '+'); header(st.page, eyebrow); st.y = PAGE_H - 110; } },
+      done() { footer(st.page); },
+    };
+  }
+  const rateOf = (s: DomainStat) => (s.total ? s.correct / s.total : 0);
+  const EXERCISE: Record<string, [string, string]> = {
+    numerical: ['Take one monthly budget or price list and recompute three totals by hand, then check them against a calculator.', 'خذ ميزانية شهرية أو قائمة أسعار وأعد حساب ثلاثة إجماليات يدويا ثم راجعها بالآلة الحاسبة.'],
+    analytical: ['Write a five-rule seating or scheduling puzzle and solve it with a constraint table.', 'اكتب لغزا لترتيب مقاعد أو جدول مواعيد بخمس قواعد وحله بجدول قيود.'],
+    visual: ['Describe the rule behind three charts or matrices in one sentence each, then test it on a fourth.', 'صف القاعدة وراء ثلاثة رسوم أو مصفوفات بجملة واحدة لكل منها ثم اختبرها على رابعة.'],
+    spatial: ['Sketch an object from the front, side and top, then check the views against each other.', 'ارسم جسما من الأمام والجانب والأعلى ثم طابق المساقط ببعضها.'],
+    logical: ['Take five everyday claims and label each conclusion as certain, possible or not supported.', 'خذ خمس عبارات يومية وصنف كل استنتاج إلى مؤكد أو ممكن أو غير مدعوم.'],
+    linguistic: ['Summarize a one-page article in three sentences and mark which sentence is evidence and which is opinion.', 'لخص مقالا من صفحة في ثلاث جمل وحدد أي جملة دليل وأيها رأي.'],
+    creative: ['List four different ways to solve one practical problem, then pick one using two clear criteria.', 'اكتب أربع طرق مختلفة لحل مشكلة عملية واحدة ثم اختر واحدة بمعيارين واضحين.'],
+    critical: ['Compare two short sources on the same topic and list one assumption in each.', 'قارن مصدرين قصيرين عن الموضوع نفسه واكتب افتراضا واحدا في كل منهما.'],
+  };
+  const exerciseOf = (s: DomainStat) => { const v = EXERCISE[s.domain]; return v ? t(v[0], v[1]) : t('Solve three new reviewed items in this domain and explain each step.', 'حل ثلاثة أسئلة جديدة مراجعة في هذا المجال واشرح كل خطوة.'); };
+  const dName = (s: DomainStat) => DL[s.domain] ?? t('Other assessed domain', 'مجال آخر مقاس');
+
+  // Cover uses the approved report layout. Values are drawn from the completed attempt.
+  {
+    const page = newPage('cover');
+    const raw = rawOf(page);
+    raw.drawRectangle({ x: 26, y: 26, width: PAGE_W - 52, height: PAGE_H - 52, borderColor: OMS.GOLD_DARK, borderWidth: 1 });
+    const x = 73, width = PAGE_W - 2 * x;
+    const coverDisplay = ar ? display : await pdf.embedFont(StandardFonts.TimesRomanBold);
+    const lockup = 'MINDProof';
+    page.drawText(lockup, { x: 56, y: PAGE_H - 66, size: 15, font: bold, color: NAVY });
+    page.drawText('A S S E S S M E N T', { x: 56, y: PAGE_H - 80, size: 6, font: bold, color: OMS.GOLD_DARK });
+    const company = 'O M S A Z E';
+    page.drawText(company, { x: PAGE_W - 56 - bold.widthOfTextAtSize(company, 12), y: PAGE_H - 66, size: 12, font: bold, color: NAVY });
+
+    let y = PAGE_H - 223;
+    page.drawText(t('A S S E S S M E N T  R E P O R T', 'تقرير التقييم'), { x, y, size: 8.5, font: bold, color: OMS.GOLD_DARK });
+    y = drawParagraph(page, t('Reasoning Profile Report', 'تقرير الملف الاستدلالي'), x, y - 52, ar ? width : 380, ar ? 34 : 42, coverDisplay, NAVY, 47) - 2;
+    y = drawParagraph(page, examName(d.examTag, ar ? 'ar' : 'en'), x, y + 10, width, 11, font, SUB, 15) - 3;
+    page.drawRectangle({ x, y, width: 108, height: 4, color: OMS.GOLD_DARK });
+    y -= 30;
+    page.drawText(t('Prepared for', 'أعد للمتقدم'), { x, y, size: 10, font, color: MUTED });
+    y = drawParagraph(page, name, x, y - 34, width, 28, ar ? nameFont : arabicName ? nameFont : coverDisplay, NAVY, 33);
+    const assessmentDate = new Date(d.submittedAt ?? '');
+    const dateText = Number.isFinite(assessmentDate.valueOf())
+      ? new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(assessmentDate)
+      : fmtDate(d.submittedAt);
+    page.drawText(t('Assessment date: ', 'تاريخ التقييم: ') + dateText, { x, y: y + 4, size: 10.5, font, color: BODY });
+    y -= 62;
+    page.drawRectangle({ x, y, width: 163, height: 40, color: rgb(0.98, 0.97, 0.94), borderColor: OMS.GOLD_DARK, borderWidth: 0.7 });
+    const result = t('Result', 'النتيجة');
+    page.drawText(result, { x: x + 20, y: y + 15, size: 12, font, color: MUTED });
+    page.drawText(t(C + ' of ' + N, C + ' من ' + N), { x: x + 72, y: y + 15, size: 13, font: bold, color: NAVY });
+
+    if (verifyUrl) drawQr(page, x + 4, 148, 86, verifyUrl);
+    const verifyX = verifyUrl ? x + 114 : x;
+    page.drawText(t('Verify this report', 'تحقق من هذا التقرير'), { x: verifyX, y: 207, size: 12, font: ar ? bold : coverDisplay, color: NAVY });
+    page.drawText(reportId, { x: verifyX, y: 185, size: 11, font: bold, color: NAVY });
+    if (verifyUrl) drawParagraph(page, winAnsiSafe(verifyUrl.replace(/^https:\/\//, '')), verifyX, 165, width - (verifyX - x), 8.5, font, SUB, 11);
+
+    page.drawRectangle({ x, y: 85, width: 1.2, height: 25, color: OMS.GOLD_DARK });
+    drawParagraph(page, t('Practice and developmental assessment performance. No validated score, norms or percentiles are given.', 'أداء تدريبي وتطويري في التقييم. لا يتضمن درجة معتمدة أو معايير مرجعية أو رتبا مئوية.'), x + 9, 101, width - 12, 8.5, font, SUB, 11);
+  }
+
+  // ---------------- Contents and how to read ----------------
+  {
+    const page = newPage('contents');
+    header(page, t('PRACTICE INSIGHTS / CONTENTS', 'نتائج التدريب / المحتويات'));
+    let y = title(page, t('What is inside', 'محتويات التقرير'), PAGE_H - 110, t('The report moves from your results to what they mean and then to a plan you can follow.', 'ينتقل التقرير من نتائجك إلى معناها ثم إلى خطة يمكنك اتباعها.'));
+    const toc: [string, string][] = [
+      [t('Your practice profile', 'ملفك التدريبي'), 'overview'], [t('Domain performance map', 'خريطة الأداء في المجالات'), 'radar'],
+      [t('Domain breakdown', 'تفاصيل كل مجال'), 'breakdown'], [t('Response pattern by domain', 'نمط الإجابات في كل مجال'), 'pattern'],
+      [t('Strengths in detail', 'نقاط القوة بالتفصيل'), 'strengths'], [t('Development areas in detail', 'مجالات التطوير بالتفصيل'), 'gaps'],
+      [t('Personal SWOT profile', 'تحليل شخصي للقدرات'), 'swot'], [t('Talent and career exploration', 'استكشاف المواهب والمسار المهني'), 'career'],
+      [t('Risks and interpretation limits', 'المخاطر وحدود التفسير'), 'risk'], [t('Turn results into practice', 'حول النتائج إلى تدريب'), 'plan'],
+      [t('30-60-90 day action plan', 'خطة تطوير لمدة 90 يوما'), 'plan90'], [t('12-week practice schedule', 'جدول تدريب لمدة 12 أسبوعا'), 'weeks'],
+      [t('Verification and sign-off', 'التحقق والاعتماد'), 'verify'],
+    ];
+    tocRows = toc.map(([label, key]) => ({ page, y: (y -= 22) + 22, label, key }));
+    y -= 18;
+    page.drawText(t('How to read the colors', 'كيف تقرأ الألوان'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
+    y -= 20;
+    ([[TEAL, t('Teal: 75% or more correct in a domain, a strength in this sample.', 'أزرق: 75% أو أكثر صحيحة في المجال، نقطة قوة في هذه العينة.')],
+      [AMBER, t('Amber: 40% to 74% correct, mixed result.', 'برتقالي: من 40% إلى 74% صحيحة، نتيجة متوسطة.')],
+      [CORAL, t('Coral: under 40% correct, review recommended.', 'أحمر: أقل من 40% صحيحة، يوصى بالمراجعة.')],
+      [GREY_SKIP, t('Grey: skipped or no response evidence.', 'رمادي: أسئلة متروكة أو بلا إجابات.')]] as [any, string][]).forEach(([c, txt]) => {
+      page.drawRectangle({ x: MARGIN, y: y - 8, width: 10, height: 10, color: c });
+      page.drawText(txt, { x: MARGIN + 18, y: y - 7, size: 9.5, font, color: BODY });
+      y -= 20;
+    });
+    footer(page);
+  }
+
+  // ---------------- Response pattern chart ----------------
+  {
+    const page = newPage('pattern');
+    header(page, t('PRACTICE INSIGHTS / RESPONSE PATTERN', 'نتائج التدريب / نمط الإجابات'));
+    let y = title(page, t('Response pattern by domain', 'نمط الإجابات في كل مجال'), PAGE_H - 110, t('Each bar splits the questions of one domain into correct, not correct and skipped. A long grey part points to time or format; a long coral part points to the method.', 'يقسم كل شريط أسئلة المجال إلى صحيحة وغير صحيحة ومتروكة. الجزء الرمادي الطويل يشير إلى الوقت أو شكل السؤال، والجزء الأحمر الطويل يشير إلى طريقة الحل.'));
+    const labelW = 150, chartX = MARGIN + labelW, chartW = W_ - labelW - 40, barH = 16;
+    [0, 25, 50, 75, 100].forEach(v => {
+      const x = chartX + (v / 100) * chartW;
+      page.drawLine({ start: { x, y: y + 4 }, end: { x, y: y - Math.max(1, nD) * 30 }, thickness: 0.4, color: GRAY_LINE });
+      const lbl = `${v}%`;
+      page.drawText(lbl, { x: x - font.widthOfTextAtSize(lbl, 7) / 2, y: y + 8, size: 7, font, color: MUTED2 });
+    });
+    y -= 6;
+    domains.forEach(s => {
+      const w = Math.max(0, s.attempted - s.correct);
+      page.drawText(dName(s), { x: MARGIN, y: y - 12, size: 9, font: bold, color: NAVY });
+      let bx = chartX;
+      ([[s.correct, TEAL], [w, CORAL], [s.skipped, GREY_SKIP]] as [number, any][]).forEach(([v, c]) => {
+        const bw = s.total ? (v / s.total) * chartW : 0;
+        if (bw > 0) { page.drawRectangle({ x: bx, y: y - barH, width: bw, height: barH, color: c }); bx += bw; }
+      });
+      const p = `${pct1(s.correct, s.total)}%`;
+      page.drawText(p, { x: chartX + chartW + 6, y: y - 12, size: 8.5, font: bold, color: NAVY });
+      y -= 30;
+    });
+    y -= 6;
+    let lx = MARGIN;
+    ([[t('Correct', 'صحيحة'), TEAL], [t('Not correct', 'غير صحيحة'), CORAL], [t('Skipped', 'متروكة'), GREY_SKIP]] as [string, any][]).forEach(([l, c]) => {
+      page.drawRectangle({ x: lx, y: y - 7, width: 8, height: 8, color: c });
+      page.drawText(l, { x: lx + 12, y: y - 7, size: 9, font, color: BODY });
+      lx += 12 + font.widthOfTextAtSize(l, 9) + 24;
+    });
+    y -= 30;
+    const skipHeavy = domains.filter(s => s.total && s.skipped / s.total >= 0.3);
+    const wrongHeavy = domains.filter(s => s.attempted && (s.attempted - s.correct) / s.total >= 0.5);
+    page.drawText(t('What the pattern shows', 'ماذا يوضح النمط'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
+    y -= 18;
+    y = drawParagraph(page, skipHeavy.length ? t('Many skips in: ', 'أسئلة متروكة كثيرة في: ') + skipHeavy.map(dName).join(' | ') + t('. Practice pacing and unfamiliar formats here first.', '. تدرب على إدارة الوقت والأشكال غير المألوفة هنا أولا.') : t('No domain had a high share of skipped questions.', 'لا يوجد مجال فيه نسبة عالية من الأسئلة المتروكة.'), MARGIN, y, W_, 10, font, BODY, 13.5) - 8;
+    drawParagraph(page, wrongHeavy.length ? t('Half or more not correct in: ', 'نصف الأسئلة أو أكثر غير صحيحة في: ') + wrongHeavy.map(dName).join(' | ') + t('. Review the method step by step before doing more items.', '. راجع طريقة الحل خطوة بخطوة قبل حل أسئلة أكثر.') : t('No domain had half or more of its questions answered incorrectly.', 'لا يوجد مجال كانت نصف أسئلته أو أكثر غير صحيحة.'), MARGIN, y, W_, 10, font, BODY, 13.5);
+    footer(page);
+  }
+
+  // ---------------- Strengths and development areas in detail ----------------
+  function detailPages(key: string, eyebrow: string, heading: string, lead: string, list: DomainStat[], empty: string, accent: any, kind: 'strength' | 'gap') {
+    const f = flow(key, eyebrow);
+    f.st.y = title(f.st.page, heading, f.st.y, lead);
+    if (!list.length) { f.st.page.drawText(empty, { x: MARGIN, y: f.st.y, size: 10, font, color: MUTED }); f.done(); return; }
+    list.forEach((s, i) => {
+      const body1 = kind === 'strength'
+        ? t(`You answered ${s.correct} of ${s.total} correctly, ${pct1(s.correct, s.total)}%, with ${s.skipped} skipped. Use this domain as an anchor: explain to yourself how you solved these items and reuse that method elsewhere.`, `أجبت إجابة صحيحة عن ${s.correct} من ${s.total}، بنسبة ${pct1(s.correct, s.total)}%، وتركت ${s.skipped}. استخدم هذا المجال كنقطة ارتكاز: اشرح لنفسك كيف حللت أسئلته وانقل الطريقة إلى مجالات أخرى.`)
+        : t(`You answered ${s.correct} of ${s.total} correctly, ${pct1(s.correct, s.total)}%, with ${Math.max(0, s.attempted - s.correct)} not correct and ${s.skipped} skipped. Method to practice: ${DT[s.domain] ?? 'review each step with a qualified reviewer.'}`, `أجبت إجابة صحيحة عن ${s.correct} من ${s.total}، بنسبة ${pct1(s.correct, s.total)}%، وكانت ${Math.max(0, s.attempted - s.correct)} غير صحيحة و ${s.skipped} متروكة. الطريقة المقترحة: ${DT[s.domain] ?? 'راجع كل خطوة مع مراجع مؤهل.'}`);
+      const body2 = t('Try this: ', 'جرب هذا: ') + exerciseOf(s);
+      const l1 = wrapText(body1, W_ - 40, 9.5, font).length, l2 = wrapText(body2, W_ - 40, 9.5, font).length;
+      const cardH = 50 + (l1 + l2) * 13;
+      f.need(cardH + 12);
+      const p = f.st.page; let y = f.st.y;
+      p.drawRectangle({ x: MARGIN, y: y - cardH, width: W_, height: cardH, color: GRAY_BG });
+      p.drawRectangle({ x: MARGIN, y: y - cardH, width: 4, height: cardH, color: accent });
+      p.drawText(`${String(i + 1).padStart(2, '0')}  ${dName(s)}`, { x: MARGIN + 18, y: y - 20, size: 12.5, font: bold, color: NAVY });
+      const barX = MARGIN + 18, barY = y - 34, barW = W_ - 40;
+      p.drawRectangle({ x: barX, y: barY, width: barW, height: 5, color: GRAY_LINE });
+      if (s.total) p.drawRectangle({ x: barX, y: barY, width: barW * rateOf(s), height: 5, color: accent });
+      let yy = drawParagraph(p, body1, MARGIN + 18, y - 50, W_ - 40, 9.5, font, BODY, 13);
+      drawParagraph(p, body2, MARGIN + 18, yy - 2, W_ - 40, 9.5, font, SUB, 13);
+      f.st.y = y - cardH - 12;
+    });
+    f.done();
+  }
+  const byRateDesc = [...domains].sort((a, b) => rateOf(b) - rateOf(a) || a.domain.localeCompare(b.domain));
+  const strengthList = byRateDesc.filter(s => s.attempted > 0 && rateOf(s) >= 0.6).slice(0, 4);
+  const gapList = [...byRateDesc].reverse().filter(s => rateOf(s) < 0.6).slice(0, 4);
+  detailPages('strengths', t('DEVELOPMENT / STRENGTHS', 'التطوير / نقاط القوة'), t('Strengths in detail', 'نقاط القوة بالتفصيل'), t('Domains with 60% or more correct in this attempt, highest first. Ranking is within your own results, not against other people.', 'المجالات التي وصلت إلى 60% أو أكثر صحيحة في هذه المحاولة، من الأعلى. الترتيب داخل نتائجك أنت، وليس مقارنة بغيرك.'), strengthList, t('No domain reached 60% correct in this attempt, so no strength is listed yet.', 'لم يصل أي مجال إلى 60% صحيحة في هذه المحاولة، لذلك لا توجد نقطة قوة مسجلة بعد.'), TEAL, 'strength');
+  detailPages('gaps', t('DEVELOPMENT / GROWTH AREAS', 'التطوير / مجالات التحسين'), t('Development areas in detail', 'مجالات التطوير بالتفصيل'), t('Domains under 60% correct in this attempt, lowest first, each with a method and a practical exercise.', 'المجالات التي أقل من 60% صحيحة في هذه المحاولة، من الأقل، ومع كل منها طريقة وتمرين عملي.'), gapList, t('Every domain reached 60% or more correct. Keep practicing with new items to hold the level.', 'وصلت كل المجالات إلى 60% أو أكثر. واصل التدريب على أسئلة جديدة للحفاظ على المستوى.'), CORAL, 'gap');
+
+  // ---------------- Risks and interpretation limits ----------------
+  {
+    const page = newPage('risk');
+    header(page, t('INTERPRETATION / RISK', 'التفسير / المخاطر'));
+    let y = title(page, t('Risks and interpretation limits', 'المخاطر وحدود التفسير'), PAGE_H - 110, t('Before acting on this report, check what could make one attempt look better or worse than your real level.', 'قبل الاعتماد على هذا التقرير، راجع ما قد يجعل محاولة واحدة تبدو أفضل أو أسوأ من مستواك الحقيقي.'));
+    const skipRate = N ? S / N : 0, acc = A ? C / A : 0, minTotal = domains.length ? Math.min(...domains.map(s => s.total)) : 0;
+    const lv = (h: boolean, m: boolean) => (h ? 2 : m ? 1 : 0);
+    const risks: [string, number, string][] = [
+      [t('Skipped questions', 'الأسئلة المتروكة'), lv(skipRate > 0.2, skipRate > 0.1), t(`${pct1(S, N)}% skipped. Many skips usually mean time pressure or unfamiliar formats.`, `نسبة المتروك ${pct1(S, N)}%. كثرة المتروك تعني غالبا ضغط الوقت أو أشكالا غير مألوفة.`)],
+      [t('Guessing noise', 'تأثير التخمين'), lv(A > 0 && acc < 0.35, A > 0 && acc < 0.5), t(`${pct1(C, A)}% of answered items were correct. Results close to chance are hard to read.`, `نسبة الصحيح من المجاب ${pct1(C, A)}%. النتائج القريبة من الصدفة صعبة التفسير.`)],
+      [t('Small samples per domain', 'عينات صغيرة في كل مجال'), lv(minTotal < 5, minTotal < 10), t(`The smallest domain has ${minTotal} questions. One answer can move a small domain a lot.`, `أصغر مجال فيه ${minTotal} أسئلة. إجابة واحدة قد تغير نسبة المجال الصغير كثيرا.`)],
+      [t('Uneven profile', 'تفاوت الملف'), lv(stdevPct >= 24, stdevPct >= 12), t(`Spread between domains is ${stdevPct.toFixed(1)} points. Confirm big gaps with a second attempt.`, `التفاوت بين المجالات ${stdevPct.toFixed(1)} نقطة. أكد الفجوات الكبيرة بمحاولة ثانية.`)],
+      [t('Draft question bank', 'بنك أسئلة تجريبي'), 2, t('Questions are not yet reviewed or normed. Treat every number as practice feedback only.', 'الأسئلة لم تراجع أو تقنن بعد. اعتبر كل رقم ملاحظة تدريب فقط.')],
+      [t('Language and format', 'اللغة وشكل السؤال'), 1, t('Some language items stay in English. Reading speed and the device used may affect results.', 'بعض أسئلة اللغة تبقى بالإنجليزية. سرعة القراءة والجهاز المستخدم قد يؤثران في النتائج.')],
+    ];
+    const LV = [[t('Low', 'منخفض'), TEAL], [t('Medium', 'متوسط'), AMBER], [t('High', 'مرتفع'), CORAL]] as [string, any][];
+    risks.forEach(([k, l, txt]) => {
+      const lines = wrapText(txt, W_ - 230, 9, font);
+      const h = Math.max(30, lines.length * 12 + 14);
+      page.drawRectangle({ x: MARGIN, y: y - h, width: W_, height: h, color: GRAY_BG });
+      page.drawText(k, { x: MARGIN + 12, y: y - 19, size: 10, font: bold, color: NAVY });
+      page.drawRectangle({ x: MARGIN + 150, y: y - 22, width: 58, height: 15, color: LV[l][1] });
+      const lw = bold.widthOfTextAtSize(LV[l][0], 8);
+      page.drawText(LV[l][0], { x: MARGIN + 179 - lw / 2, y: y - 18, size: 8, font: bold, color: OMS.WHITE });
+      lines.forEach((ln, i) => page.drawText(ln, { x: MARGIN + 220, y: y - 17 - i * 12, size: 9, font, color: BODY }));
+      y -= h + 8;
+    });
+    y -= 10;
+    page.drawText(t('Do not use this report for', 'لا تستخدم هذا التقرير في'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
+    y -= 18;
+    drawParagraph(page, t('Hiring, admission, promotion or exclusion decisions; clinical or educational diagnosis; comparing yourself with other people. Use it to plan practice and to track your own progress over time.', 'قرارات التوظيف أو القبول أو الترقية أو الاستبعاد، أو التشخيص الطبي أو التعليمي، أو مقارنة نفسك بغيرك. استخدمه لتخطيط التدريب ومتابعة تقدمك أنت مع الوقت.'), MARGIN, y, W_, 10, font, BODY, 13.5);
+    footer(page);
+  }
+
+  // ---------------- 12-week schedule ----------------
+  {
+    const page = newPage('weeks');
+    header(page, t('DEVELOPMENT / SCHEDULE', 'التطوير / الجدول'));
+    let y = title(page, t('12-week practice schedule', 'جدول تدريب لمدة 12 أسبوعا'), PAGE_H - 110, t('Three short sessions a week. Weeks rotate through your growth areas first, then keep strengths active. Retest in week 12.', 'ثلاث جلسات قصيرة أسبوعيا. تبدأ الأسابيع بمجالات التحسين ثم تحافظ على نقاط القوة. أعد الاختبار في الأسبوع 12.'));
+    const focus = [...gapList, ...strengthList.filter(s => !gapList.includes(s))];
+    const fallback = domains.length ? domains : [];
+    const cols = [MARGIN, MARGIN + 60, MARGIN + 200];
+    page.drawRectangle({ x: MARGIN, y: y - 20, width: W_, height: 20, color: NAVY });
+    [t('Week', 'الأسبوع'), t('Focus', 'التركيز'), t('Activity and checkpoint', 'النشاط ونقطة التحقق')].forEach((h, i) => page.drawText(h, { x: cols[i] + 8, y: y - 14, size: 8.5, font: bold, color: OMS.WHITE }));
+    y -= 20;
+    for (let wk = 1; wk <= 12; wk++) {
+      const src = focus.length ? focus : fallback;
+      const s = src.length ? src[(wk - 1) % src.length] : null;
+      const fName = wk === 12 ? t('Retest', 'إعادة الاختبار') : wk === 6 ? t('Mid review', 'مراجعة منتصف المدة') : s ? dName(s) : t('All domains', 'كل المجالات');
+      const act = wk === 12 ? t('Take a new comparable practice attempt and compare with this report.', 'أد محاولة تدريب جديدة مماثلة وقارنها بهذا التقرير.')
+        : wk === 6 ? t('Redo 10 mixed items, note time per item and what changed.', 'أعد حل 10 أسئلة متنوعة وسجل الوقت لكل سؤال وما الذي تغير.')
+        : s ? exerciseOf(s) : t('Solve 10 mixed reviewed items and explain each answer.', 'حل 10 أسئلة متنوعة مراجعة واشرح كل إجابة.');
+      const lines = wrapText(act, W_ - 210, 8.5, font);
+      const h = Math.max(24, lines.length * 11 + 10);
+      if (wk % 2 === 0) page.drawRectangle({ x: MARGIN, y: y - h, width: W_, height: h, color: GRAY_BG });
+      page.drawText(t(`Week ${wk}`, `الأسبوع ${wk}`), { x: cols[0] + 8, y: y - 15, size: 8.5, font: bold, color: NAVY });
+      page.drawText(fName, { x: cols[1] + 8, y: y - 15, size: 8.5, font: bold, color: wk === 12 || wk === 6 ? OMS.GOLD_DARK : NAVY });
+      lines.forEach((ln, i) => page.drawText(ln, { x: cols[2] + 8, y: y - 15 - i * 11, size: 8.5, font, color: BODY }));
+      y -= h;
+    }
+    footer(page);
+  }
+
+  // ---------------- Verification and sign-off ----------------
+  {
+    const page = newPage('verify');
+    header(page, t('VERIFICATION / SIGN-OFF', 'التحقق / الاعتماد'));
+    let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, t('This report and the completion certificate carry the same ID. Anyone you share them with can check the record online.', 'يحمل هذا التقرير وشهادة الإتمام الرقم نفسه. يمكن لأي شخص تشاركهما معه التحقق من السجل على الإنترنت.'));
+    const boxH = 150;
+    page.drawRectangle({ x: MARGIN, y: y - boxH, width: W_, height: boxH, color: GRAY_BG });
+    if (verifyUrl) drawQr(page, MARGIN + 16, y - boxH + 16, 118, verifyUrl);
+    const tx = MARGIN + (verifyUrl ? 150 : 16);
+    page.drawText(t('REPORT ID', 'رقم التقرير'), { x: tx, y: y - 28, size: 8, font: bold, color: MUTED });
+    page.drawText(reportId, { x: tx, y: y - 48, size: 16, font: bold, color: NAVY });
+    drawParagraph(page, verifyUrl ? t('Scan the code or open the verification page and enter the ID. A valid record shows the name, assessment and date. The ID stays the same if the report is sent again.', 'امسح الرمز أو افتح صفحة التحقق وأدخل الرقم. السجل الصحيح يعرض الاسم والاختبار والتاريخ. يبقى الرقم كما هو إذا أعيد إرسال التقرير.') : t('Verification is not available for this run yet. Keep the run number for any enquiry.', 'التحقق غير متاح لهذه المحاولة بعد. احتفظ برقم المحاولة لأي استفسار.'), tx, y - 70, W_ - (tx - MARGIN) - 16, 9, font, SUB, 12.5);
+    y -= boxH + 26;
+    page.drawText(t('Your data', 'بياناتك'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
+    y -= 18;
+    y = drawParagraph(page, t('The verification page shows only the name, assessment, date and status. Your answers and email address are never shown there. To ask for a copy or a correction, reply to the email that carried this report.', 'تعرض صفحة التحقق الاسم والاختبار والتاريخ والحالة فقط، ولا تعرض إجاباتك ولا بريدك الإلكتروني أبدا. لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.'), MARGIN, y, W_, 10, font, BODY, 13.5);
+    const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
-    const sigBlockW = 210;
-    const rightX = PAGE_W - MARGIN - sigBlockW;
-    const sig1 = ar ? B.signatureAr : B.signatureEn, sig2 = ar ? B.signatureEn : B.signatureAr;
+    const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
+    const sig1 = ar ? B.signatureAr : B.signatureEn;
     if (sig1) { const dm = fit(sig1, 150, 50); page.drawImage(sig1, { x: MARGIN, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: MARGIN, y: sigY + 26 }, end: { x: MARGIN + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
-    page.drawText(SIGNER.name, { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
+    page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
     page.drawText(t(SIGNER.title, SIGNER.titleAr), { x: MARGIN, y: sigY, size: 8.5, font, color: MUTED });
-    if (sig2) { const dm = fit(sig2, 130, 50); page.drawImage(sig2, { x: rightX + sigBlockW - dm.width, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: rightX, y: sigY + 26 }, end: { x: rightX + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
     page.drawText('OMSAZE', { x: rightX, y: sigY + 12, size: 10, font: bold, color: NAVY });
     page.drawText('Digital Labs', { x: rightX, y: sigY, size: 8.5, font, color: MUTED });
-    footer(page, '4 / 4');
+    footer(page);
   }
 
+  // ---------------- Reading order, contents page numbers and footers ----------------
+  {
+    const ORDER = ['cover', 'contents', 'overview', 'radar', 'breakdown', 'pattern', 'strengths', 'gaps', 'swot', 'career', 'risk', 'plan', 'plan90', 'weeks', 'verify'];
+    const base = (k: string) => k.replace(/\++$/, '');
+    const rank = (k: string) => { const i = ORDER.indexOf(base(k)); return i < 0 ? ORDER.length : i; };
+    const ordered = pageReg.map((r, i) => ({ ...r, i })).sort((a, b) => rank(a.key) - rank(b.key) || a.i - b.i);
+    for (let i = pdf.getPageCount() - 1; i >= 0; i--) pdf.removePage(i);
+    ordered.forEach(r => pdf.addPage(r.raw));
+    const total = ordered.length;
+    ordered.forEach((r, i) => { if (r.key !== 'cover') drawFooter(r.page, `${i + 1} / ${total}`); });
+    tocRows.forEach(row => {
+      const n = ordered.findIndex(r => r.key === row.key);
+      row.page.drawText(row.label, { x: MARGIN, y: row.y, size: 11, font, color: BODY });
+      const num = n >= 0 ? String(n + 1) : '-';
+      row.page.drawLine({ start: { x: MARGIN, y: row.y - 7 }, end: { x: PAGE_W - MARGIN, y: row.y - 7 }, thickness: 0.4, color: GRAY_LINE });
+      row.page.drawText(num, { x: PAGE_W - MARGIN - bold.widthOfTextAtSize(num, 11), y: row.y, size: 11, font: bold, color: NAVY });
+    });
+  }
   return pdf.save();
 }
 
 function reportSummaryHtml(d: ReportMail): string {
   const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   const sigs = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh, Founder &amp; CEO - OMSAZE" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div><div style="font-size:11px;color:#5B6B7B">Founder &amp; CEO - OMSAZE</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="المؤسس والرئيس التنفيذي - OMSAZE" width="120" style="display:block;max-width:120px;height:auto"></td>
+    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
+    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
   </tr></table>`;
   if (d.lang === 'ar') {
     return `<div dir="rtl" lang="ar" style="font-family:Tahoma,Arial,sans-serif;color:#1D2939;max-width:560px;text-align:right">
   <p>مرحبا ${esc(d.name)}،</p>
   <p>شكرا لإتمامك اختبار التدريب من OMSAZE: <b>${esc(examName(d.examTag, 'ar'))}</b>. عدد إجاباتك الصحيحة: <b dir="ltr">${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل، ويشمل النظرة العامة وخريطة الأداء وتفاصيل المجالات وخطة التدريب، وشهادة الإتمام.</p>
+  <p>${d.certificateBytes ? 'تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.' : 'تجد مرفقا بهذه الرسالة تقرير التدريب الكامل في 15 صفحة. ولا تصدر شهادة إتمام لهذه المحاولة لأن درجتك أقل من حد النجاح.'}</p>
   <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. ليست اختبار ذكاء معتمدا ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
   <div dir="ltr">${sigs}</div>
   </div>`;
@@ -430,11 +788,11 @@ function reportSummaryHtml(d: ReportMail): string {
   return `<div style="font-family:Arial,sans-serif;color:#1D2939;max-width:560px">
   <p>Hi ${esc(d.name)},</p>
   <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Your saved draft-key agreement: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>Your full practice report (profile overview, domain performance map, domain breakdown and practice plan) and your completion certificate are both attached to this email as PDF files.</p>
-  <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated IQ assessment, percentile, pass/fail decision, or accredited credential.</p>
+  <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR)${d.certificateBytes ? ' and your completion certificate are both attached to this email as PDF files.' : ' is attached to this email as a PDF file. No completion certificate is attached: this attempt did not reach the pass mark.'}</p>
+  <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated intelligence assessment, percentile, pass/fail decision, or accredited credential.</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh, Founder &amp; CEO - OMSAZE" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div><div style="font-size:11px;color:#5B6B7B">Founder &amp; CEO - OMSAZE</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="المؤسس والرئيس التنفيذي - OMSAZE" width="120" style="display:block;max-width:120px;height:auto"></td>
+    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
+    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
   </tr></table>
   </div>`;
 }
@@ -448,7 +806,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string): Promise<boolean> {
+async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string): Promise<boolean> {
   const user = normalizeEmail(Deno.env.get('OMSAZE_GMAIL_SENDER'));
   if (user !== 'mohamedtahereshesh@gmail.com') throw new Error('Staging Gmail sender mismatch');
   const pass = (Deno.env.get('OMSAZE_GMAIL_APP_PASSWORD') ?? '').replace(/\s/g, '');
@@ -460,7 +818,7 @@ async function gmailSend(subject: string, html: string, recipient: string, certB
       from: { name: 'OMSAZE', address: user }, to: recipient, subject, html,
       attachments: [
         { filename: reportFilename, content: Buffer.from(reportBytes), contentType: 'application/pdf' },
-        { filename: certFilename, content: Buffer.from(certBytes), contentType: 'application/pdf' },
+        ...(certBytes ? [{ filename: certFilename, content: Buffer.from(certBytes), contentType: 'application/pdf' }] : []),
       ],
       messageId: '<omsaze-report-' + messageIdSeed.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 160) + '@gmail.com>',
     });
@@ -468,7 +826,7 @@ async function gmailSend(subject: string, html: string, recipient: string, certB
   } finally { transport.close(); }
 }
 
-async function resendSend(subject: string, html: string, recipient: string, certBytes: Uint8Array, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<boolean> {
+async function resendSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<boolean> {
   const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('OMSAZE_VERIFICATION_FROM');
   if (!key || !from) throw new Error('Report sender is not configured');
   const response = await fetch('https://api.resend.com/emails', {
@@ -476,7 +834,7 @@ async function resendSend(subject: string, html: string, recipient: string, cert
     body: JSON.stringify({
       from, to: [recipient], subject, html, attachments: [
         { filename: reportFilename, content: toBase64(reportBytes) },
-        { filename: certFilename, content: toBase64(certBytes) },
+        ...(certBytes ? [{ filename: certFilename, content: toBase64(certBytes) }] : []),
       ]
     }),
     signal: AbortSignal.timeout(12000),
@@ -487,7 +845,9 @@ async function resendSend(subject: string, html: string, recipient: string, cert
 export async function deliverReportMail(d: ReportMail): Promise<void> {
   requireStaging();
   const recipient = normalizeEmail(d.email);
-  const subject = d.lang === 'ar' ? `OMSAZE — تقرير التدريب وشهادة الإتمام — ${examName(d.examTag, 'ar')}` : `OMSAZE — Your ${examName(d.examTag, 'en')} report and certificate`;
+  const subject = d.lang === 'ar'
+    ? `OMSAZE — تقرير التدريب${d.certificateBytes ? ' وشهادة الإتمام' : ''} — ${examName(d.examTag, 'ar')}`
+    : `OMSAZE — Your ${examName(d.examTag, 'en')} report${d.certificateBytes ? ' and certificate' : ''}`;
   const html = reportSummaryHtml(d);
   const reportBytes = await reportPdfBytes(d);
   const stamp = isoDateUtc();
@@ -504,3 +864,6 @@ export async function deliverReportMail(d: ReportMail): Promise<void> {
   }
   if (!sent) throw new Error('Report email was not accepted by the mail provider');
 }
+
+// Test hook (OMS-DEV-063): renders the report PDF without sending mail.
+export { reportPdfBytes as renderReportPdfForTest };
