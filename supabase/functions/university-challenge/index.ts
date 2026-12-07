@@ -169,6 +169,7 @@ Deno.serve(async (req) => {
         if (!questions) return reply({error:'Unable to resume session'}, 503);
         return reply({
           testId: existing.id,
+          candidateNameAr: existing.candidate_name_ar ?? null,
           policy: POLICY,
           questions,
           answers: existing.answers,
@@ -180,6 +181,10 @@ Deno.serve(async (req) => {
 
       const candidateName = typeof b.candidateName === 'string' ? b.candidateName.trim() : '';
       if (candidateName.length < 2 || candidateName.length > 120) return reply({error:'Enter your full name.'}, 400);
+      const candidateNameAr = typeof b.candidateNameAr === 'string' ? b.candidateNameAr.trim() : '';
+      if (candidateNameAr && (candidateNameAr.length < 2 || candidateNameAr.length > 120 || !/[\u0600-\u06FF]/.test(candidateNameAr))) {
+        return reply({error: language === 'ar' ? 'أدخل اسمك بالعربية كما يظهر في هويتك.' : 'Enter the Arabic name as it appears on your ID.'}, 400);
+      }
       const candidateBirthdate = typeof b.candidateBirthdate === 'string' ? b.candidateBirthdate : '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(candidateBirthdate)) return reply({error:'Enter a valid date of birth.'}, 400);
       const nowMs = Date.now();
@@ -196,9 +201,6 @@ Deno.serve(async (req) => {
       const { data: pastSessions } = await sb.from('university_challenge_sessions')
         .select('item_codes').eq('candidate_id', candidateId);
       const seen = new Set<string>((pastSessions ?? []).flatMap((p: any) => Array.isArray(p.item_codes) ? p.item_codes : []));
-      // OMS-MND-261127-21: questions this person already got in a free demo are not issued again in the real exam.
-      const { data: demoRuns } = await sb.from('demo_runs').select('item_ids').eq('user_id', candidateId);
-      (demoRuns ?? []).forEach((d: any) => (Array.isArray(d.item_ids) ? d.item_ids : []).forEach((c: string) => seen.add(c)));
       const seenIdeas = new Set<string>();
       const seenList = [...seen];
       for (let i = 0; i < seenList.length; i += 300) {
@@ -256,6 +258,7 @@ Deno.serve(async (req) => {
           exam_tag: EXAM_TAG,
           language,
           candidate_name: candidateName,
+          candidate_name_ar: candidateNameAr || null,
           candidate_birthdate: candidateBirthdate,
           candidate_country: candidateCountry,
           candidate_city: candidateCity,
@@ -280,6 +283,7 @@ Deno.serve(async (req) => {
 
       return reply({
         testId: inserted.id,
+        candidateNameAr: candidateNameAr || null,
         policy: POLICY,
         questions,
         answers: answersInit,
