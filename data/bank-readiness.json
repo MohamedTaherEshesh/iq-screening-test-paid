@@ -1,0 +1,398 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-05",
+  "note": "Inventory filled with related machine-checked template-family variants, not independent reviewed items. ready means inventory, not validated readiness. machine_checked counts only the new variants rechecked under the stricter gates. Earlier baseline records are not re-certified. Human review and native-language review remain zero. families_needed is null because quality/diversity needs have not been validated; zero numerical gap does not imply zero families needed. Mapping of 20 formerly unmapped UCS-U masters was approved on 5 December 2026 and is included in inventory totals. No generation was rerun; machine_checked is unchanged.",
+  "exams": [
+    {
+      "exam": "MRS-U",
+      "areas": [
+        {
+          "area": "Numerical reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 502,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 6,
+          "baseline_not_recertified": 498
+        },
+        {
+          "area": "Analytical reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 980,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 20
+        },
+        {
+          "area": "Logical reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 934,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 3,
+          "baseline_not_recertified": 66
+        },
+        {
+          "area": "Verbal reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 983,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 17
+        },
+        {
+          "area": "Visual and spatial reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 512,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 488
+        },
+        {
+          "area": "Abstract reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 986,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 14
+        },
+        {
+          "area": "Imagination",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 988,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 12
+        },
+        {
+          "area": "Creative reasoning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 990,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 10
+        }
+      ],
+      "total": {
+        "ready": 8000,
+        "target": 8000,
+        "gap": 0,
+        "arabic": 8000,
+        "english": 8000,
+        "machine_checked": 6875,
+        "human_reviewed": 0,
+        "native_language_reviewed": 0,
+        "baseline_not_recertified": 1125,
+        "families_needed": null
+      }
+    },
+    {
+      "exam": "UCS-U",
+      "areas": [
+        {
+          "area": "Critical thinking",
+          "ready": 1005,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1005,
+          "english": 1005,
+          "machine_checked": 980,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 25
+        },
+        {
+          "area": "Information processing",
+          "ready": 1015,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1015,
+          "english": 1015,
+          "machine_checked": 988,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 27
+        },
+        {
+          "area": "Problem-solving",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 989,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 11
+        },
+        {
+          "area": "Attention",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 489,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 511
+        },
+        {
+          "area": "Decision-making",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 994,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 6
+        },
+        {
+          "area": "Working memory",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 495,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 505
+        },
+        {
+          "area": "Cognitive flexibility",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 994,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 6
+        },
+        {
+          "area": "Planning",
+          "ready": 1000,
+          "target": 1000,
+          "gap": 0,
+          "arabic": 1000,
+          "english": 1000,
+          "machine_checked": 991,
+          "human_reviewed": 0,
+          "native_language_reviewed": 0,
+          "families_needed": null,
+          "families_represented": 2,
+          "baseline_not_recertified": 9
+        }
+      ],
+      "total": {
+        "ready": 8020,
+        "target": 8000,
+        "gap": 0,
+        "arabic": 8020,
+        "english": 8020,
+        "machine_checked": 6920,
+        "human_reviewed": 0,
+        "native_language_reviewed": 0,
+        "baseline_not_recertified": 1100,
+        "families_needed": null
+      }
+    }
+  ],
+  "grand_total": {
+    "ready": 16020,
+    "target": 16000,
+    "gap": 0,
+    "arabic": 16020,
+    "english": 16020,
+    "machine_checked": 13795,
+    "human_reviewed": 0,
+    "native_language_reviewed": 0,
+    "baseline_not_recertified": 2225,
+    "families_needed": null
+  },
+  "unmapped_ucs_u": {
+    "count": 0,
+    "included_in_totals": false,
+    "mapping_status": "all_20_previously_unmapped_items_mapped",
+    "items": []
+  },
+  "approved_ucs_u_mapping": {
+    "approved_on": "2026-12-05",
+    "approved_at": "2026-12-05T13:47:10+03:00",
+    "decision": "Apply proposed UCS-U area mapping: 5 Critical thinking, 15 Information processing. Mapping approval is not item quality approval.",
+    "approval_source": {
+      "channel": "WhatsApp",
+      "message_id": "wamid.HBgMMjAxMDkzODk3MTE1FQIAEhgUM0ExRDE1M0ZGRUQ2Mjk1RkVENzAA",
+      "proposal_message_id": "wamid.HBgMMjAxMDkzODk3MTE1FQIAERgSRjlENDMxNjgzQzI3OTAzOUVBAA==",
+      "confirmation_context_message_id": "wamid.HBgMMjAxMDkzODk3MTE1FQIAERgSQUU5NjU5RUM4RTdCMkMyQzY0AA=="
+    },
+    "items": [
+      {
+        "item_code": "UCS-U-C-001",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Critical thinking"
+      },
+      {
+        "item_code": "UCS-U-C-002",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-003",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-004",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Critical thinking"
+      },
+      {
+        "item_code": "UCS-U-C-005",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-006",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-007",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-008",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-024",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-C-025",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-026",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-027",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Critical thinking"
+      },
+      {
+        "item_code": "UCS-U-D-028",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Critical thinking"
+      },
+      {
+        "item_code": "UCS-U-D-029",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Critical thinking"
+      },
+      {
+        "item_code": "UCS-U-D-030",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-031",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-032",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-033",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-049",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      },
+      {
+        "item_code": "UCS-U-D-050",
+        "previous_area": "NO HOME IN PROPOSED UCS BLUEPRINT",
+        "approved_area": "Information processing"
+      }
+    ],
+    "included_in_totals": true,
+    "count": 20
+  }
+}
