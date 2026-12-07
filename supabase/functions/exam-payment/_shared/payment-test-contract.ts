@@ -1,5 +1,5 @@
 import {requireStaging} from './staging-db.ts';
-import {isKnownStagingOrigin} from './staging-origins.ts';
+import {DEV_ASSESSMENT_ORIGIN, isKnownStagingOrigin} from './staging-origins.ts';
 
 export function paymentTestConfig(){
  requireStaging();
@@ -8,6 +8,10 @@ export function paymentTestConfig(){
  const configured=/^(?:[a-z]{3}_)?sk_test_[A-Za-z0-9_-]+$/.test(secret)&&/^(?:[a-z]{3}_)?pk_test_[A-Za-z0-9_-]+$/.test(publicKey)&&Number.isSafeInteger(integration)&&integration>0&&hmac.length>=16&&isKnownStagingOrigin(origin);
  return{enabled:Deno.env.get('OMSAZE_PAYMENTS_MODE')==='sandbox'&&Deno.env.get('OMSAZE_PAYMOB_TEST_ENABLED')==='true',configured,secret,publicKey,integration,hmac,origin};
 }
+export function paymentReturnConfig(config:ReturnType<typeof paymentTestConfig>,requestOrigin:string){
+ return requestOrigin===DEV_ASSESSMENT_ORIGIN?{...config,origin:DEV_ASSESSMENT_ORIGIN}:config;
+}
+
 export async function createPaymentTestIntention(id:string,email:string,config:ReturnType<typeof paymentTestConfig>,amountCents:number,fetcher:typeof fetch=fetch,webhookFn:string='paymob-test-webhook',returnPath:string='/paymob-test/'){
  if(!config.enabled||!config.configured||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>100000000)throw Error('Paymob test is not configured');
  const response=await (fetcher??fetch)('https://accept.paymob.com/v1/intention/',{method:'POST',headers:{Authorization:'Token '+config.secret,'content-type':'application/json'},body:JSON.stringify({amount:amountCents,currency:'EGP',payment_methods:[config.integration],items:[{name:'OMSAZE USD10 converted to EGP — SANDBOX test',amount:amountCents,quantity:1}],billing_data:{first_name:'OMSAZE',last_name:'Sandbox',email,phone_number:'+201000000000',country:'EG',city:'Cairo',street:'NA',building:'NA',floor:'NA',apartment:'NA',state:'NA',postal_code:'NA'},special_reference:id,expiration:1800,notification_url:'https://cbklbucvidcutshhmwjy.supabase.co/functions/v1/'+webhookFn,redirection_url:config.origin+returnPath}),signal:AbortSignal.timeout(15000)});
