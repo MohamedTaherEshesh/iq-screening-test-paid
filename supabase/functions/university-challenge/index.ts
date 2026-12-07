@@ -75,7 +75,7 @@ async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Rec
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
-  const originAllowed = isKnownStagingOrigin(origin);
+  const originAllowed = origin === 'https://dev.omsaze.com' || isKnownStagingOrigin(origin);
   const cors: Record<string,string> = originAllowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
