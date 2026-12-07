@@ -26,7 +26,9 @@ export function visualAr(s: string): string {
   const text = String(s ?? '');
   if (!hasArabic(text) || !firstStrongIsArabic(text)) return text;
   return text.replace(/[A-Za-z0-9À-ɏ](?:[A-Za-z0-9À-ɏ .,:/%@+&'_|\-]*[A-Za-z0-9À-ɏ%])?/g,
-    (run) => [...run].reverse().join(''));
+    (run) => [...run].reverse().join(''))
+    // Brackets are mirrored characters: swap them so they face the right way after the line is reversed.
+    .replace(/[()[\]]/g, (c) => ({ '(': ')', ')': '(', '[': ']', ']': '[' } as Record<string, string>)[c]);
 }
 
 function bytesOf(b64: string): Uint8Array | null {

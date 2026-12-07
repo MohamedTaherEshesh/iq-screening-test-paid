@@ -2,10 +2,12 @@
 // Manrope for headings, Source Sans 3 for text, OMSAZE Next Rise logo, navy and gold.
 // Fonts, logo and both signatures are embedded in brand-assets.ts, so the PDFs never depend on a
 // network fetch. The Helvetica and fallback-logo path below is only a last resort if decoding fails.
+import './proto-shim.ts'; // must load before fontkit (OMS-DEV-045)
 import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
 import { StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { OMSAZE_LOGO_PNG_BASE64 } from './brand.ts';
 import * as A from './brand-assets.ts';
+import { SIG_AR_CERT_B64, SIG_EN_CERT_B64 } from './signature-cropped.ts';
 
 export const OMS = {
   NAVY: rgb(16 / 255, 45 / 255, 70 / 255),
@@ -38,6 +40,9 @@ export async function loadBrand(pdf: any) {
   const logo = bytesOf(A.OMSAZE_SITE_LOGO_B64);
   const sigAr = bytesOf(A.SIG_AR_B64);
   const sigEn = bytesOf(A.SIG_EN_B64);
+  // Certificate signatures are the handwriting only (see brand-assets.ts); the report keeps the full files.
+  const sigArCert = bytesOf(SIG_AR_CERT_B64) ?? sigAr;
+  const sigEnCert = bytesOf(SIG_EN_CERT_B64) ?? sigEn;
   const embed = async (bytes: Uint8Array | null, fallback: string) => {
     if (bytes) { try { return await pdf.embedFont(bytes, { subset: true }); } catch { /* fall back */ } }
     return await pdf.embedFont(fallback);
@@ -52,5 +57,6 @@ export async function loadBrand(pdf: any) {
   const sigImg = async (b: Uint8Array | null) => { if (!b) return null; try { return await pdf.embedPng(b); } catch { return null; } };
   const signatureAr = await sigImg(sigAr);
   const signatureEn = await sigImg(sigEn);
-  return { font, bold, display, displayX, logo: logoImg, signatureAr, signatureEn };
+  return { font, bold, display, displayX, logo: logoImg, signatureAr, signatureEn,
+    signatureArCert: await sigImg(sigArCert), signatureEnCert: await sigImg(sigEnCert) };
 }
