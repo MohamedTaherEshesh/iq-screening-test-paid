@@ -66,6 +66,7 @@ dt{color:var(--muted);font-size:14.5px}dd{margin:0;font-weight:600}
     error: ['The verification service is not reachable right now. Please try again in a minute.', 'خدمة التحقق غير متاحة الآن. حاول مرة أخرى بعد دقيقة.'],
     exam: ['Assessment', 'الاختبار'], score: ['Score', 'الدرجة'], examDate: ['Exam date', 'تاريخ الاختبار'],
     issued: ['Issued', 'تاريخ الإصدار'], validUntil: ['Valid until', 'صالحة حتى'], code: ['Certificate code', 'رمز الشهادة'],
+    candidate: ['Candidate number', 'رقم المتقدم'],
     note: ['Completion record issued by OMSAZE Digital Labs. Not a standardized IQ score, professional qualification or accredited credential.', 'سجل إتمام صادر عن OMSAZE Digital Labs. ليس درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.']
   };
   var $ = function (id) { return document.getElementById(id); };
@@ -92,7 +93,8 @@ dt{color:var(--muted);font-size:14.5px}dd{margin:0;font-weight:600}
         '<dt>' + t('examDate') + '</dt><dd class="ltr">' + esc(d.exam_date) + '</dd>' +
         '<dt>' + t('issued') + '</dt><dd class="ltr">' + esc(d.issued_on) + '</dd>' +
         '<dt>' + t('validUntil') + '</dt><dd class="ltr">' + esc(d.valid_until) + '</dd>' +
-        '<dt>' + t('code') + '</dt><dd class="ltr">' + esc(d.code) + '</dd></dl>' +
+        '<dt>' + t('code') + '</dt><dd class="ltr">' + esc(d.code) + '</dd>' +
+        (d.candidate_no ? '<dt>' + t('candidate') + '</dt><dd class="ltr" id="candidateNumber">' + esc(d.candidate_no) + '</dd>' : '') + '</dl>' +
         '<p class="fine">' + t('note') + '</p>';
     } else if (s === 'revoked') {
       h += '<p>' + t('revokedText') + '</p><dl><dt>' + t('code') + '</dt><dd class="ltr">' + esc(d.code) + '</dd></dl>';

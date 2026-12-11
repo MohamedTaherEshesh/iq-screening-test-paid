@@ -75,7 +75,7 @@ function priorityDomains(stats: DomainStat[]): DomainStat[] {
 }
 
 export type ReportMail = {
-  email: string; name: string; runId: string;
+  email: string; name: string; runId: string; candidateNo?: string | null;
   correct: number; total: number; attempted: number; skipped: number;
   submittedAt: string;
   domainStats: DomainStat[];
@@ -132,7 +132,7 @@ function drawParagraph(page: any, text: string, x: number, y: number, maxWidth: 
   return y - lines.length * leading;
 }
 
-async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
+export async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const ar = d.lang === 'ar';
   const t = (en: string, a: string) => (ar ? a : en);
   const DL = ar ? DOMAIN_LABEL_AR : DOMAIN_LABEL;
@@ -537,6 +537,11 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
       ? new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(assessmentDate)
       : fmtDate(d.submittedAt);
     page.drawText(t('Assessment date: ', 'تاريخ التقييم: ') + dateText, { x, y: y + 4, size: 10.5, font, color: BODY });
+    if (d.candidateNo) {
+      const label = t('Candidate number: ', 'رقم المتقدم: ');
+      page.drawText(label, { x, y: y - 12, size: 10.5, font, color: BODY });
+      page.drawText(d.candidateNo, { x: x + font.widthOfTextAtSize(label, 10.5) + 4, y: y - 12, size: 10.5, font: B.font, color: BODY });
+    }
     y -= 62;
     page.drawRectangle({ x, y, width: 163, height: 40, color: rgb(0.98, 0.97, 0.94), borderColor: OMS.GOLD_DARK, borderWidth: 0.7 });
     const result = t('Result', 'النتيجة');

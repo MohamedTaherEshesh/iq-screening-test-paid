@@ -17,7 +17,7 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
     const email = user.email.toLowerCase();
 
     const { data: session } = await db.from('university_challenge_sessions')
-      .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar')
+      .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
       .eq('id', payment.test_id).maybeSingle();
     if (!session || !session.submitted || !session.result) return;
     const r = session.result as Record<string, unknown>;
@@ -36,13 +36,13 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
     const verification = await certificateVerification(db, String(payment.test_id), session);
     const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
     const certBytes = eligible
-      ? await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+      ? await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
           verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string})
       : null;
     await deliverReportMail({
       email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
       submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
-      domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
+      domainStats, certificateBytes: certBytes, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
       verifyCode: verification.code, verifyUrl: verification.url,
     });
     await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);

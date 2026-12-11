@@ -14,7 +14,7 @@ import { examName } from './exam-names.ts';
 // verifyCode/verifyUrl (OMS-MND-261126-04) add a QR code that opens the public verification page.
 // sample marks a specimen render: it carries the SAMPLE footer instead of the legal line, so a specimen
 // can be shared without reading as a real record.
-export type CertData = { name: string; nameAr?: string; date: string; correct: number; total: number; pctl: number; iq: number; lang?: 'en' | 'ar'; verifyCode?: string; verifyUrl?: string; examTag?: string | null; sample?: boolean };
+export type CertData = { name: string; candidateNo?: string | null; nameAr?: string; date: string; correct: number; total: number; pctl: number; iq: number; lang?: 'en' | 'ar'; verifyCode?: string; verifyUrl?: string; examTag?: string | null; sample?: boolean };
 
 // Arabic certificate copy. The exam is named in Arabic and the Latin exam code (MRS) is left out of the
 // sentence, because the owner's rule is that an Arabic certificate carries no Latin words; the code
@@ -179,12 +179,11 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   // Verification QR (OMS-MND-261126-04). Drawn on the raw page, never mirrored, so it always scans.
   // Bottom corner opposite the signature: bottom left on an Arabic page, bottom right in English.
   const qsize = 78;
+  const qx = ar ? inset + 34 : W2 - inset - 34 - qsize;
+  const qy = 96;
   if (d.verifyUrl && d.verifyCode && /^https:\/\//.test(d.verifyUrl)) {
     const qr = qrcode(0, 'M'); qr.addData(d.verifyUrl); qr.make();
     const n = qr.getModuleCount(), cell = qsize / (n + 8);
-    const qVisX = ar ? inset + 34 : W2 - inset - 34 - qsize;
-    const qx = qVisX; // the QR is drawn on the raw page, so the visual x is the raw x
-    const qy = 96;
     rawPage.drawRectangle({ x: qx - 4, y: qy - 4, width: qsize + 8, height: qsize + 8, color: OMS.WHITE });
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
       if (qr.isDark(r, c)) rawPage.drawRectangle({ x: qx + (c + 4) * cell, y: qy + qsize - (r + 5) * cell, width: cell + 0.02, height: cell + 0.02, color: OMS.NAVY });
@@ -193,7 +192,14 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
     rawPage.drawText(d.verifyCode, { x: qx + (qsize - codeW) / 2, y: qy - 11, size: 6.5, font: brand.font, color: OMS.INK });
     const label = t('Scan to verify', 'امسح للتحقق');
     const lw = B.font.widthOfTextAtSize(label, 7);
-    page.drawText(label, { x: X(qVisX + (qsize - lw) / 2, lw), y: qy - 22, size: 7, font: B.font, color: OMS.MUTED });
+    page.drawText(label, { x: X(qx + (qsize - lw) / 2, lw), y: qy - 22, size: 7, font: B.font, color: OMS.MUTED });
+  }
+
+  if (d.candidateNo) {
+    const width = brand.font.widthOfTextAtSize(d.candidateNo, 7.5);
+    rawPage.drawText(d.candidateNo, {
+      x: qx + (qsize - width) / 2, y: qy - 34, size: 7.5, font: brand.font, color: OMS.INK,
+    });
   }
 
   // Title and the assessment line

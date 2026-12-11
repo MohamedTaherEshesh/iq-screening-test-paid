@@ -9,7 +9,7 @@ import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
-import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
+import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes,settings_version,candidate_name_ar').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes,settings_version,candidate_name_ar,candidate_no').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
       const correct = Number(r.correct);
@@ -113,19 +113,19 @@ Deno.serve(async (req) => {
       let bytes: Uint8Array;
       try {
         const verification = await certificateVerification(db, String(b.testId), session);
-        bytes = await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+        bytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
           verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       const filename = `OMSAZE-${safeFileName(name)}-${isoDateUtc()}-Certificate.pdf`;
-      return new Response(bytes, {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
+      return new Response(new Uint8Array(bytes), {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
     }
 
-    if (b.action === 'email') {
+    if (b.action === 'email' || b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
-        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar')
+        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
         .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
@@ -141,19 +141,29 @@ Deno.serve(async (req) => {
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       const verification = await certificateVerification(db, String(b.testId), session);
+      const report = {
+        email, name, runId: String(b.testId), correct, total, attempted, skipped,
+        submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
+        domainStats, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
+        verifyCode: verification.code, verifyUrl: verification.url,
+      };
+      if (b.action === 'report') {
+        try {
+          const bytes = await reportPdfBytes(report);
+          return new Response(new Uint8Array(bytes), {status:200, headers:{
+            'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
+            'cache-control':'no-store','vary':'origin',...cors,
+          }});
+        } catch { return reply({error:'Could not generate report.'}, 500); }
+      }
       const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
       let certBytes: Uint8Array | null = null;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
           verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
-        await deliverReportMail({
-          email, name, runId: String(b.testId), correct, total, attempted, skipped,
-          submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
-          domainStats, certificateBytes: certBytes, lang, examTag: session.exam_tag as string,
-          verifyCode: verification.code, verifyUrl: verification.url,
-        });
+        await deliverReportMail({...report, certificateBytes: certBytes});
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');
         return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
