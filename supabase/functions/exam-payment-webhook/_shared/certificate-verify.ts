@@ -1,7 +1,7 @@
 // OMS-MND-261126-04: verification details printed on the certificate (code + QR link to the public verify page).
 // The code comes from public.exam_results (made by the database when the exam is submitted).
 // The certificate date is the exam date (submit time), so every copy of a certificate shows the same date.
-const DEFAULT_VERIFY_URL = 'https://dev.omsaze.com/verify.html';
+const DEFAULT_VERIFY_URL = 'https://staging.omsaze.com/verify.html';
 
 export async function certificateVerification(db: any, testId: string, session: Record<string, unknown> | null) {
   const at = String(session?.submitted_at || session?.started_at || new Date().toISOString());
