@@ -14,7 +14,7 @@ const sittingKey = 'omsaze70-session:' + examTag;
 const requestKey = 'omsaze70-request:' + examTag;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const countQuestions = () => session.policy.questionCount;
-let lease = null, clockAnchor = null, syncing = Promise.resolve(), heartbeatAt = 0;
+let lease = null, clockAnchor = null, syncing = Promise.resolve(), heartbeatAt = 0, clockStartedOnPage = false;
 let requestedSitting = route.searchParams.get('sitting');
 let paymentLink = route.searchParams.get('pay') === '1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -121,7 +121,7 @@ async function openSitting(s,expectedId){
  if(s.submitted){await checkPaymentAndShow(s.result,s.testId);return}
  lease=crypto.randomUUID();
  const active=await clockRequest('open');
- useClock(active);index=active.questionIndex;
+ useClock(active);index=active.questionIndex;clockStartedOnPage=active.remainingMs>0;
  pending=false;
  renderQuestion();
  if(paymentLink){
@@ -186,7 +186,7 @@ function tick(){
  const timer=document.getElementById('timer');
  if(timer)timer.textContent=timerText();
  if(pending)return;
- if(remaining()===0){finish('timeout');return}
+ if(remaining()===0){if(clockStartedOnPage)finish('timeout');return}
  if(performance.now()-heartbeatAt>=3000)saveProgress();
 }
 async function finish(reason='finish'){
