@@ -51,6 +51,16 @@ Deno.serve(async (req) => {
     }
 
     const db = stagingDb();
+    const recoveryCheckout = b.recovery === true && (origin === 'https://staging.omsaze.com' ||
+      origin === 'https://dev.omsaze.com' ||
+      (origin.startsWith('https://mindproof-staging-') && origin.endsWith('-distressed-units.vercel.app')));
+
+    const payableRow = async (testId: string) => db.from('exam_payments')
+      .select('id,state,checkout_url,paymob_order_id,transaction_id,created_at,amount_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
+      .eq('test_id',testId).eq('candidate_id',candidateId).maybeSingle();
+    const existingCheckout = (row: {id:string;state:string;amount_cents:number;checkout_url?:string|null}) =>
+      reply({id:row.id,state:row.state,amountCents:row.amount_cents,currency:'EGP',
+        checkoutUrl:['ready','pending'].includes(row.state) ? row.checkout_url ?? null : null, mode:'sandbox'},200);
 
     if (b.action === 'quote') {
       try { return reply({price: await currentSignedPrice(db)}, 200); }
@@ -59,15 +69,26 @@ Deno.serve(async (req) => {
 
     if (b.action === 'status') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data, error } = await db.from('exam_payments')
-        .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
-        .eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (error) return reply({error:'Could not read payment status'}, 503);
-      return reply({payment: data ?? null}, 200);
+      if (!recoveryCheckout) {
+        const {data,error} = await db.from('exam_payments')
+          .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
+          .eq('test_id',b.testId).eq('candidate_id',candidateId).maybeSingle();
+        return error ? reply({error:'Could not read payment status'},503) : reply({payment:data??null},200);
+      }
+      const {data,error} = await payableRow(b.testId);
+      if (error) return reply({error:'Could not read payment status'},503);
+      const payment = data ? {...data,currency:'EGP',
+        checkout_url:['ready','pending'].includes(data.state) ? data.checkout_url : null} : null;
+      return reply({payment},200);
     }
 
     if (b.action === 'create') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
+      if (recoveryCheckout) {
+        const previous = await payableRow(b.testId);
+        if (previous.error) return reply({error:'Could not read the existing payment.'},503);
+        if (previous.data) return existingCheckout(previous.data);
+      }
       const config = paymentTestConfig();
       if (!config.enabled || !config.configured) return reply({error:'Payment is not configured. No checkout was created.', code:'SANDBOX_NOT_CONFIGURED'}, 503);
       let quote; try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret()); }
@@ -75,19 +96,21 @@ Deno.serve(async (req) => {
 
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
       if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
-      if (reserved.existing && (reserved.amount_cents !== quote.amountCents)) {
-        return reply({error:'This order has a different locked conversion. Refresh the quote to confirm the current price.', code:'LOCKED_PRICE'}, 409);
-      }
       if (reserved.existing) {
-        if (reserved.state === 'paid') return reply({id: reserved.id, state: 'paid'}, 200);
-        if (reserved.state === 'ready' && reserved.checkout_url) return reply({id: reserved.id, checkoutUrl: reserved.checkout_url, mode:'sandbox'}, 200);
-        return reply({id: reserved.id, state: reserved.state, error:'This payment attempt already exists. Check its status.'}, 409);
+        if (recoveryCheckout) return existingCheckout(reserved);
+        if (reserved.amount_cents !== quote.amountCents) {
+          return reply({error:'This order has a different locked conversion. Refresh the quote to confirm the current price.',code:'LOCKED_PRICE'},409);
+        }
+        if (reserved.state === 'paid') return reply({id:reserved.id,state:'paid'},200);
+        if (reserved.state === 'ready' && reserved.checkout_url) return reply({id:reserved.id,checkoutUrl:reserved.checkout_url,mode:'sandbox'},200);
+        return reply({id:reserved.id,state:reserved.state,error:'This payment attempt already exists. Check its status.'},409);
       }
       try {
         const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
-        return reply({id: reserved.id, checkoutUrl: intention.url, mode:'sandbox', amountCents: reserved.amount_cents}, 200);
+        const checkout = {id:reserved.id,checkoutUrl:intention.url,mode:'sandbox',amountCents:reserved.amount_cents};
+        return reply(recoveryCheckout ? {...checkout,state:'ready',currency:'EGP'} : checkout,200);
       } catch {
         await db.from('exam_payments').update({state:'failed'}).eq('test_id', b.testId).eq('candidate_id', candidateId).eq('state','creating');
         return reply({error:'Paymob checkout could not be confirmed. The report remains locked.'}, 503);
