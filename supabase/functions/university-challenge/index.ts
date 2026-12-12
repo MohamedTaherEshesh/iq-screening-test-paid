@@ -301,8 +301,8 @@ Deno.serve(async (req) => {
         const { data: pool, error: poolErr } = await sb.rpc('mindproof_question_pool', {
           p_exam_tag: EXAM_TAG, p_domain: domain, p_lang: language,
         }).select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint');
-        if (poolErr) return reply({error:'Question bank unavailable'}, 503);
-        approvedPool[domain] = pool ?? [];
+        if (poolErr || !Array.isArray(pool)) return reply({error:'Question bank unavailable'}, 503);
+        approvedPool[domain] = pool;
         unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !wasSeen(q)));
       }
       const byCapacity = [...sections].sort((a, b) =>
