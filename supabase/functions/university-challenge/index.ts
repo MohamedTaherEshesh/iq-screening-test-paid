@@ -70,13 +70,19 @@ async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, c
   return {...result, total, locked: false};
 }
 
+class ArabicSittingNeedsRestart extends Error {}
+
 async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, language: string) {
   let lookup = sb.from('question_bank')
     .select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid')
     .in('legacy_id', existing.item_codes);
   if (language === 'ar') lookup = lookup.eq('english_only', false);
   const { data: items, error: itemsErr } = await lookup;
-  if (itemsErr || !items || items.length !== existing.item_codes.length) return null;
+  if (itemsErr || !items) return null;
+  if (items.length !== existing.item_codes.length) {
+    if (language === 'ar' && !existing.submitted) throw new ArabicSittingNeedsRestart();
+    return null;
+  }
   const byCode = new Map(items.map((it: any) => [it.legacy_id, it]));
   // OMS-MND-261126-03: sessions created before option shuffling stored the bank's answer positions.
   // If every stored key equals the bank key, the session is unshuffled and keeps the bank order on resume.
@@ -496,6 +502,9 @@ Deno.serve(async (req) => {
 
     return reply({error:'Unknown action'}, 400);
   } catch (err) {
+    if (err instanceof ArabicSittingNeedsRestart) {
+      return reply({code:'ARABIC_SITTING_RESTART_REQUIRED',error:'This sitting contains items unavailable in Arabic.'},409);
+    }
     if (err instanceof EmailVerificationRequired) return reply({error: err.message}, 403);
     console.error('university-challenge error', err instanceof Error ? err.message : 'unknown');
     return reply({error:'University challenge unavailable'}, 503);
