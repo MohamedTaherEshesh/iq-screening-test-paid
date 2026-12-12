@@ -71,10 +71,12 @@ async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, c
 }
 
 async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, language: string) {
-  const { data: items, error: itemsErr } = await sb.from('question_bank')
+  let lookup = sb.from('question_bank')
     .select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid')
     .in('legacy_id', existing.item_codes);
-  if (itemsErr || !items) return null;
+  if (language === 'ar') lookup = lookup.eq('english_only', false);
+  const { data: items, error: itemsErr } = await lookup;
+  if (itemsErr || !items || items.length !== existing.item_codes.length) return null;
   const byCode = new Map(items.map((it: any) => [it.legacy_id, it]));
   // OMS-MND-261126-03: sessions created before option shuffling stored the bank's answer positions.
   // If every stored key equals the bank key, the session is unshuffled and keeps the bank order on resume.
@@ -99,9 +101,9 @@ function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:
   if (task) runtime?.waitUntil(task);
 }
 
-async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string) {
+async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string, recovery = false) {
   const language = row.language === 'ar' ? 'ar' : 'en';
-  const questions = await buildQuestionsFor(db, row, language);
+  const questions = row.submitted && recovery ? [] : await buildQuestionsFor(db, row, language);
   if (!questions) return null;
   return {
     testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no,
@@ -232,7 +234,7 @@ Deno.serve(async (req) => {
       // This never bypasses payment: a new session still has its own report lock.
 
       if (existing) {
-        const snapshot = await sittingView(sb, existing, candidateId);
+        const snapshot = await sittingView(sb, existing, candidateId, b.recovery === true);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
         if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language},email,'recovery');
         return reply(snapshot, 200);
@@ -253,7 +255,6 @@ Deno.serve(async (req) => {
       const candidateCountry = cleanOptionalText(b.candidateCountry, 64);
       const candidateCity = cleanOptionalText(b.candidateCity, 80);
 
-      const promptCol = language === 'ar' ? 'prompt_ar' : 'prompt_en';
       // OMS-MND-261126-03: questions this candidate already received in ANY earlier exam (IQ Preparation or
       // Cognitive Skills, finished or not), and questions with the same idea fingerprint,
       // are never issued again.
@@ -297,13 +298,9 @@ Deno.serve(async (req) => {
         // (a data-entry gap in the approved pool) must be excluded here -
         // otherwise two different questions collapse to the same "null" code,
         // corrupting both the 70-unique-item invariant and session resume.
-        const { data: pool, error: poolErr } = await sb.from('question_bank')
-          .select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint')
-          .eq('status', 'reviewed_approved')
-          .eq('domain', domain)
-          .contains('exam_tags', [EXAM_TAG])
-          .not('legacy_id', 'is', null)
-          .not(promptCol, 'is', null);
+        const { data: pool, error: poolErr } = await sb.rpc('mindproof_question_pool', {
+          p_exam_tag: EXAM_TAG, p_domain: domain, p_lang: language,
+        }).select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint');
         if (poolErr) return reply({error:'Question bank unavailable'}, 503);
         approvedPool[domain] = pool ?? [];
         unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !wasSeen(q)));
@@ -367,7 +364,7 @@ Deno.serve(async (req) => {
         .single();
       if (insertErr?.code === '23505' && requestId) {
         const prior = await requestedSitting();
-        const snapshot = prior && await sittingView(sb, prior, candidateId);
+        const snapshot = prior && await sittingView(sb, prior, candidateId, b.recovery === true);
         if (snapshot) return reply(snapshot, 200);
       }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
@@ -403,7 +400,7 @@ Deno.serve(async (req) => {
       const {data:row,error} = await lookup.maybeSingle();
       if (error) return reply({error:'Unable to resume this sitting'}, 503);
       if (!row) return reply({error:'This sitting is unavailable for this account and exam.'}, 404);
-      const snapshot = await sittingView(sb,row,candidateId);
+      const snapshot = await sittingView(sb,row,candidateId,b.recovery === true);
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
 
