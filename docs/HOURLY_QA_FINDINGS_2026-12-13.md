@@ -434,3 +434,89 @@ rows under the eight non-university `exam_tags` (corporate assessment tiers: jun
 senior-manager/c-level × cognitive-assessment/reasoning-score) remain out of scope for the
 10,000 target and were neither touched, counted, nor modified here — this run re-confirms
 that reading rather than assuming it silently again.
+
+## 10. Hourly run, 2026-12-13 ~23:23 UTC — new dedicated `iq-prep-client.js`; no content added this run (saturated idea-space search)
+
+Re-queried fresh counts, re-listed deployed edge functions, and re-fetched the **live deployed**
+`university-challenge` source directly (not the committed copy) before changing anything.
+Confirmed via `university-config.js`/`iq-prep-config.js`: `university-challenge` still
+`enabled:true` (Mohamed, 2026-11-17, untouched); `iq-prep-config.js` still `enabled:false`,
+untouched this run either. Total `question_bank` across all ten `exam_tags`: 16,908 rows /
+15,049 `reviewed_approved` (1,168 rejected, 691 needs_fix) — the table-level 10,000 target
+named in its own comment was passed some time ago by the eight non-university corporate tiers
+(~11,600 approved, out of this task's scope per findings #7-#9). The two exams this task
+tracks: `university-cognitive-skills` 1,590 approved (7 domains, 226-229 each) +
+`university-iq-preparation` 1,817 approved (8 domains, 225-232 each) + 2 dual-tagged = **3,409
+of the informal 10,000 target for these two exams**, unchanged from run #9 (no insertions
+between then and now).
+
+**Serving-policy blocker — root-caused by reading the live code end-to-end, not the docs.**
+Pulled the deployed `university-challenge/index.ts` directly: it is already fully
+settings-driven — `exam_settings_current(p_exam_tag)` returns a per-tag `{domains,
+question_count, duration_seconds, version}`, validated against `[...DOMAINS,'critical']`,
+and the backend accepts arbitrary domain sets/counts via `b.settingsPolicy===true`
+(gated to known staging origins). `public.exam_settings` already holds an **active**
+row for `university-iq-preparation` (version 2: 8 domains incl. `critical`, question_count
+80, duration_seconds 4200/70min). `university-client.js`'s own `start()` (line 35) already
+sends `settingsPolicy:true` whenever `cfg.examTag==='university-iq-preparation'` — so the
+*only* remaining blocker, confirmed by reading the code rather than trusting the prior
+diagnosis, is client-side: `validateSession()` hardcodes `policy.id!==POLICY.id`,
+`questionCount!==70`, and a `DOMAINS` object with 7 keys (no `critical`) requiring exactly
+10 each — so an 80-question/8-domain response is rejected outright with "This is not the
+revised 70-question test", before anything is ever rendered.
+
+**What changed this run (new files only — the live, Mohamed-verified `university-client.js`
+and `university-challenge` function were not touched):**
+- Added `iq-prep-client.js`: a dedicated copy of `university-client.js` for
+  `university-iq-preparation` only. Key differences: `DOMAINS` includes `critical`;
+  `validateSession()` is policy-driven (trusts `s.policy.questionCount`/`s.examTag` from the
+  server, checks per-domain split against the server's own documented +/-1 remainder rule
+  instead of a fixed "10 each", rejects wrong `examTag`); every hardcoded `70`/`/ 70`/
+  `index===69` display is now derived from `session.questions.length` /
+  `session.policy.questionCount`; `resultView`'s per-domain "X / 10" is now a real per-domain
+  count (`domainTotal()`, with a safe fallback when no in-memory session exists, e.g. after a
+  bare `finish` on reload); `sessionStorage` keys use a distinct `omsazeiqprep-` prefix
+  (not `omsaze70-`) so a same-tab visit to both exam pages can never cross-wire sessions.
+- Updated `iq-prep.html` to load `iq-prep-client.js` instead of `university-client.js`.
+- Added `tests/iq-prep-client.test.mjs` (alongside, not instead of, the existing
+  `tests/university-client.test.mjs`, which is untouched) covering: accepts the real
+  80-question/8-domain/critical-included shape; rejects wrong `examTag`; rejects a
+  length mismatch against the declared policy; rejects an unknown domain and a lopsided
+  domain split; accepts the server's own +1-remainder split; confirms no hardcoded "70"
+  literal remains; confirms `sessionStorage` key isolation from `omsaze70-*`.
+- Verified `validateSession()`'s logic by hand outside the repo's own test harness too
+  (a small inline Node script, stripping the ES `import` line and running the rest via
+  `vm`), since this sandbox's `node --test` cannot execute either `.test.mjs` file as-is
+  (`Cannot use import statement outside a module` — confirmed this is a pre-existing
+  limitation of the vm-based harness itself, reproduced identically on the untouched
+  `tests/university-client.test.mjs`, not something this run introduced or can safely fix
+  without touching the shared test harness). All six manually-run scenarios (valid session,
+  wrong exam tag, length mismatch, unknown domain, lopsided split, +1 remainder) passed as
+  expected.
+- Verified the new file parses as a valid ES module (`vm.SourceTextModule`).
+
+**Still not done, deliberately, this run:** `iq-prep-config.js`'s `enabled` flag stays
+`false` — flipping it is explicitly Mohamed's call after his own live round trip, the same
+discipline used for `university-challenge` itself. Nothing in the shared, live exam's files
+(`university-client.js`, `university-challenge/index.ts`, `university-config.js`) was edited.
+The next concrete step is for Mohamed (or a future run with his sign-off) to point a staging
+preview at `iq-prep.html` and do that live round trip; if it passes, flip
+`iq-prep-config.js`'s `enabled:true` with the same dated-comment discipline already used for
+`university-config.js`.
+
+**Question_bank additions this run: none.** Targeted `analytical` (university-cognitive-skills,
+226, tied-lowest) and `visual` (university-iq-preparation, 225, lowest). Drafted a knights-
+and-knaves ("at least one of us is a liar") analytical item, then searched the full table for
+"always tells the truth"/"always lies"/"knight"/"knave" before inserting — found 14 existing
+rows using that exact premise (including `HRLY1126-RUN2-IQP-ANALYTICAL-01` under this task's
+own `university-iq-preparation`/analytical), so discarded it as a duplicate idea. Checked three
+further candidate idea-spaces before drafting any option text: polygon symmetry/rotational-
+symmetry (15 existing hits, visual domain — idea space saturated), transitive ordering
+("taller than"/"older than"/"heavier than", 36 hits), and balance-scale/counterfeit-coin
+weighing puzzles (31 hits) — all saturated enough that a genuinely fresh, hand-verifiable
+variant could not be produced with confidence in the time available this run. Per the standing
+rule that fewer verified questions beats more, and given both domains are already close to the
+exam's best-balanced range (225-232 across all 15 domain/exam combinations), no row was
+inserted this run rather than risk a near-duplicate entering `reviewed_approved`. A future run
+should try numerically-distinct Venn-diagram/set-overlap counting problems (only 9 existing
+hits, the least-saturated idea space found this run) before anything listed above.
