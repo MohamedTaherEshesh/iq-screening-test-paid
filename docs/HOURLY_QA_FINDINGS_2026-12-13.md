@@ -102,3 +102,66 @@ already existed, several many times over. No new questions were inserted this
 run as a result — inserting a 14th variant of an already-dozen-times-duplicated
 idea would not be a genuine net addition. Recommend a dedicated dedup/audit
 pass before continuing raw volume growth toward 10,000.
+
+## 5. Next hourly run (second run this day) — 2 net-new verified questions added; 4 more candidates rejected as duplicates on sight
+
+Picked up where run #4 above left off. Re-ran fresh counts first (do not trust
+the numbers above as current — see the hourly email for the live totals,
+~3,403 approved across the two university tags after this run's inserts).
+
+Drafted 6 candidate ideas before writing anything, explicitly targeting
+patterns that show up only once or not at all in the existing bank (queried
+`domain`/`pattern` distribution first), then ran a targeted `ILIKE` search
+against the *entire* `question_bank` table (all exam tags, not just the two
+university ones) for each candidate's key terms before inserting anything.
+Results:
+
+- **Rejected — pigeonhole principle, any cover story**: the university tags
+  already carry at least 5 near-identical pigeonhole variants (socks, pens,
+  marbles, gloves, visual-domain socks) plus one in `c-level-cognitive-assessment`
+  phrased almost exactly like my planned "guarantee two people share a birth
+  month" draft. Dropped the idea entirely rather than write a 6th cover story
+  for the same underlying identity.
+- **Rejected — gambler's fallacy (roulette "due" framing)**: an almost word-for-word
+  match already exists (`BF1130-IQP-CRITICAL-37e73b86f6`, coin-flip version,
+  same "is now due" phrasing). Dropped.
+- **Rejected — sunk cost fallacy, "$2 million product" framing**: found *two*
+  existing items with the literal same "$2 million" figure and near-identical
+  wording (`HRLY1208-BF-CRIT-16b288ce27`, `AI1208-IQP-CRITICAL-eb49bcf6`).
+  Dropped.
+- **Rejected — cube-net folding, any layout**: at least 5 existing variants
+  already in the bank. Dropped without drafting a full item.
+- **Accepted — graph theory: tree edge count.** "A connected, acyclic graph
+  (tree) on 9 vertices — how many edges?" Verified by hand via the standard
+  n-1 identity (provable by induction: every tree has a leaf; remove it, repeat).
+  The bank's only existing graph-theory item (K6 complete-graph edge count,
+  `C(n,2)`) tests a different identity, so this is genuinely new. Inserted as
+  `logical`, tagged both university exam tags, bilingual (EN/AR), legacy_id
+  `HRLY1213-CLAUDE2-LOGICAL-treegraph9v8e`.
+- **Accepted — anagram: MASTER / STREAM.** Verified the letter multiset by hand
+  (`{M,A,S,T,E,R}` matches exactly) and checked all three distractors fail for
+  a stated, specific reason (wrong letter present, wrong letter counts, etc).
+  Only one prior anagram item exists in the two university tags (LISTEN), and
+  a table-wide search for "MASTER"/"STREAM" found no collision. Inserted as
+  `linguistic`, tagged both university exam tags, English-only (anagram puzzles
+  do not translate), legacy_id `HRLY1213-CLAUDE2-LINGUISTIC-anagram-master-stream`.
+
+Net result: **2 new verified questions added this run** (not 6) — most drafted
+ideas failed the duplicate check and were discarded before insertion, exactly
+as finding #4 above recommended. This reinforces that recommendation: raw idea
+space for common puzzle templates (pigeonhole, classic fallacies, cube nets)
+is close to exhausted for this bank, and a dedicated dedup/consolidation pass
+(e.g. clustering by `idea_fingerprint`/`pattern` and retiring or merging exact
+near-duplicates) would likely be more valuable than continued one-at-a-time
+drafting against the same crowded template space.
+
+Did not touch `university-client.js`'s `validateSession`/`DOMAINS` hardcoding
+(the real blocker for iq-prep described in finding #2) this run either. That
+fix requires generalizing roughly a dozen hardcoded "70"/"7-domain" literals
+spread across rendering, timer and validation code in a single dense,
+minified-style file that is shared by the *already-live* `university.html`
+(Mohamed-verified `university-cognitive-skills` exam) and the still-disabled
+`iq-prep.html`. A mistake in that generalization risks breaking the live exam
+for real users, and correctness here cannot be confirmed without a live round
+trip — which is explicitly Mohamed's call to make, not an unattended run's.
+Left it as the next concrete step, same as before.
