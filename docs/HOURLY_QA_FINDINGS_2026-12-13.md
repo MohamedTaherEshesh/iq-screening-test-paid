@@ -165,3 +165,55 @@ minified-style file that is shared by the *already-live* `university.html`
 for real users, and correctness here cannot be confirmed without a live round
 trip — which is explicitly Mohamed's call to make, not an unattended run's.
 Left it as the next concrete step, same as before.
+
+## 6. Hourly run, 2026-12-13 ~19:23 UTC — 2 net-new verified `critical`-domain questions
+
+Re-ran fresh counts first (do not trust earlier numbers above as current). Confirmed
+`university-config.js` (`university-challenge`/cognitive-skills) is still `enabled:true`,
+untouched, exactly as Mohamed set it on 2026-11-17 — this run did not touch it.
+`iq-prep-config.js` is still `enabled:false`, also untouched. Re-read `university-client.js`
+in full and confirms finding #2's diagnosis still stands unchanged: `POLICY`, `DOMAINS`,
+and the hardcoded `70`/`10`/`6300` literals run through `home()`, `renderQuestion()`,
+`validateSession()` and `resultView()` — this is a genuine shared-file refactor, not a
+quick patch, and was deliberately left untouched again this run for the same reason as
+before (risk to the live, Mohamed-verified exam; correctness needs a live round trip that
+isn't this run's call to make).
+
+Before drafting new question_bank content, checked whether the heavy-duplication finding (#4)
+still applies: re-ran `pattern`-distribution queries for several domains (analytical, critical,
+numerical) and confirmed common templates (round-table seating, 2-set and 3-set Venn/inclusion-
+exclusion, binary/base conversion, digital root, modular arithmetic, all four logic-gate
+truth tables, harmonic mean) are each already represented multiple times. In the `critical`
+domain specifically (lowest distinct-pattern-to-total ratio of the domains checked: 78
+distinct patterns across 228 approved rows), searched for several classic fallacy/bias names
+that the existing pattern list did not contain — "No True Scotsman", "red herring", "gambler's
+fallacy", "appeal to ignorance", "appeal to nature", "genetic fallacy", "tu quoque", "moving
+the goalposts", "false equivalence/middle ground" — across the *entire* `question_bank` table
+(all exam tags, not just the two university ones). Only the first two came back with zero
+existing rows; inserted those two, each hand-verified (correct answer re-derived from the
+stated definition of the fallacy, every distractor checked to fail for a specific, named
+reason, not just "sounds wrong"):
+
+- **No True Scotsman** — a nutrition-blogger "no true clean eater" scenario. `legacy_id`
+  `HRLY1213-CLAUDE3-CRITICAL-no-true-scotsman`, correct answer at option index 2 (not 0).
+- **Red herring** — a CFO deflecting a profit question onto an unrelated warehouse-team-
+  recognition point. `legacy_id` `HRLY1213-CLAUDE3-CRITICAL-red-herring`, correct answer at
+  option index 0.
+
+Both tagged `exam_tags=['university-iq-preparation']` only (the `critical` domain does not
+exist under `university-cognitive-skills`'s 7-domain set), `english_only=true` — deliberately
+did not author Arabic translations this run, to avoid claiming verified bilingual quality that
+could not be fully checked; `prompt_ar`/`options_ar` left null for a future run or Mohamed to
+add if wanted. `review_notes` on each row documents the exact duplicate-search terms and the
+per-distractor verification reasoning.
+
+Net result: **2 new verified questions added this run**, both in the `critical` domain
+(the only domain where a clearly novel, unduplicated idea was found this run). `critical`
+approved count: 228 → 230. Grand total approved across the two university exam tags (incl.
+2 pre-existing dual-tagged rows): **3,401** of the 10,000 target.
+
+Reinforces finding #4/#5's recommendation: broad one-at-a-time drafting against common
+templates is reaching steeply diminishing returns; a dedicated dedup/consolidation pass
+(e.g. clustering by `idea_fingerprint` and retiring true near-duplicates, or a systematic
+sweep of named-fallacy/bias lists not yet represented in `critical`) would likely find more
+genuine net-new ground, domain by domain, than continued ad hoc idea generation.
