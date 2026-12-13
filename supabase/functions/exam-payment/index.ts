@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
 
     if (b.action === 'email' || b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: payment } = await db.from('exam_payments').select('id,state,report_emailed_at').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
         .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
@@ -201,20 +201,31 @@ Deno.serve(async (req) => {
           }});
         } catch { return reply({error:'Could not generate report.'}, 500); }
       }
-      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-      let certBytes: Uint8Array | null = null;
+      const {data:claim,error:claimError}=await db.rpc('mindproof_claim_report_email',{
+        p_payment:payment.id,p_candidate:candidateId,p_resend:payment.report_emailed_at!==null,
+      });
+      if(claimError)return reply({error:'Could not queue the documents. You can still download the report.'},503);
+      if(!claim)return reply({sent:false,processing:true},202);
+
+      let sent=false;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
-          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
-      } catch { return reply({error:'Could not generate certificate.'}, 500); }
-      try {
-        await deliverReportMail({...report, certificateBytes: certBytes});
+        const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
+        const certBytes = eligible
+          ? await certificatePdfBytes({name, candidateNo:session.candidate_no,nameAr:session.candidate_name_ar??undefined,
+            date:verification.date,correct,total,pctl:0,iq:0,lang,verifyCode:verification.code,
+            verifyUrl:verification.url,examTag:session.exam_tag as string})
+          : null;
+        await deliverReportMail({...report, certificateBytes:certBytes});
+        sent=true;
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
       }
-      await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
-      return reply({sent: true}, 200);
+      const {data:recorded,error:recordError}=await db.rpc('mindproof_finish_report_email',{
+        p_payment:payment.id,p_claim:claim,p_sent:sent,
+      });
+      if(!sent)return reply({error:'Could not send the email right now. Your report is available to download.'},503);
+      if(recordError||!recorded)return reply({sent:false,processing:true},202);
+      return reply({sent:true},200);
     }
 
     if (b.action === 'notify-missing') {

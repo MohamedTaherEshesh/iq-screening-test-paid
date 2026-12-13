@@ -33,12 +33,13 @@ export async function deliverStartLinks(db: ReturnType<typeof stagingDb>, sittin
     const url=new URL(path,'https://dev.omsaze.com');
     url.searchParams.set('sitting',sitting.id);
     url.searchParams.set('token',token);
+    url.searchParams.set('lang',sitting.language==='ar'?'ar':'en');
     return url.toString();
   };
   const ar=sitting.language==='ar';
   const subject=ar?'OMSAZE — روابط جلسة الاختبار':'OMSAZE — Your exam sitting links';
   const message=[sittingExamName(sitting.exam_tag,sitting.language), (ar?'رقم المتقدم ':'Candidate number ')+sitting.candidate_no,
-    (ar?'استئناف الاختبار ':'Resume your exam ')+makeLink('/exam'),
+    (ar?'عرض حالة الاختبار ':'View your sitting ')+makeLink('/exam'),
     (ar?'دفع الاختبار ':'Open payment ')+makeLink('/pay'),
     ar?'سجّل الدخول بالبريد الموثّق نفسه.':'Sign in with the same verified account.'].join('\n\n');
   let messageId: string | null = null;

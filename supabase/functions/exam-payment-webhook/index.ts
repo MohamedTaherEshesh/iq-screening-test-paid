@@ -6,11 +6,22 @@ import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shar
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 
 async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: number) {
+  let paymentId:string|undefined;
+  let claim: string|undefined;
+  let sent=false;
   try {
     const { data: payment } = await db.from('exam_payments')
       .select('id,state,test_id,candidate_id,report_emailed_at')
       .eq('paymob_order_id', orderId).maybeSingle();
     if (!payment || payment.state !== 'paid' || payment.report_emailed_at) return;
+
+    paymentId=payment.id;
+    const {data, error:claimError}=await db.rpc('mindproof_claim_report_email',{
+      p_payment:payment.id,p_candidate:payment.candidate_id,p_resend:false,
+    });
+    if(claimError){console.error('Could not claim report email after payment');return}
+    if(!data)return;
+    claim=data;
 
     const { data: { user }, error: userErr } = await db.auth.admin.getUserById(payment.candidate_id);
     if (userErr || !user?.email) return;
@@ -18,7 +29,7 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
 
     const { data: session } = await db.from('university_challenge_sessions')
       .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
-      .eq('id', payment.test_id).maybeSingle();
+      .eq('id', payment.test_id).eq('candidate_id',payment.candidate_id).maybeSingle();
     if (!session || !session.submitted || !session.result) return;
     const r = session.result as Record<string, unknown>;
     const correct = Number(r.correct);
@@ -45,9 +56,14 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
       domainStats, certificateBytes: certBytes, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
       verifyCode: verification.code, verifyUrl: verification.url,
     });
-    await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
+    sent=true;
   } catch (e) {
     console.error('auto report-email after payment failed', e instanceof Error ? e.message : 'unknown');
+  } finally {
+    if(claim&&paymentId){
+      const {error}=await db.rpc('mindproof_finish_report_email',{p_payment:paymentId,p_claim:claim,p_sent:sent});
+      if(error)console.error('Could not record report email outcome');
+    }
   }
 }
 

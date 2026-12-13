@@ -31,18 +31,13 @@ function bytesOf(b64: string): Uint8Array | null {
   } catch { return null; }
 }
 
-export async function loadBrand(pdf: any) {
+export async function loadBrand(pdf: any, signature: 'report-ar'|'report-en'|'certificate-ar'|'certificate-en') {
   pdf.registerFontkit(fontkit);
   const reg = bytesOf(A.FONT_SOURCE_REGULAR_B64);
   const semi = bytesOf(A.FONT_SOURCE_SEMIBOLD_B64);
   const disp = bytesOf(A.FONT_MANROPE_BOLD_B64);
   const xbold = bytesOf(A.FONT_MANROPE_EXTRABOLD_B64);
   const logo = bytesOf(A.OMSAZE_SITE_LOGO_B64);
-  const sigAr = bytesOf(A.SIG_AR_B64);
-  const sigEn = bytesOf(A.SIG_EN_B64);
-  // Certificate signatures are the handwriting only (see brand-assets.ts); the report keeps the full files.
-  const sigArCert = bytesOf(SIG_AR_CERT_B64) ?? sigAr;
-  const sigEnCert = bytesOf(SIG_EN_CERT_B64) ?? sigEn;
   const embed = async (bytes: Uint8Array | null, fallback: string) => {
     if (bytes) { try { return await pdf.embedFont(bytes, { subset: true }); } catch { /* fall back */ } }
     return await pdf.embedFont(fallback);
@@ -55,8 +50,11 @@ export async function loadBrand(pdf: any) {
   if (logo) { try { logoImg = await pdf.embedPng(logo); } catch { logoImg = null; } }
   if (!logoImg) logoImg = await pdf.embedPng(Uint8Array.from(atob(OMSAZE_LOGO_PNG_BASE64), c => c.charCodeAt(0)));
   const sigImg = async (b: Uint8Array | null) => { if (!b) return null; try { return await pdf.embedPng(b); } catch { return null; } };
-  const signatureAr = await sigImg(sigAr);
-  const signatureEn = await sigImg(sigEn);
-  return { font, bold, display, displayX, logo: logoImg, signatureAr, signatureEn,
-    signatureArCert: await sigImg(sigArCert), signatureEnCert: await sigImg(sigEnCert) };
+  const selected = {
+    'report-ar': A.SIG_AR_B64,
+    'report-en': A.SIG_EN_B64,
+    'certificate-ar': SIG_AR_CERT_B64 || A.SIG_AR_B64,
+    'certificate-en': SIG_EN_CERT_B64 || A.SIG_EN_B64,
+  }[signature];
+  return { font, bold, display, displayX, logo: logoImg, signature: await sigImg(bytesOf(selected)) };
 }

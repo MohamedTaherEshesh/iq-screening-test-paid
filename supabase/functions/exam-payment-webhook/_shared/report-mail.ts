@@ -141,7 +141,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const arabicName = hasArabic(d.name);
   const name = arabicName ? String(d.name).trim() : winAnsiSafe(d.name);
   pdf.setTitle(t(`OMSAZE Practice Report - ${name}`, `تقرير التدريب من OMSAZE - ${name}`));
-  const B = await loadBrand(pdf);
+  const B = await loadBrand(pdf, ar ? 'report-ar' : 'report-en');
   const AR = ar || arabicName ? await loadArabicFonts(pdf) : null;
   const font = ar && AR ? AR.font : B.font;
   const bold = ar && AR ? AR.bold : B.bold;
@@ -743,7 +743,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
-    const sig1 = ar ? B.signatureAr : B.signatureEn;
+    const sig1 = B.signature;
     if (sig1) { const dm = fit(sig1, 150, 50); page.drawImage(sig1, { x: MARGIN, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: MARGIN, y: sigY + 26 }, end: { x: MARGIN + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
     page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
