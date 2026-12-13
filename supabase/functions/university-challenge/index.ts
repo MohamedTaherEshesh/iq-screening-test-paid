@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
     const b = body as Record<string, unknown>;
     const action = b.action;
     const linkStart = b.linkVersion === 1 && b.recovery === true && origin === 'https://dev.omsaze.com';
-    if ((b.linkVersion !== undefined || action === 'resume-link') && origin !== 'https://dev.omsaze.com') {
+    if ((b.linkVersion !== undefined || action === 'resume-link' || action === 'payment-return') && origin !== 'https://dev.omsaze.com') {
       return reply({error:'Sitting links are available on Dev.'},403);
     }
     const recoveryOrigin = origin === 'https://staging.omsaze.com' || origin === 'https://dev.omsaze.com' ||
@@ -533,6 +533,16 @@ Deno.serve(async (req) => {
       const { error: updErr } = await sb.from('university_challenge_sessions').update({answers}).eq('id', testId);
       if (updErr) return reply({saved:false}, 503);
       return reply({saved:true}, 200);
+    }
+
+    if (action === 'payment-return') {
+      if (!isUuid(b.testId)) return reply({error:'Invalid sitting reference'},400);
+      const {data:row,error}=await sb.from('university_challenge_sessions').select('*')
+        .eq('id',b.testId).eq('candidate_id',candidateId).eq('submitted',true).maybeSingle();
+      if (error) return reply({error:'Unable to load the exam result'},503);
+      if (!row?.result) return reply({error:'This result is unavailable for this account'},404);
+      const snapshot=await sittingView(sb,row,candidateId,true);
+      return snapshot ? reply(snapshot,200) : reply({error:'Unable to load the exam result'},503);
     }
 
     if (action === 'result') {
