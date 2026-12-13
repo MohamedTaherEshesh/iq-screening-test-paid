@@ -283,3 +283,91 @@ those as out of scope (the 10,000 target and all growth work here is read as app
 to the two university exam tags named in this task's brief) and did not touch, count toward
 the target, or modify any of those rows — flagging only so this can be confirmed explicitly
 rather than assumed silently run after run.
+
+## 8. Hourly run, 2026-12-13 ~21:23 UTC — 2 net-new verified questions (analytical + logical); first concrete design for the iq-prep serving-policy fix
+
+Re-queried fresh counts and re-listed deployed edge functions before changing anything (do
+not trust earlier numbers in this doc as current). Confirmed via `university-config.js` /
+`iq-prep-config.js` on `origin/fix/email-verification`: `university-challenge` still
+`enabled:true` (set by Mohamed 2026-11-17, untouched again this run); `iq-prep-config.js`
+still `enabled:false`, untouched. Both left exactly as-is — no flag was flipped this run.
+
+**Question_bank additions.** Before drafting, sampled `pattern`/`prompt_en` distribution for
+`analytical` and `logical` under `university-cognitive-skills` (the exam's two
+jointly-lowest domains, 225 approved each) and ran targeted full-table text searches
+("expected value", "pigeonhole", "clock"/"rotation" family, "geometric mean", "Fermi",
+"sorites") to find genuinely unduplicated ideas rather than near-variants. The
+clock-angle/compass-rotation idea space is now extremely saturated (~90+ existing rows
+across all exam tags) and "geometric mean of 4 and 25" already exists verbatim, so both
+were discarded as candidates. Found two clean gaps and inserted them after hand-verifying
+each from first principles (not from generated explanation text):
+
+- **Expected-value decision (two payment plans).** `domain=analytical`,
+  `university-cognitive-skills`. EV(A)=45 (guaranteed); EV(B)=0.6×90+0.4×0=54; B exceeds A
+  by 9 → correct option index 3 ("Plan B, by $9"). Checked the full table for "expected
+  value": similar items exist under `senior-manager-reasoning-score` and
+  `university-iq-preparation`/analytical, but none tagged `university-cognitive-skills`, so
+  this is a genuinely new row for that tag. `legacy_id`
+  `HRLY1213-CLAUDE4-ANALYTICAL-expectedvalue-plans`.
+- **Pigeonhole principle (3-color pen draw).** `domain=logical`,
+  `university-cognitive-skills`. Worst case draws 2 of each of 3 colors (6 pens) without 3
+  of any color; the 7th pen forces a 3rd of some color → answer 7, option index 2. One prior
+  pigeonhole item exists, but only under `university-iq-preparation` with different numbers
+  (3 colors, ≥20 each, target 5-of-a-kind) — confirmed no collision for this tag/number
+  combination. `legacy_id` `HRLY1213-CLAUDE4-LOGICAL-pigeonhole-pens`.
+
+Both `english_only=true` (no Arabic authored this run, same reasoning as prior runs),
+`provenance='ai_generated_candidate'`, `review_notes` on each row states the exact
+verification method and the duplicate-search terms used, correct-answer positions varied
+(index 3 and index 2, not 0). Net result: **2 new verified questions added this run**.
+`analytical` (cognitive-skills) approved: 225 → 226. `logical` (cognitive-skills) approved:
+225 → 226. Grand total approved across the two university exam tags (incl. 2 pre-existing
+dual-tagged rows): **3,407** of the 10,000 target.
+
+**Serving-policy fix — first concrete design (not applied, not deployed).** Prior runs (see
+§2, §5–§7) repeatedly diagnosed but declined to touch the real iq-prep blocker: a single
+hardcoded serving policy shared by the *live, Mohamed-verified* `university-cognitive-skills`
+exam. This run read both files in full end-to-end (not just the previously-cited line
+numbers) to turn the diagnosis into an actual design, still without touching either file,
+because correctness here cannot be confirmed without a live round trip that is explicitly
+Mohamed's call, not an unattended run's:
+
+1. `supabase/functions/university-challenge/index.ts` — `POLICY`, `DOMAINS` (7 entries, no
+   `critical`), and `PER_DOMAIN=10` (lines 11-13) would become a lookup keyed by the already-
+   resolved `EXAM_TAG` (the function already resolves and validates `examTag` at line 94, so
+   no new input-validation surface is needed), e.g. an `EXAM_POLICIES` map with one entry
+   exactly matching today's live behavior for `university-cognitive-skills`
+   (id `university-advanced-70-v1`, 7 domains, 10/domain, 70 questions, 6300s) and a new
+   entry for `university-iq-preparation` (8 domains incl. `critical`, 10/domain, 80
+   questions, proportionally ~7200s). Every read site that currently references the bare
+   constants (`buildQuestionsFor`'s domain loop at line 187, the per-domain pool query at
+   line 192-203, the answer-count math in `lockedResult` at line 48, the `index`-bounds check
+   at line 257 which is hardcoded to `69`, and `finish`'s per-domain scoring loop at line
+   299) would need to read the *session's own stored* `exam_tag` (already persisted per
+   session) rather than the request's `examTag`, so that `answer`/`result`/`finish` calls -
+   which do not necessarily repeat `examTag` - score correctly even for an iq-prep session.
+   This last point is the main subtlety a quick patch would miss and the main reason this
+   still isn't a same-run change: getting the `answer` action's bounds check wrong could
+   silently corrupt a live cognitive-skills candidate's in-progress `answers` array.
+2. `university-client.js` — confirmed by direct count this run: at least 11 separate
+   hardcoded "70" / "69" / "7" / "10" literals across `home()` (metrics tiles, domain count),
+   `validateSession()` (the function's entire safety contract: question count, per-domain
+   count via `Object.keys(DOMAINS)`, answers length, index range), `renderQuestion()` (header
+   text, progress bar percentage, `index===69` nav-disable, "70 answered" caption),
+   `review()`, and `lockedResultView()`/`resultView()` (answered-count fallback, "/ 70"
+   displays, the `DOMAINS` object literal itself which omits `critical`). All of these would
+   need to read from the session's returned `policy`/`questions` rather than literals, and
+   `DOMAINS` would need an 8th `critical` label. `tests/university-client.test.mjs`
+   (currently hardcoded to the 70-question shape too) would need an equivalent
+   iq-prep-shaped fixture added alongside, not instead of, the existing one, so the existing
+   cognitive-skills regression coverage is preserved exactly.
+
+Neither file was edited this run. This design is offered as the next concrete step for
+Mohamed or a future run with his sign-off to implement against, rather than another repeat
+of the same diagnosis. The content-readiness side is unaffected either way: the
+iq-preparation bank already has 1,817 verified rows across all 8 domains (≥225 per domain),
+comfortably above the 80-per-session draw this policy would need.
+
+Reconfirms finding #7's flag: the ~11,600 `reviewed_approved` rows under the eight
+non-university `exam_tags` (corporate assessment tiers) remain out of scope for the 10,000
+target and were neither touched nor counted here.
