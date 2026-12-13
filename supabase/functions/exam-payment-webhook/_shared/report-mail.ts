@@ -289,7 +289,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const boxH = 50;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: PAGE_W - 2 * MARGIN, height: boxH, color: rgb(0.933, 0.949, 0.949) });
     page.drawText(t('READ THE PROFILE IN CONTEXT', 'اقرأ النتائج في سياقها'), { x: MARGIN + 16, y: y - 18, size: 8, font: bold, color: NAVY });
-    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an intelligence test score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
+    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not a certified or accredited result, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
     footer(page);
   }
 
@@ -786,7 +786,7 @@ function reportSummaryHtml(d: ReportMail): string {
   <p>مرحبا ${esc(d.name)}،</p>
   <p>شكرا لإتمامك اختبار التدريب من OMSAZE: <b>${esc(examName(d.examTag, 'ar'))}</b>. عدد إجاباتك الصحيحة: <b dir="ltr">${esc(d.correct)} / ${esc(d.total)}</b>.</p>
   <p>${d.certificateBytes ? 'تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.' : 'تجد مرفقا بهذه الرسالة تقرير التدريب الكامل في 15 صفحة. ولا تصدر شهادة إتمام لهذه المحاولة لأن درجتك أقل من حد النجاح.'}</p>
-  <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. ليست اختبار ذكاء معتمدا ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
+  <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. نتيجتها ليست مصدّقة أو معتمدة ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
   <div dir="ltr">${sigs}</div>
   </div>`;
   }

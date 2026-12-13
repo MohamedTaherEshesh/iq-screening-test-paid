@@ -38,7 +38,7 @@ export function certificateHtml(d: CertData): string {
     '<p class="body">who completed the Cognitive Screening Test on <b>',safeDate,'</b>, answering ',String(d.correct),' of ',String(d.total),' questions correctly.</p>',
     '<div class="stat"><b>',String(d.correct),'/',String(d.total),'</b><span>Raw score</span></div>',
     '<div class="foot"><div class="sig">Mohamed Taher<br><span style="color:#667085">Senior SAP &amp; Digital Transformation Consultant</span></div><div>Issued ',safeDate,'</div></div>',
-    '<div class="disclaimer">Completion record only. Not a standardized IQ score, professional qualification, or accredited credential.</div>',
+    '<div class="disclaimer">Completion record only. This is a MindProof practice assessment, not a certified or accredited result or a professional qualification.</div>',
     '</div></body></html>'
   ].join('');
 }

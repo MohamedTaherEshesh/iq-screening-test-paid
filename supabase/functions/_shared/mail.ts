@@ -65,7 +65,7 @@ export function buildReportMail(sub: ReportSubmission, recipient: string) {
   return {
     to: recipient,
     subject: `[OMSAZE STAGING] Test report - ${safeSubject(sub.name)}`,
-    html: `<div style="font-family:Arial,sans-serif;color:#1d2433"><p>Test message for ${esc(sub.name)}.</p><p>The server-generated report and completion certificate are attached. This is not a validated IQ assessment.</p></div>`,
+    html: `<div style="font-family:Arial,sans-serif;color:#1d2433"><p>Test message for ${esc(sub.name)}.</p><p>The server-generated report and completion certificate are attached. This is a MindProof practice assessment, not a certified or accredited result.</p></div>`,
     attachments: [
       { filename: "OMSAZE-Completion-Certificate.html", content: cert, contentType: "text/html; charset=utf-8" },
       { filename: "OMSAZE-Test-Report.html", content: sub.report_html, contentType: "text/html; charset=utf-8" },

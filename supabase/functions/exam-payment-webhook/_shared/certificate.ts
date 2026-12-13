@@ -251,7 +251,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
       page.drawText(aTxt, { x: sx + sw + 12, y: inset + 16, size: 8, font: aFont, color: OMS.MUTED });
     }
   }
-  else centerText(t('Completion record only. Not a standardized intelligence test score, professional qualification, or accredited credential.', 'سجل إتمام فقط. ليست درجة ذكاء معيارية ولا مؤهلا مهنيا ولا شهادة معتمدة.'), inset + 16, 8.5, B.font, OMS.MUTED);
+  else centerText(t('Completion record only. This practice assessment is not a certified or accredited result or a professional qualification.', 'سجل إتمام فقط. نتيجة هذا التقييم التدريبي غير مصدّقة وغير معتمدة ولا تمثل مؤهلًا مهنيًا.'), inset + 16, 8.5, B.font, OMS.MUTED);
 
   return pdf.save();
 }

@@ -111,30 +111,30 @@ const UI = {
     name:'Full name', gender:'Gender', male:'Male', female:'Female', birth:'Date of birth', language:'Exam language', phone:'Phone number', email:'Email address', start:'Start test',
     next:'Next', prev:'Previous', finish:'Finish test', of:'of', sec:'s', timeUp:'Time is up for this question.',
     reqErr:'Please fill in all fields correctly.', emailErr:'Enter a valid email address.', phoneErr:'Enter a valid phone number.',
-    rTitle:'Your Report', candidate:'Candidate', score:'Score', pct:'Percentage', estimate:'Estimated IQ-equivalent score', pctl:'Percentile',
+    rTitle:'Your Report', candidate:'Candidate', score:'Score', pct:'Percentage',
     abil:'Ability breakdown', strong:'Strengths', weak:'Areas to develop', none:'None identified', jobs:'Role fit (indicative)',
     timeouts:'Timed-out questions', unanswered:'Unanswered questions', tabs:'Window/tab switches during test',
-    disc:'This is a screening estimate, not a clinically validated IQ measurement. The score mapping uses assumed norms until calibrated on a representative sample. Use it together with other assessment information.',
+    disc:'This is a MindProof practice assessment, not a certified or accredited result.',
     download:'Download report', sending:'Sending report by email...', sent:'Report sent by email.', sendFail:'Could not send the email automatically. Please download the report.',
     ab:{num:'Numerical reasoning', pat:'Pattern reasoning', verb:'Verbal reasoning', logic:'Logical deduction', vis:'Visual-spatial reasoning'}},
   ar: {dir:'rtl', title:'اختبار الفحص المعرفي', intro:'أجب عن 50 سؤالًا. لكل سؤال 30 ثانية. الأسئلة غير المُجابة أو التي انتهى وقتها تُحسب خطأ. يُرجى عدم الاستعانة بأي مصدر خارجي.',
     name:'الاسم الكامل', gender:'النوع', male:'ذكر', female:'أنثى', birth:'تاريخ الميلاد', language:'لغة الاختبار', phone:'رقم الهاتف', email:'البريد الإلكتروني', start:'بدء الاختبار',
     next:'التالي', prev:'السابق', finish:'إنهاء الاختبار', of:'من', sec:'ث', timeUp:'انتهى الوقت لهذا السؤال.',
     reqErr:'يُرجى تعبئة جميع الحقول بشكل صحيح.', emailErr:'أدخل بريدًا إلكترونيًا صحيحًا.', phoneErr:'أدخل رقم هاتف صحيحًا.',
-    rTitle:'تقريرك', candidate:'المتقدم', score:'الدرجة', pct:'النسبة المئوية', estimate:'الدرجة التقديرية المكافئة لمعامل الذكاء', pctl:'المئين',
+    rTitle:'تقريرك', candidate:'المتقدم', score:'الدرجة', pct:'النسبة المئوية',
     abil:'تحليل القدرات', strong:'نقاط القوة', weak:'مجالات التطوير', none:'لا يوجد', jobs:'ملاءمة الأدوار (مؤشر إرشادي)',
     timeouts:'أسئلة انتهى وقتها', unanswered:'أسئلة غير مُجابة', tabs:'تبديل النافذة أو التبويب أثناء الاختبار',
-    disc:'هذا تقدير فحص وليس قياسًا سريريًا معتمدًا لمعامل الذكاء. يعتمد التحويل على معايير مفترضة حتى يتم معايرته على عينة ممثلة. استخدمه مع معلومات تقييم أخرى.',
+    disc:'هذا تقييم تدريبي من MindProof، ونتيجته غير مصدّقة وليست معتمدة.',
     download:'تحميل التقرير', sending:'جارٍ إرسال التقرير بالبريد...', sent:'تم إرسال التقرير بالبريد.', sendFail:'تعذّر الإرسال التلقائي للبريد. يُرجى تحميل التقرير.',
     ab:{num:'الاستدلال العددي', pat:'استدلال الأنماط', verb:'الاستدلال اللفظي', logic:'الاستنتاج المنطقي', vis:'الاستدلال البصري المكاني'}},
   fr: {dir:'ltr', title:'Test de dépistage cognitif', intro:'Répondez à 50 questions. Chaque question dispose de 30 secondes. Les questions sans réponse ou expirées comptent comme incorrectes.',
     name:'Nom complet', gender:'Genre', male:'Homme', female:'Femme', birth:'Date de naissance', language:'Langue du test', phone:'Téléphone', email:'E-mail', start:'Commencer le test',
     next:'Suivant', prev:'Précédent', finish:'Terminer', of:'sur', sec:'s', timeUp:'Temps écoulé pour cette question.',
     reqErr:'Veuillez remplir correctement tous les champs.', emailErr:'Adresse e-mail invalide.', phoneErr:'Numéro de téléphone invalide.',
-    rTitle:'Votre rapport', candidate:'Candidat', score:'Score', pct:'Pourcentage', estimate:'Score estimé équivalent QI', pctl:'Centile',
+    rTitle:'Votre rapport', candidate:'Candidat', score:'Score', pct:'Pourcentage',
     abil:'Détail des capacités', strong:'Points forts', weak:'Axes de progression', none:'Aucun identifié', jobs:'Adéquation aux rôles (indicatif)',
     timeouts:'Questions expirées', unanswered:'Questions sans réponse', tabs:'Changements de fenêtre/onglet pendant le test',
-    disc:'Ceci est une estimation de dépistage, non une mesure clinique validée du QI. La conversion utilise des normes supposées jusqu’à calibrage sur un échantillon représentatif.',
+    disc:'Il s’agit d’une évaluation d’entraînement MindProof, dont le résultat n’est ni certifié ni accrédité.',
     download:'Télécharger le rapport', sending:'Envoi du rapport par e-mail...', sent:'Rapport envoyé par e-mail.', sendFail:'Envoi automatique impossible. Veuillez télécharger le rapport.',
     ab:{num:'Raisonnement numérique', pat:'Raisonnement par motifs', verb:'Raisonnement verbal', logic:'Déduction logique', vis:'Raisonnement visuo-spatial'}}
 };
@@ -378,7 +378,6 @@ function reportHTML(lang, res){
     <h2>${u.rTitle}</h2>
     <p><b>${u.candidate}:</b> ${esc(res.reg.name)}<br><b>Date:</b> ${res.date}<br><b>Email:</b> ${esc(res.reg.email)} · <b>Phone:</b> ${esc(res.reg.phone)}</p>
     <p><b>${u.score}:</b> ${res.correct} / ${res.total} &nbsp; <b>${u.pct}:</b> ${res.pct}%</p>
-    <p><b>${u.estimate}:</b> ${res.iq} &nbsp; <b>${u.pctl}:</b> ${res.pctl}</p>
     <h2>${u.abil}</h2>
     <table><tr><th>${u.abil}</th><th>${u.score}</th><th>${u.pct}</th></tr>${rows}</table>
     <p><b>${u.strong}:</b> ${strong.length?strong.join(', '):u.none}<br><b>${u.weak}:</b> ${weak.length?weak.join(', '):u.none}</p>

@@ -21,14 +21,16 @@ export class EmailVerificationClient {
     const r=await this.fetcher(this.config.apiBase+'/human-check',{method:'POST',headers:{'content-type':'application/json',apikey:this.config.publishableKey},body:JSON.stringify({action:'verify',challengeId,answer}),signal:AbortSignal.timeout(15000)});
     const data=await r.json();if(!r.ok)throw Error(data.error||'Human check failed.');if(data.verified!==true)throw Error(data.error||'Incorrect answer.');return data.token;
   }
-  async request(email,accepted,language='ar',humanCheckToken){
+  async request(email,accepted,language='ar',humanCheckToken,profile){
     if(accepted!==true)throw Error('Please accept the acknowledgement first.');
     if(!humanCheckToken)throw Error('Please solve the human-check puzzle first.');
     const normalized=email.trim().toLowerCase();if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(normalized))throw Error('Enter a valid email address.');
     if(this.state.email!==normalized){const browserSecret=this.state.browserSecret;this.state={email:normalized,browserSecret}}
     this.state.email=normalized;this.state.accepted=true;this.persist();
     const data=await this.call({action:'request',accepted:true,acknowledgement:'omsaze-practice-v1',language,humanCheckToken});
-    Object.assign(this.state,{requestId:data.requestId,expiresAt:data.expiresAt,resendsRemaining:data.resendsRemaining,lastSentAt:this.now()+this.offset,proof:null,session:null});this.persist();return data;
+    Object.assign(this.state,{requestId:data.requestId,expiresAt:data.expiresAt,resendsRemaining:data.resendsRemaining,lastSentAt:this.now()+this.offset,proof:null,session:null});
+    if(profile)this.state.profile={...profile};
+    this.persist();return data;
   }
   async resend(){if(!this.state.requestId)throw Error('Request a code first.');const data=await this.call({action:'resend',requestId:this.state.requestId});Object.assign(this.state,{expiresAt:data.expiresAt,resendsRemaining:data.resendsRemaining,lastSentAt:this.now()+this.offset,proof:null,session:null});this.persist();return data}
   async verify(code){if(!/^\d{6}$/.test(code))throw Error('Enter the six-digit code.');if(!this.state.requestId)throw Error('Request a code first.');const data=await this.call({action:'verify',requestId:this.state.requestId,code});if(data.verified!==true||!data.proof||!data.session?.access_token||data.email!==this.state.email)throw Error('Email verification was not completed.');Object.assign(this.state,{proof:data.proof,proofExpiresAt:data.proofExpiresAt,session:data.session});this.persist();return data}
