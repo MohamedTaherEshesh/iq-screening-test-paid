@@ -2,6 +2,7 @@ import {requireVerifiedEmailStart, requireVerifiedSession, EmailVerificationRequ
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
+import {deliverStartLinks, hashResumeToken, makeResumeToken, matchingToken} from './_shared/resume-link.ts';
 import {queueSittingDelivery} from './_shared/sitting-notice.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
 
@@ -63,8 +64,9 @@ function lockedResult(result: Record<string, any>, total: number) {
   const unanswered = Number(result?.unanswered ?? 0);
   return {locked: true, answered: total - unanswered, total, unanswered, timedOut: !!result?.timedOut};
 }
-async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, total: number) {
+async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, total: number, withhold = false) {
   if (!result) return null;
+  if (withhold && !await isPaid(sb,testId,candidateId)) return lockedResult(result,total);
   // Owner decision 2026-12-09: the score, accuracy and domain profile are shown the moment the
   // sitting ends. The 10 USD sandbox payment still gates the certificate and the full report.
   return {...result, total, locked: false};
@@ -101,10 +103,12 @@ async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Rec
 const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:string; language:string}, email: string|null, kind: 'recovery'|'payment') {
-  const task = queueSittingDelivery(db, sitting, email, kind);
+function keepRunning(task: Promise<void> | undefined) {
   const runtime = (globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<void>):void}}).EdgeRuntime;
   if (task) runtime?.waitUntil(task);
+}
+function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:string; language:string}, email: string|null, kind: 'recovery'|'payment') {
+  keepRunning(queueSittingDelivery(db, sitting, email, kind));
 }
 
 async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string, recovery = false) {
@@ -117,7 +121,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     questions, answers:row.answers, language, expiresAt:row.expires_at,
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
     submitted:row.submitted === true,
-    result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length) : null,
+    result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length,!!row.resume_token_hash) : null,
   };
 }
 
@@ -152,6 +156,10 @@ Deno.serve(async (req) => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({error:'Invalid request'}, 400);
     const b = body as Record<string, unknown>;
     const action = b.action;
+    const linkStart = b.linkVersion === 1 && b.recovery === true && origin === 'https://dev.omsaze.com';
+    if ((b.linkVersion !== undefined || action === 'resume-link') && origin !== 'https://dev.omsaze.com') {
+      return reply({error:'Sitting links are available on Dev.'},403);
+    }
     const recoveryOrigin = origin === 'https://staging.omsaze.com' || origin === 'https://dev.omsaze.com' ||
       (origin.startsWith('https://mindproof-staging-') && origin.endsWith('-distressed-units.vercel.app'));
     const recoveryAction = b.recovery === true || b.lease !== undefined ||
@@ -173,7 +181,7 @@ Deno.serve(async (req) => {
         email = verified.email; candidateId = verified.candidateId;
       }
     } catch (gateErr) {
-      if (testOk && !b.recovery && !b.lease && action !== 'resume') {
+      if (testOk && !b.recovery && !b.lease && action !== 'resume' && action !== 'resume-link') {
         candidateId = '00000000-0000-4000-8000-000000000001';
       } else if (gateErr instanceof EmailVerificationRequired) {
         return reply({error: gateErr.message}, 403);
@@ -183,6 +191,22 @@ Deno.serve(async (req) => {
     }
 
     const sb = stagingDb();
+    const logLink = async (id: string, raw: unknown) => {
+      const hash=typeof raw==='string' && /^[0-9a-f]{64}$/.test(raw) ? await hashResumeToken(raw) : null;
+      const {data,error}=await sb.rpc('check_mindproof_resume_link',{p_id:id,p_account:candidateId,p_hash:hash});
+      if (error) throw Error('Could not validate sitting link');
+      return data;
+    };
+    const rememberLink = async (row: Record<string, any>, sendEmail: boolean) => {
+      if (!row.resume_token_hash || row.resume_token_revoked_at || Date.parse(row.resume_token_expires_at)<=Date.now()) return null;
+      const sitting={id:row.id,candidate_id:row.candidate_id,candidate_no:row.candidate_no,
+        exam_tag:row.exam_tag,language:row.language,resume_token_hash:row.resume_token_hash};
+      const token=await matchingToken(sitting);
+      if (sendEmail && email && token) {
+        keepRunning(deliverStartLinks(sb,sitting,email,token).catch(()=>console.error('Unable to dispatch sitting links')));
+      }
+      return token;
+    };
 
     if (action === 'candidate') {
       const { data, error } = await sb.from('university_challenge_sessions').select('candidate_no')
@@ -242,6 +266,12 @@ Deno.serve(async (req) => {
       if (existing) {
         const snapshot = await sittingView(sb, existing, candidateId, b.recovery === true);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
+        if (existing.resume_token_hash) {
+          if (!linkStart || !requestId || requestId !== existing.recovery_request_id) {
+            return reply({error:'Open the secure link sent when this sitting began.'},409);
+          }
+          return reply({...snapshot,resumeToken:await rememberLink(existing,!existing.submitted)},200);
+        }
         if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language},email,'recovery');
         return reply(snapshot, 200);
       }
@@ -344,6 +374,8 @@ Deno.serve(async (req) => {
         return reply({error:'Question bank integrity check failed: duplicate item codes selected'}, 503);
       }
 
+      const resumeToken=linkStart ? await makeResumeToken(sessionId,candidateId) : null;
+      const tokenHash=resumeToken ? await hashResumeToken(resumeToken) : null;
       const { data: inserted, error: insertErr } = await sb.from('university_challenge_sessions')
         .insert({
           id: sessionId,
@@ -351,6 +383,7 @@ Deno.serve(async (req) => {
           candidate_id: candidateId,
           email_verification_id: emailVerificationId,
           recovery_request_id: requestId,
+          ...(tokenHash ? {resume_token_hash:tokenHash,resume_token_expires_at:new Date(nowMs+30*86400000).toISOString()} : {}),
           remaining_ms: requestId ? policy.durationSeconds * 1000 : null,
           exam_tag: EXAM_TAG,
           language,
@@ -371,10 +404,17 @@ Deno.serve(async (req) => {
       if (insertErr?.code === '23505' && requestId) {
         const prior = await requestedSitting();
         const snapshot = prior && await sittingView(sb, prior, candidateId, b.recovery === true);
-        if (snapshot) return reply(snapshot, 200);
+        if (snapshot) {
+          const priorToken=prior.resume_token_hash&&linkStart ? await rememberLink(prior,!prior.submitted) : null;
+          return reply({...snapshot,resumeToken:priorToken},200);
+        }
       }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
-      if (requestId) notice(sb, {id:inserted.id,exam_tag:EXAM_TAG,language},email,'recovery');
+      if (resumeToken && tokenHash && email) {
+        keepRunning(deliverStartLinks(sb,{id:inserted.id,candidate_id:candidateId,candidate_no:inserted.candidate_no,
+          exam_tag:EXAM_TAG,language,resume_token_hash:tokenHash},email,resumeToken)
+          .catch(()=>console.error('Unable to dispatch sitting links')));
+      } else if (requestId) notice(sb,{id:inserted.id,exam_tag:EXAM_TAG,language},email,'recovery');
 
       const questions = allSelected.map((q) => ({
         itemCode: q.legacy_id,
@@ -386,7 +426,7 @@ Deno.serve(async (req) => {
       }));
 
       return reply({
-        testId: inserted.id, examTag:EXAM_TAG, language, submitted:false,
+        testId: inserted.id, examTag:EXAM_TAG, language, submitted:false, resumeToken,
         remainingMs:requestId ? policy.durationSeconds*1000 : null, questionIndex:0,
         candidate_no: inserted.candidate_no,
         candidateNameAr: candidateNameAr || null,
@@ -398,6 +438,22 @@ Deno.serve(async (req) => {
       }, 200);
     }
 
+    if (action === 'resume-link') {
+      if (!isUuid(b.testId)) {
+        console.warn('Sitting link refused: invalid sitting ID');
+        return reply({error:'This sitting link is invalid or unavailable.'},400);
+      }
+      const decision=await logLink(b.testId,b.token);
+      if (decision==='rate_limited') return reply({error:'Too many sitting link attempts. Try again in an hour.'},429);
+      if (decision!=='ok' && decision!=='certificate_issued') return reply({error:'This sitting link is invalid or unavailable.'},403);
+      const {data:row,error}=await sb.from('university_challenge_sessions').select('*')
+        .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
+      if (error || !row) return reply({error:'This sitting link is invalid or unavailable.'},403);
+      const snapshot=await sittingView(sb,row,candidateId,true);
+      if (!snapshot) return reply({error:'Unable to load this sitting'},503);
+      return reply({...snapshot,screen:!row.submitted?'exam':snapshot.result?.locked?'pay':'result'},200);
+    }
+
     if (action === 'resume') {
       const legacyDev = origin === 'https://dev.omsaze.com' && b.examTag === undefined && b.recovery !== true;
       if (!recoveryOrigin || !isUuid(b.testId) || (!legacyDev && b.examTag !== EXAM_TAG)) return reply({error:'Invalid sitting reference'}, 400);
@@ -406,6 +462,7 @@ Deno.serve(async (req) => {
       const {data:row,error} = await lookup.maybeSingle();
       if (error) return reply({error:'Unable to resume this sitting'}, 503);
       if (!row) return reply({error:'This sitting is unavailable for this account and exam.'}, 404);
+      if (row.resume_token_hash) return reply({error:'Open the secure link sent when this sitting began.'},409);
       const snapshot = await sittingView(sb,row,candidateId,b.recovery === true);
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
@@ -417,6 +474,20 @@ Deno.serve(async (req) => {
         (action === 'answer' && b.answer !== null && !Number.isInteger(b.answer))) {
         return reply({error:'Invalid sitting operation'},400);
       }
+      if (action === 'open') {
+        const {data:session,error:lookupError}=await sb.from('university_challenge_sessions')
+          .select('resume_token_hash,resume_token_expires_at,resume_token_revoked_at')
+          .eq('id',b.testId).eq('candidate_id',candidateId).eq('exam_tag',EXAM_TAG).maybeSingle();
+        if (lookupError) return reply({error:'Unable to open this sitting'},503);
+        if (session?.resume_token_hash) {
+          const matches=typeof b.token==='string' && /^[0-9a-f]{64}$/.test(b.token) &&
+            await hashResumeToken(b.token)===session.resume_token_hash;
+          if (!matches || session.resume_token_revoked_at || Date.parse(session.resume_token_expires_at)<=Date.now()) {
+            const decision=await logLink(b.testId,b.token);
+            return reply({error:'This sitting link is invalid or unavailable.'},decision==='rate_limited'?429:403);
+          }
+        }
+      }
       const {data,error} = await sb.rpc('mindproof_sitting_clock', {
         p_id:b.testId,p_candidate:candidateId,p_exam:EXAM_TAG,p_lease:b.lease,
         p_action:action,p_index:b.index ?? null,p_answer:b.answer ?? null,
@@ -427,10 +498,11 @@ Deno.serve(async (req) => {
       if (data.status === 'inactive') return reply({error:'This sitting is open in another tab. Reload to continue here.'},409);
       if (data.status === 'expired') return reply({error:'The sitting time has expired.'},410);
       if (data.status === 'submitted' && data.result) {
-        const {data:row} = await sb.from('university_challenge_sessions').select('language')
+        const {data:row,error:readError} = await sb.from('university_challenge_sessions').select('language,resume_token_hash')
           .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
-        if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language},email,'payment');
-        return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total)},200);
+        if (readError || !row) return reply({error:'The sitting was submitted. Reopen it to load the result.'},503);
+        if (!row.resume_token_hash) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language},email,'payment');
+        return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total,!!row.resume_token_hash)},200);
       }
       if (data.status === 'submitted') return reply({error:'This sitting has already been submitted.'},409);
       return reply({...data,saved:action === 'answer' && data.status === 'ok'},200);
@@ -464,9 +536,9 @@ Deno.serve(async (req) => {
       const testId = b.testId;
       if (typeof testId !== 'string') return reply({error:'Invalid result request'}, 400);
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
-        .select('id, submitted, result, item_codes, candidate_no').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
+        .select('id, submitted, result, item_codes, candidate_no, resume_token_hash').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess || !sess.submitted || !sess.result) return reply({error:'Result not found'}, 404);
-      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length)}, 200);
+      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length,!!sess.resume_token_hash)}, 200);
     }
 
     if (action === 'finish') {
@@ -476,7 +548,7 @@ Deno.serve(async (req) => {
         .select('*').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
       if (origin === 'https://staging.omsaze.com' || sess.remaining_ms !== null) return reply({error:'Reopen this sitting and submit from the exam runner.'},409);
-      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length)}, 200);
+      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length,!!sess.resume_token_hash)}, 200);
 
       const answers: (number|null)[] = Array.isArray(sess.answers) ? sess.answers : [];
       const answerKey: number[] = sess.answer_key;

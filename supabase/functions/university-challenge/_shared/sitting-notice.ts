@@ -3,8 +3,7 @@ import { stagingDb } from './staging-db.ts';
 type Notice = 'recovery' | 'payment';
 type Sitting = { id: string; exam_tag: string; language: string };
 
-function sittingMessage(sitting: Sitting, kind: Notice) {
-  const ar = sitting.language === 'ar';
+export function sittingExamName(examTag: string, language: string) {
   const examNames: Record<string, [string, string]> = {
     'university-cognitive-skills': ['Cognitive Assessment for Universities', 'التقييم المعرفي للجامعات'],
     'university-iq-preparation': ['MindProof Reasoning Score for Universities', 'مؤشر الاستدلال للجامعات'],
@@ -17,7 +16,12 @@ function sittingMessage(sitting: Sitting, kind: Notice) {
     'c-level-reasoning-score': ['C-Level Reasoning Score', 'مؤشر الاستدلال للقيادات التنفيذية'],
     'c-level-cognitive-assessment': ['C-Level Cognitive Assessment', 'التقييم المعرفي للقيادات التنفيذية'],
   };
-  const exam = examNames[sitting.exam_tag]?.[ar ? 1 : 0] ?? sitting.exam_tag;
+  return examNames[examTag]?.[language === 'ar' ? 1 : 0] ?? examTag;
+}
+
+function sittingMessage(sitting: Sitting, kind: Notice) {
+  const ar = sitting.language === 'ar';
+  const exam = sittingExamName(sitting.exam_tag,sitting.language);
   const url = new URL('https://staging.omsaze.com/university.html');
   url.searchParams.set('sitting', sitting.id);
   if (kind === 'payment') url.searchParams.set('pay', '1');
