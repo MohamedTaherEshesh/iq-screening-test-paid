@@ -53,23 +53,11 @@ function cleanOptionalText(raw: unknown, maxLen: number): string | null {
   return trimmed.length ? trimmed : null;
 }
 
-// Pay-to-reveal (owner decision 2026-11-25): the score is never sent to the browser until the
-// exam's payment is confirmed as paid. Before that, only completion facts are returned.
-async function isPaid(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string): Promise<boolean> {
-  const { data, error } = await sb.from('exam_payments').select('state')
-    .eq('test_id', testId).eq('candidate_id', candidateId).maybeSingle();
-  return !error && data?.state === 'paid';
-}
-function lockedResult(result: Record<string, any>, total: number) {
-  const unanswered = Number(result?.unanswered ?? 0);
-  return {locked: true, answered: total - unanswered, total, unanswered, timedOut: !!result?.timedOut};
-}
-async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, total: number, withhold = false) {
+// Candidate clients receive completion metadata. Scoring stays in the sitting for owner and document workflows.
+function visibleResult(result: Record<string, any> | null, total: number) {
   if (!result) return null;
-  if (withhold && !await isPaid(sb,testId,candidateId)) return lockedResult(result,total);
-  // Owner decision 2026-12-09: the score, accuracy and domain profile are shown the moment the
-  // sitting ends. The 10 USD sandbox payment still gates the certificate and the full report.
-  return {...result, total, locked: false};
+  const unanswered = Number(result.unanswered ?? 0);
+  return {locked: true, answered: total - unanswered, total, unanswered, timedOut: !!result.timedOut};
 }
 
 class ArabicSittingNeedsRestart extends Error {}
@@ -122,7 +110,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     attemptState:'continuing',
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
     submitted:row.submitted === true,
-    result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length,!!row.resume_token_hash) : null,
+    result:row.submitted ? visibleResult(row.result, row.item_codes.length) : null,
   };
 }
 
@@ -158,7 +146,7 @@ Deno.serve(async (req) => {
     const b = body as Record<string, unknown>;
     const action = b.action;
     const linkStart = b.linkVersion === 1 && b.recovery === true && origin === 'https://dev.omsaze.com';
-    if ((b.linkVersion !== undefined || action === 'resume-link' || action === 'payment-return') && origin !== 'https://dev.omsaze.com') {
+    if ((b.linkVersion !== undefined || action === 'resume-link') && origin !== 'https://dev.omsaze.com') {
       return reply({error:'Sitting links are available on Dev.'},403);
     }
     const recoveryOrigin = origin === 'https://staging.omsaze.com' || origin === 'https://dev.omsaze.com' ||
@@ -506,7 +494,7 @@ Deno.serve(async (req) => {
           .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
         if (readError || !row) return reply({error:'The sitting was submitted. Reopen it to load the result.'},503);
         if (!row.resume_token_hash) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language},email,'payment');
-        return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total,!!row.resume_token_hash)},200);
+        return reply({...data,result:visibleResult(data.result, data.total)},200);
       }
       if (data.status === 'submitted') return reply({error:'This sitting has already been submitted.'},409);
       return reply({...data,saved:action === 'answer' && data.status === 'ok'},200);
@@ -535,24 +523,14 @@ Deno.serve(async (req) => {
       return reply({saved:true}, 200);
     }
 
-    if (action === 'payment-return') {
-      if (!isUuid(b.testId)) return reply({error:'Invalid sitting reference'},400);
-      const {data:row,error}=await sb.from('university_challenge_sessions').select('*')
-        .eq('id',b.testId).eq('candidate_id',candidateId).eq('submitted',true).maybeSingle();
-      if (error) return reply({error:'Unable to load the exam result'},503);
-      if (!row?.result) return reply({error:'This result is unavailable for this account'},404);
-      const snapshot=await sittingView(sb,row,candidateId,true);
-      return snapshot ? reply(snapshot,200) : reply({error:'Unable to load the exam result'},503);
-    }
-
     if (action === 'result') {
-      // Re-read the result after payment. Returns the full score only once the payment is paid.
+      // Return completion metadata without releasing stored scores.
       const testId = b.testId;
       if (typeof testId !== 'string') return reply({error:'Invalid result request'}, 400);
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
         .select('id, submitted, result, item_codes, candidate_no, resume_token_hash').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess || !sess.submitted || !sess.result) return reply({error:'Result not found'}, 404);
-      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length,!!sess.resume_token_hash)}, 200);
+      return reply({candidate_no: sess.candidate_no, result: visibleResult(sess.result, sess.item_codes.length)}, 200);
     }
 
     if (action === 'finish') {
@@ -562,7 +540,7 @@ Deno.serve(async (req) => {
         .select('*').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
       if (origin === 'https://staging.omsaze.com' || sess.remaining_ms !== null) return reply({error:'Reopen this sitting and submit from the exam runner.'},409);
-      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length,!!sess.resume_token_hash)}, 200);
+      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: visibleResult(sess.result, sess.item_codes.length)}, 200);
 
       const answers: (number|null)[] = Array.isArray(sess.answers) ? sess.answers : [];
       const answerKey: number[] = sess.answer_key;
@@ -583,7 +561,7 @@ Deno.serve(async (req) => {
       const { error: updErr } = await sb.from('university_challenge_sessions')
         .update({submitted:true, result, submitted_at: new Date().toISOString()}).eq('id', testId);
       if (updErr) return reply({error:'Unable to save result'}, 503);
-      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, result, answerKey.length)}, 200);
+      return reply({candidate_no: sess.candidate_no, result: visibleResult(result, answerKey.length)}, 200);
     }
 
     return reply({error:'Unknown action'}, 400);

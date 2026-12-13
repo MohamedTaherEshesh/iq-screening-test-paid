@@ -4,12 +4,12 @@
 import {requireVerifiedSession, EmailVerificationRequired} from './_shared/payment-session-gate.ts';
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isAllowedAssessmentOrigin} from './_shared/staging-origins.ts';
-import {paymentTestConfig, paymentReturnConfig, createPaymentTestIntention, PAYMENT_CHECKOUT_TTL_SECONDS} from './_shared/payment-test-contract.ts';
+import {paymentTestConfig, paymentReturnConfig, createPaymentTestIntention} from './_shared/payment-test-contract.ts';
 import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
-import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
+import {computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
@@ -18,6 +18,8 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'
 function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
 }
+
+import {deliverPaidDocuments, DocumentDeliveryError} from './_shared/paid-document-delivery.ts';
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
@@ -58,24 +60,9 @@ Deno.serve(async (req) => {
     const payableRow = async (testId: string) => db.from('exam_payments')
       .select('id,state,checkout_url,paymob_order_id,transaction_id,created_at,amount_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
       .eq('test_id',testId).eq('candidate_id',candidateId).maybeSingle();
-    const devCheckout = recoveryCheckout && origin === 'https://dev.omsaze.com';
-    function checkoutLink(row: {state:string;checkout_url?:string|null;created_at?:string}) {
-      const active = ['ready','pending'].includes(row.state);
-      const createdAt = Date.parse(row.created_at ?? '');
-      const expiresAt = createdAt + PAYMENT_CHECKOUT_TTL_SECONDS * 1000;
-      const checkoutExpired = devCheckout && active && !!row.checkout_url &&
-        (!Number.isFinite(expiresAt) || Date.now() >= expiresAt);
-      return {
-        url: active && !checkoutExpired ? row.checkout_url ?? null : null,
-        expired: checkoutExpired,
-      };
-    }
-
-    function existingCheckout(row: {id:string;state:string;amount_cents:number;checkout_url?:string|null;created_at?:string}) {
-      const link=checkoutLink(row);
-      return reply({id:row.id,state:row.state,amountCents:row.amount_cents,currency:'EGP',
-        checkoutUrl:link.url,checkoutExpired:link.expired,mode:'sandbox'},200);
-    }
+    const existingCheckout = (row: {id:string;state:string;amount_cents:number;checkout_url?:string|null}) =>
+      reply({id:row.id,state:row.state,amountCents:row.amount_cents,currency:'EGP',
+        checkoutUrl:['ready','pending'].includes(row.state) ? row.checkout_url ?? null : null, mode:'sandbox'},200);
 
     if (b.action === 'quote') {
       try { return reply({price: await currentSignedPrice(db)}, 200); }
@@ -92,9 +79,8 @@ Deno.serve(async (req) => {
       }
       const {data,error} = await payableRow(b.testId);
       if (error) return reply({error:'Could not read payment status'},503);
-      const link = data ? checkoutLink(data) : null;
-      const payment = data ? {...data,currency:'EGP',checkout_url:link?.url ?? null,
-        checkout_expired:link?.expired === true} : null;
+      const payment = data ? {...data,currency:'EGP',
+        checkout_url:['ready','pending'].includes(data.state) ? data.checkout_url : null} : null;
       return reply({payment},200);
     }
 
@@ -113,11 +99,7 @@ Deno.serve(async (req) => {
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
       if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
       if (reserved.existing) {
-        if (recoveryCheckout) {
-          const {data,error} = await payableRow(b.testId);
-          if (error || !data) return reply({error:'Could not read the existing payment.'},503);
-          return existingCheckout(data);
-        }
+        if (recoveryCheckout) return existingCheckout(reserved);
         if (reserved.amount_cents !== quote.amountCents) {
           return reply({error:'This order has a different locked conversion. Refresh the quote to confirm the current price.',code:'LOCKED_PRICE'},409);
         }
@@ -126,9 +108,7 @@ Deno.serve(async (req) => {
         return reply({id:reserved.id,state:reserved.state,error:'This payment attempt already exists. Check its status.'},409);
       }
       try {
-        // The sitting UUID is a lookup hint. The return route still verifies the signed-in owner.
-        const returnPath=devCheckout ? '/exam-payment/?sitting='+encodeURIComponent(b.testId) : '/exam-payment/';
-        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', returnPath);
+        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         const checkout = {id:reserved.id,checkoutUrl:intention.url,mode:'sandbox',amountCents:reserved.amount_cents};
@@ -165,10 +145,21 @@ Deno.serve(async (req) => {
       return new Response(new Uint8Array(bytes), {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
     }
 
-    if (b.action === 'email' || b.action === 'report') {
+    if (b.action === 'deliver-documents' || b.action === 'email') {
+      if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
+      try {
+        const delivery = await deliverPaidDocuments(db, b.testId, candidateId, email);
+        return reply(delivery, delivery.sent ? 200 : 202);
+      } catch (error) {
+        if (error instanceof DocumentDeliveryError) return reply({error:error.message}, error.status);
+        throw error;
+      }
+    }
+
+    if (b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
+      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report is unavailable.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
         .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
         .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
@@ -192,45 +183,53 @@ Deno.serve(async (req) => {
         domainStats, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
         verifyCode: verification.code, verifyUrl: verification.url,
       };
-      if (b.action === 'report') {
-        try {
-          const bytes = await reportPdfBytes(report);
-          return new Response(new Uint8Array(bytes), {status:200, headers:{
-            'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
-            'cache-control':'no-store','vary':'origin',...cors,
-          }});
-        } catch { return reply({error:'Could not generate report.'}, 500); }
-      }
-      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-      let certBytes: Uint8Array | null = null;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
-          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
-      } catch { return reply({error:'Could not generate certificate.'}, 500); }
-      try {
-        await deliverReportMail({...report, certificateBytes: certBytes});
-      } catch (e) {
-        console.error('report email failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
-      }
-      await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
-      return reply({sent: true}, 200);
+        const bytes = await reportPdfBytes(report);
+        return new Response(new Uint8Array(bytes), {status:200, headers:{
+          'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
+          'cache-control':'no-store','vary':'origin',...cors,
+        }});
+      } catch { return reply({error:'Could not generate report.'}, 500); }
     }
 
     if (b.action === 'notify-missing') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('id,state,report_emailed_at').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet.'}, 403);
+      const { data: payment, error: paymentError } = await db.from('exam_payments')
+        .select('id,state,transaction_id,report_emailed_at,report_delivery_failure,report_email_claimed_at')
+        .eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (paymentError) return reply({error:'Could not read payment status.'}, 503);
+      if (payment?.state !== 'paid') return reply({error:'Payment has not been confirmed yet.'}, 403);
+      const { data: sitting, error: sittingError } = await db.from('university_challenge_sessions')
+        .select('candidate_no,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (sittingError || !sitting) return reply({error:'Could not read the paid sitting.'}, 503);
+      const { data: event, error: eventError } = payment.transaction_id == null ? {data:null,error:null}
+        : await db.from('sandbox_payment_test_events').select('received_at')
+          .eq('transaction_id',payment.transaction_id).maybeSingle();
+      if (eventError) return reply({error:'Could not read the payment confirmation time.'}, 503);
+      const reason = payment.report_delivery_failure ??
+        (payment.report_emailed_at ? 'provider_accepted_candidate_reports_missing' :
+         payment.report_email_claimed_at ? 'delivery_interrupted_or_in_progress' : 'delivery_unconfirmed');
+      const detail = { candidate_number:sitting.candidate_no, exam:sitting.exam_tag,
+        payment_confirmed_at:event?.received_at ?? null, delivery_failure:reason };
+      const { data: incident, error: incidentError } = await db.from('paid_document_delivery_incidents').insert({
+        payment_id:payment.id, candidate_id:candidateId, exam_tag:detail.exam,
+        candidate_number:detail.candidate_number, payment_confirmed_at:detail.payment_confirmed_at,
+        delivery_failure:detail.delivery_failure,
+      }).select('id').single();
+      if (incidentError || !incident) return reply({error:'Could not record the delivery issue.'},503);
       try {
-        await notifyOwner('OMSAZE staging — candidate reports missing report email',
-          `<p>Candidate <b>${esc(email)}</b> says they did not receive their report &amp; certificate email.</p>` +
-          `<p>Test: ${esc(b.testId)}<br>Payment: ${esc(payment.id)} (state: ${esc(payment.state)})<br>` +
-          `Previously emailed at: ${esc(payment.report_emailed_at ?? 'never')}<br>Reported at: ${esc(new Date().toISOString())}</p>`);
-      } catch (e) {
-        console.error('owner notify failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not notify the team right now. Try again shortly.'}, 503);
+        await notifyOwner('OMSAZE staging — paid documents delivery issue',
+          `<p>Candidate number: <b>${esc(detail.candidate_number ?? 'Unavailable')}</b><br>` +
+          `Exam: ${esc(detail.exam)}<br>Payment confirmed: ${esc(detail.payment_confirmed_at ?? 'Unavailable')}<br>` +
+          `Delivery failure: ${esc(detail.delivery_failure)}<br>Test: ${esc(b.testId)}<br>Payment reference: ${esc(payment.id)}</p>`);
+      } catch (error) {
+        console.error('Owner delivery notification failed', error instanceof Error ? error.name : 'unknown');
+        return reply({error:'Issue recorded. Could not notify the owner right now.'},503);
       }
-      return reply({notified: true}, 200);
+      const { error: updateError } = await db.from('paid_document_delivery_incidents')
+        .update({notified_at:new Date().toISOString()}).eq('id',incident.id);
+      if (updateError) console.error('Could not record owner notification confirmation');
+      return reply({notified:true}, 200);
     }
 
     return reply({error:'Unknown action'}, 400);
