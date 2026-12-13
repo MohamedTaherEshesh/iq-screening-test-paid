@@ -46,6 +46,12 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;
   IF s.abandoned_at IS NOT NULL THEN RETURN jsonb_build_object('status','abandoned'); END IF;
   IF s.submitted THEN RETURN jsonb_build_object('status','submitted'); END IF;
+  IF p_action IN ('checkpoint','answer','finish','timeout')
+      AND s.clock_lease=p_lease AND s.clock_checkpoint_at<=clock_timestamp()-interval '30 seconds' THEN
+    PERFORM public.mindproof_abandon_sitting(p_id,p_candidate,p_exam,NULL,'heartbeat_lost');
+    RETURN jsonb_build_object('status','abandoned');
+  END IF;
+
   IF p_action='open' AND (
     (s.clock_lease IS NOT NULL AND s.clock_lease IS DISTINCT FROM p_lease)
     OR EXISTS (SELECT FROM public.mindproof_sitting_pauses WHERE sitting_id=p_id AND resumed_at IS NULL)

@@ -42,8 +42,10 @@ BEGIN
     RAISE EXCEPTION 'Duplicate active sitting accepted';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
-  UPDATE public.university_challenge_sessions SET started_at=now()-interval '31 seconds' WHERE id=next;
-  ASSERT mindproof_abandon_sitting(next,candidate,exam,NULL,'heartbeat_lost')='abandoned';
+  ASSERT mindproof_single_page_clock(next,candidate,exam,lease,'open')->>'status'='ok';
+  UPDATE public.university_challenge_sessions SET clock_checkpoint_at=now()-interval '31 seconds' WHERE id=next;
+  ASSERT mindproof_single_page_clock(next,candidate,exam,lease,'checkpoint',0)->>'status'='abandoned';
+  ASSERT (SELECT abandoned_reason='heartbeat_lost' FROM public.university_challenge_sessions WHERE id=next);
 
   INSERT INTO public.university_challenge_sessions(id,candidate_id,exam_tag,submitted,single_page_attempt)
   VALUES(live,candidate,exam,true,true);
