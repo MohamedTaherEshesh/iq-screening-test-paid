@@ -118,7 +118,8 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
   return {
     testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no,
     candidateNameAr:row.candidate_name_ar ?? null, policy:sessionPolicy(row),
-    questions, answers:row.answers, language, expiresAt:row.expires_at,
+    questions, answers:row.answers, language, startedAt:row.started_at, expiresAt:row.expires_at,
+    attemptState:'continuing',
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
     submitted:row.submitted === true,
     result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length,!!row.resume_token_hash) : null,
@@ -433,7 +434,9 @@ Deno.serve(async (req) => {
         policy,
         questions,
         answers: answersInit,
+        startedAt: new Date(nowMs).toISOString(),
         expiresAt,
+        attemptState:'new',
         serverNow: new Date(nowMs).toISOString(),
       }, 200);
     }
@@ -445,6 +448,7 @@ Deno.serve(async (req) => {
       }
       const decision=await logLink(b.testId,b.token);
       if (decision==='rate_limited') return reply({error:'Too many sitting link attempts. Try again in an hour.'},429);
+      if (decision==='expired') return reply({error:'This sitting link has expired.',code:'SITTING_LINK_EXPIRED'},410);
       if (decision!=='ok' && decision!=='certificate_issued') return reply({error:'This sitting link is invalid or unavailable.'},403);
       const {data:row,error}=await sb.from('university_challenge_sessions').select('*')
         .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
