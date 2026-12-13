@@ -217,3 +217,69 @@ templates is reaching steeply diminishing returns; a dedicated dedup/consolidati
 (e.g. clustering by `idea_fingerprint` and retiring true near-duplicates, or a systematic
 sweep of named-fallacy/bias lists not yet represented in `critical`) would likely find more
 genuine net-new ground, domain by domain, than continued ad hoc idea generation.
+
+## 7. Hourly run, 2026-12-13 ~20:23 UTC — 4 net-new verified questions (logical + spatial)
+
+Re-queried fresh counts and re-checked deployed edge functions before changing anything
+(do not trust any earlier numbers in this doc as current). Confirmed `university-config.js`
+is still `enabled:true`, exactly as Mohamed set it on 2026-11-17 — untouched this run.
+Confirmed `iq-prep-config.js` is still `enabled:false`. Re-read
+`supabase/functions/university-challenge/index.ts` directly (not the deployed bundle) and
+confirmed the diagnosis from earlier runs still stands unchanged: `POLICY` (questionCount:70,
+durationSeconds:6300), `DOMAINS` (the 7 cognitive-skills domains, no `critical`) and
+`PER_DOMAIN` (10) at lines 11-13 are still hardcoded constants, not keyed off the resolved
+`examTag` — so a live `university-iq-preparation` session through this function would still
+silently drop the `critical` domain and serve the wrong question count/timer. This is a
+genuine serving-policy refactor (touching the one function the live, Mohamed-verified
+cognitive-skills exam depends on), so it was deliberately left untouched again this run
+rather than risk the live path without the ability to do a real round-trip test myself.
+
+Before drafting new content, sampled recent `logical` items (university-iq-preparation) and
+`spatial` items (university-cognitive-skills) — the two lowest-count domains in their
+respective exams this run (224 and 225 approved respectively, vs. 225-230 elsewhere) — to
+check for duplicate ideas. Existing `logical` items cluster heavily around modus
+tollens/ponens, syllogisms (including undistributed-middle fallacies), knights-and-knaves,
+and constructive dilemma; existing `spatial` items cluster around cube-painting counts,
+3D Pythagorean diagonals, and paper-folding. Authored 4 new items using different base ideas
+(disjunctive syllogism, biconditional elimination, compass-bearing rotation, and a
+circumference/volume comparison from rolling the same sheet of paper two ways), each
+hand-verified by re-deriving the correct answer from the stated logical form or formula
+(not from any provided explanation text), with correct-answer positions varied across
+options (not only index 0):
+
+- **Disjunctive syllogism** — warehouse shipment auto-approve/flag scenario. `legacy_id`
+  `HRLY1213-IQP-LOGICAL-disjsyll-warehouse`, domain `logical`, `university-iq-preparation`,
+  correct index 2.
+- **Biconditional elimination** — smart-thermostat "Eco Mode" scenario. `legacy_id`
+  `HRLY1213-IQP-LOGICAL-biconditional-thermostat`, domain `logical`,
+  `university-iq-preparation`, correct index 1.
+- **Compass-bearing rotation** — 90° CW, 180°, 90° CCW from North; re-derived on a 0-360°
+  clockwise bearing scale: 0→90→270→180 (South). `legacy_id`
+  `HRLY1213-UCS-SPATIAL-bearing-rotation`, domain `spatial`, `university-cognitive-skills`,
+  correct index 2.
+- **Cylinder volume from rolling paper** — a 12cm x 4cm sheet rolled two ways; re-derived
+  via V = C²h/(4π): Cylinder A (C=12,h=4) ≈ 45.8 vs Cylinder B (C=4,h=12) ≈ 15.3, so A is
+  greater. `legacy_id` `HRLY1213-UCS-SPATIAL-cylinder-roll-volume`, domain `spatial`,
+  `university-cognitive-skills`, correct index 0.
+
+All four `english_only=true` (no Arabic authored this run, same reasoning as prior runs:
+avoid claiming verified bilingual quality that wasn't actually checked); `review_notes` on
+each row states the exact verification method. Checked `idea_fingerprint` uniqueness against
+the table before inserting; no collisions.
+
+Net result: **4 new verified questions added this run** — 2 `logical`/university-iq-preparation,
+2 `spatial`/university-cognitive-skills. `logical` (iq-preparation) approved: 224 → 226.
+`spatial` (cognitive-skills) approved: 225 → 227. Grand total approved across the two
+university exam tags (incl. 2 pre-existing dual-tagged rows): **3,405** of the 10,000 target.
+
+Also re-confirms a finding worth flagging clearly for Mohamed: the live `question_bank`
+table holds far more than the two university exam tags — eight other `exam_tags` values
+(`c-level-cognitive-assessment`, `c-level-reasoning-score`, `junior-cognitive-assessment`,
+`junior-reasoning-score`, `manager-cognitive-assessment`, `manager-reasoning-score`,
+`senior-manager-cognitive-assessment`, `senior-manager-reasoning-score`) carry roughly
+11,600 more `reviewed_approved` rows between them, apparently for a different,
+already-much-larger corporate assessment product sharing this same table. This run treated
+those as out of scope (the 10,000 target and all growth work here is read as applying only
+to the two university exam tags named in this task's brief) and did not touch, count toward
+the target, or modify any of those rows — flagging only so this can be confirmed explicitly
+rather than assumed silently run after run.
