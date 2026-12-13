@@ -371,3 +371,66 @@ comfortably above the 80-per-session draw this policy would need.
 Reconfirms finding #7's flag: the ~11,600 `reviewed_approved` rows under the eight
 non-university `exam_tags` (corporate assessment tiers) remain out of scope for the 10,000
 target and were neither touched nor counted here.
+
+## 9. Hourly run, 2026-12-13 ~22:23 UTC — 2 net-new verified `critical`-domain questions (slippery slope, straw man)
+
+Re-queried fresh counts and re-listed deployed edge functions before changing anything
+(do not trust any earlier numbers in this doc as current). Confirmed via
+`university-config.js` / `iq-prep-config.js` on `origin/fix/email-verification`:
+`university-challenge` still `enabled:true` (set by Mohamed 2026-11-17, untouched again
+this run); `iq-prep-config.js` still `enabled:false`, untouched. Neither flag was touched
+this run.
+
+Also pulled the **live deployed** `university-challenge` source directly (not the committed
+copy) and confirmed it has drifted well ahead of git: the deployed function already computes
+`sessionPolicy()` dynamically from the session's own stored `item_codes`/`settings_version`/
+`expires_at`-`started_at` rather than always returning the hardcoded `POLICY` constant, and
+`KNOWN_EXAM_TAGS` there already covers all ten exam tags (not just the two university ones) —
+confirming finding #1's description of the server-side settings-driven policy gate is
+accurate and, if anything, understates how far server-side has already moved past the
+`docs/HOURLY_QA_FINDINGS...` §8 line-number references, which describe the **git-committed**
+copy, not the live one. This reinforces, rather than changes, §2's conclusion: the real
+remaining blocker for iq-prep is specifically `university-client.js`'s hardcoded
+`DOMAINS`/`POLICY`/`"70"` literals (re-confirmed by direct count this run: at least 20
+occurrences across `home()`, `renderQuestion()`, `review()`, `resultView()`/
+`lockedResultView()`, `validateSession()` — more than the ~11 previously cited, since this
+pass counted every literal "70"/"/ 70"/"of 70" display string too, not just the validation
+logic). This file is shared verbatim by the already-live, Mohamed-verified
+`university-cognitive-skills` exam, so — consistent with every prior run's judgment — it was
+deliberately left untouched again this run: a mistake here risks the live exam, and
+correctness cannot be confirmed without a live round trip, which stays Mohamed's call.
+
+**Question_bank additions.** Targeted the `critical` domain specifically (only exists under
+`university-iq-preparation`; lowest-ish distinct-pattern density per earlier findings).
+Checked for five classic fallacy/bias names not yet confirmed present: searched the *entire*
+table (all exam tags) for "slippery slope"/"slope", "straw man"/"misrepresent"/"exaggerat",
+"false dilemma"/"ad hominem"/"appeal to authority"/"post hoc"/"correlation...causation". Only
+one unrelated hit came back (a ramp-geometry *spatial* item using the word "slope" in its
+everyday sense, `HRLY1124-H20-IQP-SPATIAL-01` — not a critical-thinking item and not a
+collision). Found two genuinely unrepresented fallacies and inserted both after hand-verifying
+each against its textbook definition (not against generated explanation text):
+
+- **Slippery slope** — school-board quiz-redo scenario. `legacy_id`
+  `HRLY1213-CLAUDE5-CRITICAL-slippery-slope`, domain `critical`,
+  `university-iq-preparation` only (the `critical` domain doesn't exist under
+  `university-cognitive-skills`'s 7-domain set), correct option index 2 (not 0).
+- **Straw man** — bike-lane proposal misrepresented as "ban all cars downtown". `legacy_id`
+  `HRLY1213-CLAUDE5-CRITICAL-straw-man`, domain `critical`, `university-iq-preparation` only,
+  correct option index 1 (not 0).
+
+Both `english_only=true` (no Arabic authored this run, same reasoning as prior runs: avoid
+claiming verified bilingual quality that wasn't actually checked — `prompt_ar`/`options_ar`
+left null), `provenance='ai_generated_candidate'`, `review_notes` on each row states the
+exact fallacy definition used, the specific reason each distractor fails, and the duplicate
+search terms run before insertion.
+
+Net result: **2 new verified questions added this run**, both `critical`/
+`university-iq-preparation`. `critical` approved: 230 → 232. Grand total approved across
+the two university exam tags (incl. 2 pre-existing dual-tagged rows): **3,409** of the
+10,000 target.
+
+Reconfirms finding #7's/#8's flag, re-checked fresh this run: the ~11,600+ `reviewed_approved`
+rows under the eight non-university `exam_tags` (corporate assessment tiers: junior/manager/
+senior-manager/c-level × cognitive-assessment/reasoning-score) remain out of scope for the
+10,000 target and were neither touched, counted, nor modified here — this run re-confirms
+that reading rather than assuming it silently again.
