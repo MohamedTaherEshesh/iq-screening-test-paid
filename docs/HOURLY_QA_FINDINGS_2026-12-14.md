@@ -747,3 +747,98 @@ tags like `"gate load ..."`/`"skeleton insert ..."`/`"frozen heatmap_*
 ..."`) were confirmed out of scope again this run and were not touched,
 queried for content quality, or altered in any way — this run only read
 their row counts for the full-table total reported in the email.
+
+## 14. 16:2x UTC run: 2 new verified question_bank additions (new idea families — compass bearing, dice expected-value); legacy_id set correctly in the INSERT
+
+**Counts at start of this run, re-queried fresh:** 3422 `reviewed_approved` across
+the two MindProof exams (1824 university-iq-preparation + 1596
+university-cognitive-skills + 2 shared tagged with both), target 10,000,
+matching §13's closing total exactly. Domain spread remained tight (within 7
+in each exam): university-iq-preparation — analytical 227, creative 228,
+critical 232, linguistic 229, logical 229, numerical 229, spatial 227,
+visual 225; university-cognitive-skills — analytical 228, creative 229,
+linguistic 230, logical 227, numerical 230, spatial 226, visual 226.
+Re-checked `mcp__Supabase__list_edge_functions` fresh: all 19 deployed
+functions unchanged from prior runs' lists, including `university-challenge`
+still at version 33.
+
+Per §9–§12's repeated observation that the bank's classic puzzle-template
+space is now heavily saturated, this run deliberately tried two **idea
+families not yet used** in this bank rather than another scenario-swap of an
+existing skeleton:
+
+- **`university-iq-preparation`/`spatial`** — a two-leg compass-bearing
+  resultant-direction problem (sail 50km on bearing 060°, then 50km on
+  bearing 150°; find the bearing of the final position from the start).
+  Re-derived two independent ways: (1) vector resolution into east/north
+  components (leg1=(43.30,25.00), leg2=(25.00,-43.30), total=(68.30,-18.30),
+  atan2 → 105°); (2) geometry — the two equal legs meet at an exact 90° turn
+  (150-60=90), forming a right isosceles triangle with 45° base angles, so
+  resultant bearing = 060°+45° = 105°. Both methods agree. Correct answer
+  at option index 1 (`105°`); distractors are the two input bearings
+  themselves (060°, 150° — plausible copy-errors) plus 120° (a plausible
+  wrong angle-addition). Checked via ILIKE on "bearing"/"compass"/"sails"/
+  "ship": one existing row (`BACKFILL1125-SPATIAL-976dc284`) also uses two
+  compass bearings (075°→165°) but asks for the *turn angle between* the two
+  bearings — a different computed quantity from this item's *resultant
+  direction from the start point*. Treated as a distinct instance of the
+  bearing-navigation family, consistent with the bank's established
+  precedent for reused skeletons (fill/drain pipes, work-rate, box-diagonal).
+  `legacy_id = 'HRLY1214-CLAUDE7-IQP-SPATIAL-bearing060-150-resultant105'`,
+  set directly in the INSERT.
+- **`university-cognitive-skills`/`analytical`** — a dice-game
+  expected-value problem (costs $6 to play; roll a fair die; win $30 only on
+  a 6, else $0; what is the average net result?). Re-derived two ways: (1)
+  expected winnings = (1/6)(30) = $5, net = $5-$6 = **-$1**; (2) full
+  expectation (1/6)(30-6) + (5/6)(0-6) = 4 + (-5) = -1, matching. Correct
+  answer at option index 2 ("average loss of $1"); distractors are the
+  sign-flip (+$1), a plausible-but-wrong break-even guess ($0), and a
+  plausible-looking wrong figure (-$4). Checked via ILIKE on "expected" +
+  "value"/"dice"+"win"/"game costs": one existing row
+  (`HRLY1213-CLAUDE4-ANALYTICAL-expectedvalue-plans`) also tests expected
+  value, but compares two already-stated profit figures (a guaranteed $45 vs.
+  a 60%/$90 gamble) rather than this item's cost-to-play-vs-probabilistic-
+  payout dice structure — a distinct instance of the expected-value family,
+  not a duplicate. `legacy_id =
+  'HRLY1214-CLAUDE7-UCS-ANALYTICAL-dicegame-cost6win30-expectedloss1'`, set
+  directly in the INSERT (fifth consecutive run, after §§9-13, to get this
+  right the first time with no follow-up UPDATE needed).
+
+Both rows are bilingual (EN/AR prompt, options, and explanation),
+`provenance='ai_generated_candidate'`, `status='reviewed_approved'`, with
+full re-derivation and duplicate-check reasoning recorded in `review_notes`.
+
+**New grand total: 3424 reviewed_approved** across the two MindProof exams
+(1825 university-iq-preparation + 1597 university-cognitive-skills + 2
+shared), target 10,000 (34.2%). Post-insert per-domain approved counts:
+university-iq-preparation — analytical 227, creative 228, critical 232,
+linguistic 229, logical 229, numerical 229, spatial **228**, visual 225
+(spread 7, unchanged); university-cognitive-skills — analytical **229**,
+creative 229, linguistic 230, logical 227, numerical 230, spatial 226,
+visual 226 (spread 4, unchanged).
+
+**university-iq-preparation / university-challenge serving path:**
+re-confirmed read-only, nothing changed this run. `university-config.js`'s
+`enabled` flag is still `true` (Mohamed's 2026-11-17 change, untouched).
+`iq-prep-config.js`'s `enabled` flag is still `false`, pending Mohamed's own
+live round-trip test — per §8/§12/§13, the backend (deployed
+`university-challenge` v33, active `exam_settings` rows for both exam tags,
+`iq-prep-client.js`/`iq-prep.html`) looks complete on paper; the one
+remaining step is his own live verification, not further backend work. No
+edge function redeployed/edited, no live/E2E/browser test attempted this run
+(no browser tool available in this session regardless, and that testing is
+explicitly his to do per standing instruction).
+
+The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*` — confirmed again via a fresh query this run to total roughly
+13,500+ rows, all still attributed to Mohamed's own separate corporate-tier
+work per `exam_settings`'s `"owner (WhatsApp ...)"` provenance) were
+confirmed out of scope again this run and were not touched, queried for
+content quality, or altered in any way.
+
+**Observation reinforcing §9–§13:** finding two genuinely new, verifiable,
+non-duplicate idea families this run (bearing navigation, dice expected
+value) took noticeably longer than top-up runs on less-saturated days, but
+is the more sustainable path forward per §9/§10's standing recommendation —
+future runs should keep favoring new skeleton types over further variants of
+the ~40 skeletons already heavily represented in the bank.
