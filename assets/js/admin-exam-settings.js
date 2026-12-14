@@ -23,7 +23,7 @@
 (function () {
   'use strict';
   var NAMES = { 'junior-reasoning-score': 'MindProof Reasoning Score (MRS) for Junior', 'junior-cognitive-assessment': 'Cognitive Assessment for Junior',
-    'university-iq-preparation': 'MindProof Reasoning Score (MRS) for Universities', 'university-cognitive-skills': 'Cognitive Assessment for Universities',
+    'university-iq-preparation': 'MindProof Reasoning Score (MRS) — Tertiary Education', 'university-cognitive-skills': 'Cognitive Assessment — Tertiary Education',
     'manager-reasoning-score': 'MindProof Reasoning Score (MRS) for Manager', 'manager-cognitive-assessment': 'Cognitive Assessment for Manager',
     'senior-manager-reasoning-score': 'MindProof Reasoning Score (MRS) for Senior Manager', 'senior-manager-cognitive-assessment': 'Cognitive Assessment for Senior Manager',
     'c-level-reasoning-score': 'MindProof Reasoning Score (MRS) for C-Level', 'c-level-cognitive-assessment': 'Cognitive Assessment for C-Level' };

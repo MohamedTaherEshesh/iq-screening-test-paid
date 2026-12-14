@@ -456,7 +456,7 @@ var ADMIN_TR = {
   'In process': 'قيد المعالجة',
   'Approved': 'معتمد',
   // SVC_DESC (whole <p> values)
-  'MindProof Reasoning Score (MRS) and Cognitive Assessment exam seats, per category (Junior, Universities, Manager, Senior Manager, C-Level).': 'مقاعد اختبارات MindProof Reasoning Score (MRS) والتقييم المعرفي، حسب الفئة (مبتدئ، الجامعات، مدير، مدير أول، الإدارة العليا).',
+  'MindProof Reasoning Score (MRS) and Cognitive Assessment exam seats, per category (Junior, Tertiary Education, Manager, Senior Manager, C-Level).': 'مقاعد اختبارات MindProof Reasoning Score (MRS) والتقييم المعرفي، حسب الفئة (مبتدئ، التعليم الجامعي وما بعد الجامعي، مدير، مدير أول، الإدارة العليا).',
   'Training programs.': 'برامج تدريبية.',
   'Academy courses.': 'دورات الأكاديمية.',
   'Digital Labs projects.': 'مشاريع Digital Labs.',
@@ -494,7 +494,7 @@ var ADMIN_TR = {
   'Passing score %': 'درجة النجاح %',
   'Active (open for new exams)': 'مفعّل (مفتوح للاختبارات الجديدة)',
   'Reason for the change': 'سبب التغيير',
-  'e.g. University pilot: 80 questions in 40 minutes': 'مثال: اختبار تجريبي للجامعة: 80 سؤالًا في 40 دقيقة',
+  'e.g. Tertiary Education pilot: 80 questions in 40 minutes': 'مثال: تجربة التعليم الجامعي وما بعد الجامعي: 80 سؤالًا في 40 دقيقة',
   'I understand this applies to new exams only. Exams already started keep their questions and time.': 'أدرك أن هذا ينطبق على الاختبارات الجديدة فقط. الاختبارات التي بدأت بالفعل تحتفظ بأسئلتها ومدتها.',
   'Save as new version': 'حفظ كإصدار جديد',
   'Time': 'الوقت',
@@ -543,7 +543,7 @@ var DIM_NAMES_AR = { status: 'الحالة', country: 'البلد', age: 'الع
 var AGE_BANDS_AR = { 'Under 18': 'أقل من 18', '18-24': '18-24', '25-34': '25-34', '35-44': '35-44', '45-54': '45-54', '55+': '55+', 'Unknown': 'غير معروف' };
 var WEEKDAYS_AR = { Sun: 'الأحد', Mon: 'الاثنين', Tue: 'الثلاثاء', Wed: 'الأربعاء', Thu: 'الخميس', Fri: 'الجمعة', Sat: 'السبت' };
 var MONTHS_AR = { Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر' };
-var SVC_LEVEL_AR = { junior: 'مبتدئ', university: 'الجامعات', manager: 'مدير', senior_manager: 'مدير أول', c_level: 'الإدارة العليا' };
+var SVC_LEVEL_AR = { junior: 'مبتدئ', university: 'التعليم الجامعي وما بعد الجامعي', manager: 'مدير', senior_manager: 'مدير أول', c_level: 'الإدارة العليا' };
 function svcItemAr(k) { if (LANG !== 'ar') return SVC_ITEM[k] || k; var m = /^((?:mindproof|cognitive))_(.+)$/.exec(k || ''); if (!m) return k; return (m[1] === 'mindproof' ? 'MindProof ' : 'Cognitive ') + (SVC_LEVEL_AR[m[2]] || m[2]); }
 var BAL_STATE_AR = { active: 'نشط', fully_used: 'مستنفد بالكامل', expired: 'منتهي' };
 var SVC_STATUS_AR = { 'new': 'طلب جديد', in_process: 'قيد المعالجة', approved: 'معتمد', rejected: 'مرفوض', cancelled: 'ملغى' };
@@ -708,12 +708,20 @@ function errText(e) { return e && e.message === 'Request failed' ? tr('Request f
   var STATUS_HELP = { paid: 'Payment captured', refunded: 'Paid, then refunded', rejected: 'Declined, failed or voided by the gateway', pending: 'Checkout opened but not finished' };
   // OMS-MND-261127-09: all 10 MindProof exams (5 levels x 2 types). The two university IDs are the original live ones.
   var EXAMS = { 'junior-reasoning-score': 'MindProof Reasoning Score (MRS) for Junior', 'junior-cognitive-assessment': 'Cognitive Assessment for Junior',
-    'university-iq-preparation': 'MindProof Reasoning Score (MRS) for Universities', 'university-cognitive-skills': 'Cognitive Assessment for Universities',
+    'university-iq-preparation': 'MindProof Reasoning Score (MRS) — Tertiary Education', 'university-cognitive-skills': 'Cognitive Assessment — Tertiary Education',
     'manager-reasoning-score': 'MindProof Reasoning Score (MRS) for Manager', 'manager-cognitive-assessment': 'Cognitive Assessment for Manager',
     'senior-manager-reasoning-score': 'MindProof Reasoning Score (MRS) for Senior Manager', 'senior-manager-cognitive-assessment': 'Cognitive Assessment for Senior Manager',
     'c-level-reasoning-score': 'MindProof Reasoning Score (MRS) for C-Level', 'c-level-cognitive-assessment': 'Cognitive Assessment for C-Level' };
   // Price variable shown for an exam: never shows the old internal 'IQ' wording.
-  function priceVar(exam, v) { if (v && !/IQ/i.test(v)) return v; var n = EXAMS[exam]; if (!n) return v || '-'; var m = n.replace(" (MRS)", "").match(/^(MindProof Reasoning Score|Cognitive Assessment) for (.+)$/); return 'Price_' + m[2].replace(/[^A-Za-z]+/g, '_') + '_' + m[1].replace(/ /g, '_'); }
+  function priceVar(exam, v) {
+    if (v && !/IQ/i.test(v)) return v;
+    if (exam === 'university-iq-preparation') return 'Price_University_MindProof_Reasoning_Score';
+    if (exam === 'university-cognitive-skills') return 'Price_University_Cognitive_Skills';
+    var n = EXAMS[exam];
+    if (!n) return v || '-';
+    var m = n.replace(" (MRS)", "").match(/^(MindProof Reasoning Score|Cognitive Assessment) for (.+)$/);
+    return 'Price_' + m[2].replace(/[^A-Za-z]+/g, '_') + '_' + m[1].replace(/ /g, '_');
+  }
   var AGE_BANDS = ['Under 18', '18-24', '25-34', '35-44', '45-54', '55+', 'Unknown'];
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -2014,7 +2022,7 @@ function errText(e) { return e && e.message === 'Request failed' ? tr('Request f
     return h;
   }
   var SVC_NAME = { assessment: 'Assessment', training: 'Training', academy: 'Academy', digital_labs: 'Digital Labs', ai_automation: 'AI Automation' };
-  var SVC_LEVEL = { junior: 'Junior', university: 'Universities', manager: 'Manager', senior_manager: 'Senior Manager', c_level: 'C-Level' };
+  var SVC_LEVEL = { junior: 'Junior', university: 'Tertiary Education', manager: 'Manager', senior_manager: 'Senior Manager', c_level: 'C-Level' };
   var SVC_ITEM = {}; ['junior', 'university', 'manager', 'senior_manager', 'c_level'].forEach(function (l) { SVC_ITEM['mindproof_' + l] = 'MindProof ' + SVC_LEVEL[l]; SVC_ITEM['cognitive_' + l] = 'Cognitive ' + SVC_LEVEL[l]; });
   var BAL_STATE = { active: 'Active', fully_used: 'Fully used', expired: 'Expired' };
   var SVC_STATUS = { 'new': 'New request', in_process: 'In process', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
@@ -2069,7 +2077,7 @@ function errText(e) { return e && e.message === 'Request failed' ? tr('Request f
   }
 
   /* ---------- Service requests page (OMS-MND-261127-08) ---------- */
-  var SVC_DESC = { assessment: 'MindProof Reasoning Score (MRS) and Cognitive Assessment exam seats, per category (Junior, Universities, Manager, Senior Manager, C-Level).', training: 'Training programs.', academy: 'Academy courses.', digital_labs: 'Digital Labs projects.', ai_automation: 'AI automation projects.' };
+  var SVC_DESC = { assessment: 'MindProof Reasoning Score (MRS) and Cognitive Assessment exam seats, per category (Junior, Tertiary Education, Manager, Senior Manager, C-Level).', training: 'Training programs.', academy: 'Academy courses.', digital_labs: 'Digital Labs projects.', ai_automation: 'AI automation projects.' };
   function svcAll() {
     var out = [];
     (DATA.corporate || []).forEach(function (c) { (c.services || []).forEach(function (r) { out.push({ r: r, c: c }); }); });

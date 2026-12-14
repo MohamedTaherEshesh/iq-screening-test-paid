@@ -20,13 +20,13 @@ export type CertData = { name: string; candidateNo?: string | null; nameAr?: str
 // sentence, because the owner's rule is that an Arabic certificate carries no Latin words; the code
 // still travels in the verification ID under the QR.
 const CERT_EXAM_AR: Record<string, string> = {
-  'university-iq-preparation': 'مؤشر الاستدلال للجامعات',
-  'university-cognitive-skills': 'التقييم المعرفي للجامعات',
+  'university-iq-preparation': 'مؤشر الاستدلال — التعليم الجامعي وما بعد الجامعي',
+  'university-cognitive-skills': 'التقييم المعرفي — التعليم الجامعي وما بعد الجامعي',
 };
 // The line under the title, as in the owner's design: the assessment and its level.
 const CERT_SUBTITLE: Record<string, { en: string; ar: string }> = {
-  'university-iq-preparation': { en: 'MindProof Reasoning Score · University level', ar: 'تقييم مؤشر الاستدلال · المستوى الجامعي' },
-  'university-cognitive-skills': { en: 'Cognitive Assessment · University level', ar: 'التقييم المعرفي · المستوى الجامعي' },
+  'university-iq-preparation': { en: 'MindProof Reasoning Score · Tertiary Education level', ar: 'تقييم مؤشر الاستدلال · التعليم الجامعي وما بعد الجامعي' },
+  'university-cognitive-skills': { en: 'Cognitive Assessment · Tertiary Education level', ar: 'التقييم المعرفي · التعليم الجامعي وما بعد الجامعي' },
 };
 const AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
@@ -204,7 +204,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   // Title and the assessment line
   centerText(t('Certificate of Completion', 'شهادة إتمام'), 468, 34, B.displayX, OMS.NAVY);
-  const sub = CERT_SUBTITLE[d.examTag ?? ''] ?? { en: examName(d.examTag, 'en'), ar: 'التقييم المعرفي · المستوى الجامعي' };
+  const sub = CERT_SUBTITLE[d.examTag ?? ''] ?? { en: examName(d.examTag, 'en'), ar: 'التقييم المعرفي · التعليم الجامعي وما بعد الجامعي' };
   centerText(ar ? sub.ar : sub.en, 440, 12.5, B.font, OMS.MUTED);
 
   // Company line, name, rule

@@ -5,8 +5,8 @@ type Sitting = { id: string; exam_tag: string; language: string };
 
 export function sittingExamName(examTag: string, language: string) {
   const examNames: Record<string, [string, string]> = {
-    'university-cognitive-skills': ['Cognitive Assessment for Universities', 'التقييم المعرفي للجامعات'],
-    'university-iq-preparation': ['MindProof Reasoning Score for Universities', 'مؤشر الاستدلال للجامعات'],
+    'university-cognitive-skills': ['Cognitive Assessment — Tertiary Education', 'التقييم المعرفي — التعليم الجامعي وما بعد الجامعي'],
+    'university-iq-preparation': ['MindProof Reasoning Score — Tertiary Education', 'مؤشر الاستدلال — التعليم الجامعي وما بعد الجامعي'],
     'junior-reasoning-score': ['Junior Reasoning Score', 'مؤشر الاستدلال للناشئين'],
     'junior-cognitive-assessment': ['Junior Cognitive Assessment', 'التقييم المعرفي للناشئين'],
     'manager-reasoning-score': ['Manager Reasoning Score', 'مؤشر الاستدلال للمديرين'],
