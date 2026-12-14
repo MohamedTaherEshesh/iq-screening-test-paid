@@ -479,3 +479,42 @@ attempted (per standing instruction). The 8 corporate-tier exam tags
 (junior/manager/senior-manager/c-level) were confirmed out of scope this
 run (large pre-existing counts, Mohamed's own separate work) and not
 touched.
+
+## 10. 12:2x UTC run: 1 new verified question_bank addition (RAT triad); confirmed state unchanged otherwise
+
+**Counts at start of this run, re-queried fresh:** 3420 `reviewed_approved` across
+the two MindProof exams (1823 university-iq-preparation + 1595
+university-cognitive-skills + 2 shared), target 10,000.
+
+Tried and rejected as near-duplicates this run before finding a usable
+item: a Chef:Knife::Tailor:? analogy (Tailor is already paired with Bread
+in an existing row, and the tool answer is ambiguous between Needle and
+Scissors — both are genuinely a tailor's tools, so this would be a flawed
+item with two defensible correct answers), a Farmer:Field::Fisherman:?
+variant (that exact pairing, Farmer:Field::Fisherman:Sea, already exists),
+a 6h-fill/10h-drain pipe numerical item (an identical 6h/10h combination
+already exists, `numerical-fill-drain-pipes-6h-10h-combined-15h`), and a
+disease-test Bayes/base-rate item (two close variants already exist).
+
+**One new verified question inserted**:
+`university-cognitive-skills`/`creative`, a remote-associates-test item —
+which single word (BALL) forms a compound word with BASE, SOFT, and FOOT
+(BASEBALL, SOFTBALL, FOOTBALL)? Verified each distractor forms at most one
+of the three stems as a standard word (PRINT → FOOTPRINT only; WORK →
+FOOTWORK only; LINE → BASELINE only), so BALL is the unique, unambiguous
+answer. Confirmed via ILIKE that this BASE/SOFT/FOOT triad does not already
+exist (the bank's other RAT items use cheese/cottage/swiss and
+pine/crab/sauce triads). `legacy_id` set in the same INSERT as the row
+itself (per §9's standing reminder), no follow-up UPDATE needed.
+
+**New grand total: 3421 reviewed_approved** (1823 university-iq-preparation
++ 1596 university-cognitive-skills + 2 shared). Per-domain approved counts
+remain balanced, all within 7 of each other per exam.
+
+Re-confirmed `university-config.js`'s `enabled` flag is still `true`
+(Mohamed's own 2026-11-17 change) and `iq-prep-config.js`'s `enabled` flag
+is still `false` (pending Mohamed's own live round-trip test) — neither
+touched this run. No edge function redeployed/edited, no live/E2E test
+attempted (per standing instruction). The corporate-tier exam tags
+(junior/manager/senior-manager/c-level, Mohamed's own separate work, now
+~14,000+ rows) were confirmed out of scope again this run and not touched.
