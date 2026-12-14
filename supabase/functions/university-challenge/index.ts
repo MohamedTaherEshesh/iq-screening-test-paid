@@ -268,10 +268,17 @@ Deno.serve(async (req) => {
         const snapshot = await sittingView(sb, existing, candidateId, b.recovery === true);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
         if (existing.resume_token_hash) {
-          if (!linkStart || !requestId || requestId !== existing.recovery_request_id) {
+          if (!linkStart || !requestId) {
             return reply({error:'Open the secure link sent when this sitting began.'},409);
           }
-          return reply({...snapshot,resumeToken:await rememberLink(existing,!existing.submitted)},200);
+          // The verified account and exam already identify the sitting. The request ID only
+          // prevents duplicate creation, including when a candidate resumes in a new browser.
+          if (existing.submitted) return reply(snapshot,200);
+          const resumeToken = await rememberLink(existing,false);
+          if (!resumeToken) {
+            return reply({error:'This sitting can no longer be opened.',code:'SITTING_LINK_UNAVAILABLE'},409);
+          }
+          return reply({...snapshot,resumeToken},200);
         }
         if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language},email,'recovery');
         return reply(snapshot, 200);
