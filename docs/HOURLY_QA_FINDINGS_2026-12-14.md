@@ -109,3 +109,49 @@ only because it was not in this task's standing context note and because one
 of those tags (`senior-manager-reasoning-score`) is currently carrying 680 rows
 in `needs_fix` status, which this run did not touch (out of this task's scope:
 MindProof's two university exams only).
+
+## 5. Follow-up run (00:3x UTC): 1 new verified question added
+
+Counts re-checked fresh at the start of this run matched section 2 above plus
+the prior run's 3 inserts exactly (no other session had touched question_bank
+in between). New total: 3412 reviewed_approved across the two MindProof exams
+(1818 university-iq-preparation + 1592 university-cognitive-skills + 2 shared).
+
+- `iqp-analytical-dilution-ratio3to2-25L-target2to1-20261214` —
+  university-iq-preparation, analytical. A water/alcohol mixture (3:2 ratio,
+  25L total) diluted by adding pure water to reach a 2:1 ratio. Re-derived
+  algebraically: water=15L, alcohol=10L; (15+x)/10=2 → x=5L. Verified by
+  substitution (20:10 = 2:1). Correct answer at option index 2.
+
+Three other candidate ideas were drafted this run and discarded after the
+duplicate-check (ILIKE search) caught them as exact or near-exact matches
+already in the bank:
+- A phone-battery drain-threshold question (4%/15min, first drop to 20%) —
+  near-identical to an existing item (different %/start values, same exact
+  mechanism and phrasing).
+- A pipe fill/drain question using 6h fill / 10h drain — an **exact** numeric
+  match to an existing item already in `university-cognitive-skills`.
+- A 40%-markup/25%-discount "net change from cost" question — an exact numeric
+  match to an existing item already in `university-cognitive-skills`.
+- (Also drafted and discarded before reaching the insert stage: an age-ratio
+  puzzle and a 4x3x2 painted-cube puzzle — both domains this specific pattern
+  family turned out to have a dozen+ near-identical variants already; and the
+  classic "Oasis:Desert::Island:?" analogy, which already exists verbatim
+  under `university-iq-preparation`/linguistic.)
+
+**Reinforcing the previous run's observation:** at ~3400 approved questions
+spread over relatively few recurring puzzle *families* (pipes, markup/discount,
+battery drain, cube-painting, age ratios, word analogies, magic squares, etc.),
+duplicate-checking is now the main bottleneck, not authoring. Nearly every
+"obvious" quant/verbal template already has many variants in the bank. Getting
+to 10,000 at a sustainable quality bar will likely need either (a) a much wider
+set of idea *families* per hourly run (harder to verify quickly) or (b) a
+dedicated, less time-boxed session to brainstorm and verify a larger batch at
+once rather than relying on small hourly top-ups alone.
+
+No changes were made to `university-config.js`, `iq-prep-config.js`, git branch
+protections, or any Supabase/Vercel production resource this run. Confirmed
+again (read-only) that `university-config.js`'s `enabled` flag is `true` (set
+by Mohamed since the standing context note was written) and `iq-prep-config.js`'s
+`enabled` flag remains `false`, unchanged. No live/E2E round-trip test was
+attempted, per standing instruction.
