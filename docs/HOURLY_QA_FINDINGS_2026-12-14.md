@@ -195,3 +195,110 @@ corporate-tier work per `exam_settings`'s `"owner (WhatsApp ...)"` provenance,
 not to this task. No action taken on them. `university-config.js`'s `enabled`
 flag is still `true`; `iq-prep-config.js`'s `enabled` flag is still `false`;
 neither was touched. No live/E2E test attempted this run.
+
+## 7. 07:2x UTC run: 6 new verified questions added, legacy_id gap found and fixed for this run's own rows, serving-path blocker re-confirmed
+
+Counts re-checked fresh at the start of this run (grouped by exam_tags x
+domain x status): `university-cognitive-skills` reviewed_approved was exactly
+229 in all 7 domains (1603 total); `university-iq-preparation` reviewed_approved
+was 228-229 in 7 domains plus 233 in `critical` (1831 total); 2 rows carry both
+tags. Grand total reviewed_approved for the two MindProof exams: 3436 (target
+10,000). rejected/needs_fix rows (small, pre-existing) were left untouched.
+
+Added 6 new rows, each independently re-solved/re-derived by hand before
+insert (not approved on explanation text alone), bilingual EN/AR, correct
+answers spread across different option positions (indices 1, 1, 2, 3, 3, 2),
+targeting the exact domains tied at the lowest count in each exam so balance
+stays tight:
+
+- `HRLY1214-CLAUDE-IQP-ANALYTICAL-cointoss` (university-iq-preparation /
+  analytical): P(at least 2 heads in 3 fair coin tosses) = 3/8 + 1/8 = 1/2.
+  Re-derived via binomial counting C(3,2)(1/2)^3 + (1/2)^3.
+- `HRLY1214-CLAUDE-IQP-LOGICAL-contrapositive` (university-iq-preparation /
+  logical): contrapositive of "if square then rectangle" is "if not rectangle
+  then not square" (converse/inverse offered as distractors). Re-derived from
+  the (A->B) <=> (not-B -> not-A) equivalence.
+- `HRLY1214-CLAUDE-IQP-NUMERICAL-bellslcm` (university-iq-preparation /
+  numerical): bells ringing every 15/20/25 min, LCM=300 min=5h, next together
+  at 2:00 PM from a 9:00 AM start. Re-derived via prime factorization
+  (15=3x5, 20=2^2x5, 25=5^2 -> LCM=2^2x3x5^2=300). A prior bells-LCM item
+  exists with different intervals (6/8/10, LCM 120); this is a distinct
+  numeric instance of that pattern, same precedent as reused box-diagonal/
+  work-rate items elsewhere in the bank.
+- `HRLY1214-CLAUDE-IQP-SPATIAL-paintedbox` (university-iq-preparation /
+  spatial): a 9x7x11 painted unit-cube block has 286 cubes with exactly one
+  painted face. Re-derived via the standard formula
+  2*[(a-2)(b-2)+(b-2)(c-2)+(a-2)(c-2)], validated first against the known
+  3x3x3 case (gives 6) before applying to 9x7x11. A prior one-face-painted
+  item exists at different dimensions (6x4x3, answer 28); distinct instance.
+- `HRLY1214-CLAUDE-UCS-NUMERICAL-avgeven` (university-cognitive-skills /
+  numerical): mean of the first 20 positive even numbers (2..40) = 21.
+  Re-derived both via (first+last)/2 and via sum/count (420/20).
+- `HRLY1214-CLAUDE-UCS-LOGICAL-selfcontradiction` (university-cognitive-skills
+  / logical): given "if P then Q" and "if Q then not-P", only "P must be
+  false" is forced (assume P true -> Q true -> not-P true, contradiction);
+  Q's value stays undetermined. Checked this isn't the already-used
+  cats/mammals/reptiles categorical-syllogism pattern, nor the existing
+  XOR/XNOR/NOR gate-truth-table items, nor the two existing De Morgan's-law
+  items — it's a distinct self-referential conditional-chain argument.
+- Each insert was preceded by an `ILIKE`/fingerprint check against the
+  relevant domain(s) in both exams; two originally-planned items (a regular
+  tetrahedron plane-of-symmetry count, and a NAND/XOR-style gate question)
+  were discarded after the check found they duplicate existing
+  `cube-planes-of-symmetry-count-9` / `nor-gate-truth-table` /
+  `xnor-gate-truth-table` rows almost exactly, and a triangular-prism
+  Euler's-formula idea was discarded for the same reason
+  (`triangular-prism-euler-formula-edges-9` already exists).
+- **Found and fixed a gap in this run's own inserts, not a pre-existing bank
+  problem**: all 6 new rows were initially inserted with `legacy_id = NULL`.
+  `supabase/functions/university-challenge/index.ts`'s question-selection
+  query filters `.not('legacy_id', 'is', null)`, so any row without a
+  `legacy_id` is invisible to the serving path even once `status =
+  'reviewed_approved'`. Set `legacy_id` on all 6 rows this run (`HRLY1214-
+  CLAUDE-IQP-ANALYTICAL-cointoss`, `...-LOGICAL-contrapositive`,
+  `...-NUMERICAL-bellslcm`, `...-SPATIAL-paintedbox`,
+  `HRLY1214-CLAUDE-UCS-NUMERICAL-avgeven`, `...-LOGICAL-selfcontradiction`),
+  confirmed unique against the existing `HRLY1214-CLAUDE-*` rows from earlier
+  runs today. Flagging this because it's easy to repeat: **any future hourly
+  run inserting new question_bank rows must set `legacy_id` in the same
+  INSERT, or the row will silently never be served.**
+- New grand total: 3442 reviewed_approved across the two MindProof exams
+  (university-iq-preparation 1835 + university-cognitive-skills 1605 + 2
+  shared), target 10,000. Post-insert per-domain counts:
+  university-iq-preparation = analytical 229, creative 228, critical 233,
+  linguistic 229, logical 229, numerical 229, spatial 229, visual 229;
+  university-cognitive-skills = analytical 229, creative 229, linguistic 229,
+  logical 230, numerical 230, spatial 229, visual 229. Spread stayed within
+  5 points in each exam.
+
+Read the full `supabase/functions/university-challenge/index.ts` source (git,
+matches the deployed function's intent as far as a static read can tell) to
+re-assess the university-iq-preparation serving blocker noted in
+`iq-prep-config.js`'s own comment. Confirmed precisely, by reading the code
+rather than trusting the comment alone: `DOMAINS` (7 cognitive-skills domains,
+no `critical`), `PER_DOMAIN = 10`, and `POLICY.questionCount = 70` are all
+hardcoded constants used identically regardless of the `examTag` the caller
+sends — `EXAM_TAG` is read and stored on the session/used to filter the
+`question_bank` query's `exam_tags` containment check, but never changes which
+domains or how many per domain are pulled. For `university-iq-preparation`
+(8 domains including `critical`) this means a live session would: (a) never
+select any `critical` question, and (b) serve 70 items instead of the 80 an
+8x10 structure implies. This is a real code change (introducing an
+examTag-keyed policy table, not just a config flip) with its own risk of
+breaking numeric assumptions elsewhere in the same file (the 70-question-count
+and 0-69 index bounds are hardcoded in the `answer` action's validation and in
+`answersInit`'s array length), so — consistent with the standing instruction
+not to rush anything broken live, and with this being code the next run or
+Mohamed should review rather than something safe to deploy to a shared staging
+function unseen — it was not attempted this run. Next concrete step either way:
+add a small `EXAM_POLICY: Record<ExamTag, {domains, perDomain, questionCount}>`
+table in `university-challenge/index.ts`, thread `policy.domains`/
+`policy.perDomain`/`policy.questionCount` through everywhere `DOMAINS`/
+`PER_DOMAIN`/`POLICY.questionCount` are currently used, then deploy to
+`omsaze-staging` and let Mohamed run the live round trip himself before
+`iq-prep-config.js`'s flag is touched.
+
+Re-confirmed this run (read-only): `university-config.js`'s `enabled` flag is
+still `true` (set by Mohamed on 2026-11-17 after his own live round trip);
+`iq-prep-config.js`'s `enabled` flag is still `false`, unchanged, for the
+reason above. No live/E2E test attempted this run, per standing instruction.
