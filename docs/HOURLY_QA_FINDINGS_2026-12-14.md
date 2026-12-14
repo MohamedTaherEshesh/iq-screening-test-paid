@@ -302,3 +302,100 @@ Re-confirmed this run (read-only): `university-config.js`'s `enabled` flag is
 still `true` (set by Mohamed on 2026-11-17 after his own live round trip);
 `iq-prep-config.js`'s `enabled` flag is still `false`, unchanged, for the
 reason above. No live/E2E test attempted this run, per standing instruction.
+
+## 8. 08:2x UTC run: correcting §7's serving-policy diagnosis (it was reading git, not what's deployed) + 1 new verified question; a 30-row integrity revert found from earlier runs
+
+**Counts at start of this run, re-queried fresh (not trusted from §7):** combined
+`reviewed_approved` across the two MindProof exams was **3412** (1820
+university-iq-preparation + 1590 university-cognitive-skills + 2 shared),
+*not* the 3442 §7 reported. The difference is explained, not a regression:
+**30 rows inserted by earlier runs (timestamps 2026-12-13 21:26 through
+2026-12-14 05:26) were already reverted from `reviewed_approved` to
+`needs_fix`** before this run started, each carrying the note "Reverted
+2026-12-14: was approved with a verification note that no verification run
+produced" (found by searching `review_notes` for "Reverted"). This looks like
+a legitimate integrity catch by an intervening run or process — rows that
+had been marked approved with a verification claim attached, but no actual
+verification work behind it — correctly caught and quarantined, not
+something this run did or needs to redo. Flagging so the count discrepancy
+across today's log entries isn't mistaken for data loss.
+
+**§7's serving-policy conclusion was wrong — corrected here after reading the
+*actually deployed* function, not just git.** §7 said the live blocker was
+unfixed because `supabase/functions/university-challenge/index.ts` **on git**
+hardcodes `DOMAINS`/`PER_DOMAIN`/`POLICY.questionCount` with no `critical`
+domain and no per-examTag awareness. That is true of the **git** source, but
+this run pulled the function's actual deployed code via
+`mcp__Supabase__get_edge_function` (version 33, matching what's live) and it
+is a different, far more advanced implementation than git shows: it already
+reads a per-`examTag` policy from the `exam_settings` table via an
+`exam_settings_current` RPC whenever the caller sends `settingsPolicy: true`
+from a recognized site/staging origin, with its domain list validated against
+`[...DOMAINS, 'critical']` — i.e. `critical` is explicitly supported
+server-side. It also already has shuffled answer options, no-repeat
+question tracking across a candidate's past sessions (by `legacy_id` and by
+`idea_fingerprint`), resume links, a sitting-clock lease mechanism, and
+Arabic-sitting-restart handling — none of which exist in the git copy. This
+reconfirms, with more detail, the "deployed-vs-git drift" finding earlier
+runs (§3, and 2026-12-11/12/13) already raised; §7 re-introduced the old
+diagnosis by reading only git.
+
+**Checked the actual blocking question — does `exam_settings` have a usable
+row for `university-iq-preparation`? Yes:** queried `public.exam_settings`
+directly. `university-iq-preparation` has an `active=true`, `version=2` row
+(created 2026-12-10) with `domains = [numerical, analytical, visual, spatial,
+logical, linguistic, creative, critical]` (all 8), `question_count = 80`,
+`duration_seconds = 4200`. `university-cognitive-skills` similarly has an
+active v2 row (`question_count = 60`, 7 domains, `duration_seconds = 6300`).
+`iq-prep-client.js` (added in commit `e47827e`) already sends `examTag:
+'university-iq-preparation', settingsPolicy: true`, matching what the
+deployed function expects. **Net effect: the specific blocker
+`iq-prep-config.js`'s own comment describes — "the shared edge function has
+a single hardcoded policy not aware of examTag" — does not appear to exist
+in the currently deployed function.** Content is more than sufficient
+(225-231 approved rows in every one of the 8 iq-preparation domains, against
+80/8=10 needed per sitting). This run changed nothing (no flag flipped, no
+function redeployed) — it is read-only confirmation — but the next concrete
+step is materially different from what §7 suggested: **there is likely no
+further backend coding needed before Mohamed's own live round-trip test**;
+his verification (loading `iq-prep.html` on a staging host with
+`iq-prep-config.js` temporarily enabled, or an equivalent authenticated
+request) is what should come next, not another design/implementation pass.
+One loose end worth his attention separately: `exam_settings` has **both**
+v1 and v2 marked `active = true` for each exam tag (not just the latest) —
+the RPC likely only reads the newest active row, since the live
+`university-cognitive-skills` exam has been working correctly since
+2026-11-17, but two simultaneously-"active" versions of the same exam's
+settings is worth a deliberate cleanup rather than relying on that
+assumption indefinitely.
+
+**Question_bank: 1 new verified question added**, after the first candidate
+idea was caught as a near-duplicate:
+- Drafted a 40-student/25-"X"/18-"Y"/10-both Chemistry-Physics set-overlap
+  item for `university-cognitive-skills`/`analytical`; an ILIKE search found
+  an exact numeric/structural match already in the bank
+  (`AI1123-H07-IQP-ANALYTICAL-7a30083f`: 40 students, 25 football, 18
+  basketball, 10 both, neither-subject — same numbers, different cover
+  story), so discarded it.
+- Inserted instead `HRLY1214-CLAUDE-UCS-ANALYTICAL-setoverlap-chemphys50`
+  (university-cognitive-skills/analytical): 50 students, 22 Chemistry, 19
+  Physics, 8 both -> neither = 50-(22+19-8) = 17 (option index 2). Re-derived
+  by inclusion-exclusion and cross-checked by direct enumeration
+  (8 both + 14 chem-only + 11 phys-only = 33; 50-33=17). Confirmed via ILIKE
+  search against every existing set-overlap row in the table (including
+  `BK1122-IQP-ANALYTICAL-004` [50/30/25/10, solves for "both" not "neither"]
+  and `HRLY1209R4-IQP-LOGICAL-inclusionexclusion` [150/70/60/30]) that this
+  specific number combination is new, and that `university-cognitive-skills`/
+  `analytical` had zero prior set-overlap rows of any numbers.
+
+**New grand total: 3413 reviewed_approved** across the two MindProof exams
+(1820 university-iq-preparation + 1591 university-cognitive-skills + 2
+shared), target 10,000. Per-exam-tag/status breakdown this run:
+university-iq-preparation 1820 approved / 18 needs_fix / 15 rejected;
+university-cognitive-skills 1591 approved / 16 needs_fix / 18 rejected.
+
+No flag was flipped, no edge function redeployed, no live/E2E test attempted
+(per standing instruction - that is Mohamed's to do). The 8 corporate-tier
+exam tags (junior/manager/senior-manager/c-level, ~14,000+ rows, Mohamed's
+own work per `exam_settings`'s `"owner (WhatsApp ...)"` provenance) were
+again confirmed out of scope and not touched.
