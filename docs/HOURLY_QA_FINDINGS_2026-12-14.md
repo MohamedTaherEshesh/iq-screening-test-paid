@@ -672,3 +672,78 @@ exam tags (junior/manager/senior-manager/c-level — Mohamed's own separate
 work, ~14,000+ rows) were confirmed out of scope again this run and not
 touched in any way. No edge function redeployed/edited, no live/E2E/
 browser test attempted this run.
+
+## 13. 15:2x UTC run: 1 new verified question_bank addition (three-pipe fill/drain); legacy_id set correctly in the INSERT this time
+
+**Counts at start of this run, re-queried fresh:** 3421 `reviewed_approved` across
+the two MindProof exams (1823 university-iq-preparation + 1596
+university-cognitive-skills + 2 shared tagged with both), target 10,000.
+Full per-domain breakdown: university-iq-preparation — analytical 227,
+creative 228, critical 232, linguistic 228, logical 228, numerical 228,
+spatial 227, visual 225; university-cognitive-skills — analytical 228,
+creative 229, linguistic 230, logical 227, numerical 230, spatial 226,
+visual 226. (Section 12's closing total of 3423 does not reconcile exactly
+against this run's fresh query — off by 1-2, most likely an arithmetic
+slip in §12's own write-up rather than a real data change, consistent with
+§8's note that every run's count should be re-queried fresh rather than
+trusted from the previous entry's summary.)
+
+Tried and rejected one idea before finding a usable item: a disjunctive-
+syllogism ("either X or Y, not Y, so X") logical item — an ILIKE check
+found 10+ near-identical existing variants across both exams (warehouse,
+package/customs, meeting, locker, server/outage, museum-loan, conference-
+room phrasings), confirming §9-§12's repeated observation that this
+pattern is now heavily saturated.
+
+**One new verified question inserted**: `university-iq-preparation`/
+`numerical` — a three-pipe combined-rate problem: pipe A fills a tank in
+8h, pipe B in 12h, drain C empties a full tank in 24h; all three opened
+together on an empty tank. Re-derived algebraically: rates 1/8, 1/12,
+-1/24 tank/hr; common denominator 24 gives (3+2-1)/24 = 4/24 = 1/6
+tank/hr, so fill time = **6 hours** (option index 2, not index 0).
+Verified each distractor as a genuine common error: 4.8h (ignoring the
+drain: 1/8+1/12=5/24 -> 24/5), 8h (pipe A's own time, ignoring B and C),
+12h (combining only A and the drain, forgetting B: 1/8-1/24=1/12).
+Checked via ILIKE on "pipe"+"empt"/"drain" against the whole table: found
+5 existing three-pipe fill-and-drain rows (including
+`AI1126-H-COG-NUMERICAL-A2`, rates 6/8/drain-12, answer 4.8h), none using
+this 8/12/drain-24 combination or this 6h answer — treated as a distinct
+numeric instance of the bank's established combined-rates-fill-drain
+skeleton, the same precedent prior runs used for reused work-rate/
+box-diagonal items. `idea_fingerprint =
+'iqp-numerical-threepipe-fill8-12-drain24-time6'`,
+`legacy_id = 'HRLY1214-CLAUDE6-IQP-NUMERICAL-threepipefill8-12-drain24'`
+(checked unique before insert), bilingual EN/AR prompt, options and
+explanation. **`legacy_id` was set directly in the INSERT statement this
+time** (per §§9-12's repeated flag), avoiding the follow-up-UPDATE pattern
+that needed fixing in four consecutive prior runs.
+
+**New grand total: 3422 reviewed_approved** across the two MindProof exams
+(1824 university-iq-preparation + 1596 university-cognitive-skills + 2
+shared). Post-insert per-domain: university-iq-preparation — analytical
+227, creative 228, critical 232, linguistic 228, logical 228, numerical
+**229**, spatial 227, visual 225 (spread 7, unchanged); university-
+cognitive-skills unchanged (analytical 228, creative 229, linguistic 230,
+logical 227, numerical 230, spatial 226, visual 226, spread 4).
+
+**university-iq-preparation / university-challenge serving path:**
+re-confirmed read-only, nothing changed. `university-config.js`'s
+`enabled` flag is still `true` (Mohamed's 2026-11-17 change, untouched).
+`iq-prep-config.js`'s `enabled` flag is still `false`, pending Mohamed's
+own live round-trip test — per §8/§12, the backend (deployed
+`university-challenge` v33, `exam_settings` active rows for both exam
+tags, `iq-prep-client.js`/`iq-prep.html`) now looks complete on paper, and
+the one remaining step is his own live verification, not further backend
+work. No edge function redeployed/edited, no live/E2E/browser test
+attempted this run (no browser tool available in this session regardless,
+and that testing is explicitly his to do per standing instruction).
+
+The 8 corporate-tier exam tags (`junior-*`, `manager-*`,
+`senior-manager-*`, `c-level-*` — confirmed again via a fresh full-table
+query this run to total roughly 13,500+ rows, all attributed to
+Mohamed's own separate corporate-tier work per `exam_settings`'s
+`"owner (WhatsApp ...)"` provenance and a family of bulk-load provenance
+tags like `"gate load ..."`/`"skeleton insert ..."`/`"frozen heatmap_*
+..."`) were confirmed out of scope again this run and were not touched,
+queried for content quality, or altered in any way — this run only read
+their row counts for the full-table total reported in the email.
