@@ -1064,3 +1064,97 @@ Mohamed's per standing instruction).
 
 The 8 corporate-tier exam tags were confirmed out of scope again this run
 and were not touched, queried for content quality, or altered in any way.
+
+## 18. 22:2x UTC run: 2 new verified question_bank additions (new idea families: convex-hexagon all-diagonals region count; clock-strike interval ratio)
+
+**Counts at start of this run, re-queried fresh:** university-iq-preparation
+1828 (incl. 2 dual-tagged) + university-cognitive-skills 1600 (incl. 2
+dual-tagged), union = **3430 reviewed_approved** across the two MindProof
+exams, target 10,000 (34.3%). `mcp__Supabase__list_edge_functions`
+re-checked fresh: same 19 functions as every prior run today,
+`university-challenge` still version 33. `university-config.js` `enabled`
+still `true` (Mohamed's 2026-11-17 change, untouched). `iq-prep-config.js`
+`enabled` still `false`, same standing blocker as §15-17 (shared edge
+function hardcodes a single policy, not exam_tag-aware; the deployed
+`questionCount:70` also conflicts with `exam_settings`'s active
+version-2 row for university-cognitive-skills, which Mohamed himself set to
+60 via WhatsApp on 2026-12-10 — confirmed again this run by reading
+`public.exam_settings` directly: version 1 (70Q, migration-loaded
+2026-12-05) vs. version 2 (60Q, `changed_by='owner (WhatsApp 2026-12-10
+20:20 +03)'`). This conflict is unresolved and is NOT something this run
+can safely guess at: reconciling it means deciding whether the live,
+Mohamed-verified 70-question exam should change to 60 on his say-so, which
+needs his explicit decision, not an automated inference. No edge function
+code touched or redeployed this run, consistent with §15-17.
+
+Picked two of the globally thinnest `hard`-difficulty cells (before this
+run: university-cognitive-skills/visual=4, university-iq-preparation/
+numerical=8 — both well below the 85-230 seen at `medium`/`unrated`), and
+deliberately chose mechanics unlike anything already in those cells.
+
+**Addition 1 — university-cognitive-skills/visual/hard:** "A convex hexagon
+has all of its diagonals drawn, no three meeting at one interior point —
+into how many regions is it divided?" Re-derived from Euler's planar-graph
+formula for a convex n-gon in general position: interior crossings =
+C(n,4); V=n+C(n,4); E=2*C(n,4)+C(n,2); regions=E-V+1=1-n+C(n,4)+C(n,2).
+Sanity-checked the formula against two well-known cases before trusting it
+for n=6: n=4 gives 4 regions (a quadrilateral's 2 diagonals make 4
+triangles) and n=5 gives 11 regions (the classic pentagon/pentagram
+result) — both standard, independently verifiable facts. For n=6:
+C(6,4)=15, C(6,2)=15, regions=1-6+15+15=**25** (option index 2).
+Duplicate-checked via ILIKE on "hexagram"/"six-pointed star"/"Star of
+David"/"lines of symmetry" (an earlier digit-rotation and a hexagram
+symmetry candidate were both discarded as near-duplicates of existing rows
+before this one was chosen) and separately on "diagonals"+"regions": found
+only `BK1122-IQP-SPATIAL-001` (regular hexagon, only its 3 main diagonals,
+which ARE concurrent at the center — a different, smaller-scope question)
+and unrelated square/octagon-diagonal items — confirmed this
+all-9-diagonals, general-position mechanic does not already exist.
+Distractor 24 is deliberately the real regular-hexagon answer (3 main
+diagonals concurrent at center, one region fewer) — a genuine, on-point
+confusion given `BK1122-IQP-SPATIAL-001` already tests that exact special
+case elsewhere in the bank; 15 confuses crossing-point count with region
+count; 30 omits the -n+1 correction. `legacy_id =
+'HRLY1214-CLAUDE11-UCS-VISUAL-hexagon-alldiagonals-genposition-25'`,
+bilingual EN/AR.
+
+**Addition 2 — university-iq-preparation/numerical/hard:** classic
+"clock strikes" interval-ratio problem (distinct mechanic from this bank's
+existing clock-hand-angle, work-rate/pipe, and card-probability hard items).
+"A clock strikes a number of times equal to the hour, with a fixed
+interval between consecutive strikes. If it takes 7 seconds to strike 4
+o'clock (3 gaps), how long to strike 12 o'clock (11 gaps)?" Re-derived:
+3 gaps = 7s -> 1 gap = 7/3s; 11 gaps = 11*(7/3) = 77/3 ≈ **25.67 seconds**
+(option index 3). Duplicate-checked via ILIKE on "clock strikes"/"strikes
+the hour"/"seconds to strike"/"take to strike" against the whole table: no
+matches, confirming this is a new mechanic. All 3 distractors are genuine
+re-derived errors: 21s scales time directly by strike count instead of gap
+count (7*12/4, the classic off-by-one mistake this problem type is designed
+to catch); 28s uses the correct per-gap time but 12 gaps instead of 11;
+19.25s uses the correct 11 gaps but a wrong per-gap time (7/4 instead of
+7/3). `legacy_id =
+'HRLY1214-CLAUDE11-IQP-NUMERICAL-clockstrikes-4-7sec-12-7767s'`, bilingual
+EN/AR.
+
+**New grand total: 3432 reviewed_approved** across the two MindProof exams
+(1829 university-iq-preparation-only + 1601 university-cognitive-skills-only
++ 2 dual-tagged), 34.3% of the 10,000 target. Domain spread stayed tight
+(225-232 in both exams).
+
+**Serving path:** read-only recheck only this run; no edge function code
+touched or redeployed. Same standing blocker as §15-17: the shared
+`university-challenge` function needs to become `exam_tag`-aware, AND the
+`exam_settings` version-2-vs-hardcoded-70 mismatch for
+university-cognitive-skills needs Mohamed's explicit decision first (does
+the live, already-verified 70-question exam change to 60, or does
+`exam_settings` need correcting back to 70?) — making this an unsafe thing
+for an unattended run to resolve by guessing either way. No live/E2E/
+browser test attempted (no browser tool in this session; that step is
+explicitly Mohamed's per standing instruction).
+
+The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*` — confirmed again this run to be a separate body of work
+entirely, loaded via `exams-v1 load`/`gate load`/`skeleton insert`
+provenance tags, not `ai_generated_candidate`, and NOT part of this
+scheduled task's scope) were confirmed out of scope again this run and were
+not touched, queried for content quality, or altered in any way.
