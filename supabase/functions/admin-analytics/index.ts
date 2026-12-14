@@ -19,6 +19,7 @@
 //   npx supabase functions deploy admin-analytics --project-ref cbklbucvidcutshhmwjy --no-verify-jwt
 import { stagingDb, requireStaging, timingSafeEqual } from './_shared/staging-db.ts';
 import { resolveVerificationSecret, verificationHash } from './_shared/email-verification.ts';
+import { itemStatistics } from './_shared/item-statistics.ts';
 import { sendAdminCode, sendCompanyMail, type CompanyMailKind } from './_shared/admin-mail.ts';
 
 const ADMIN_EMAIL = 'mohamedtahereshesh@gmail.com';
@@ -196,7 +197,8 @@ async function loadData(sb: ReturnType<typeof stagingDb>) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin') ?? '';
-  const allowed = ALLOWED_ORIGINS.has(origin);
+  const isDev = Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev';
+  const allowed = isDev ? origin === 'https://dev.omsaze.com' : ALLOWED_ORIGINS.has(origin);
   const cors: Record<string, string> = allowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
@@ -264,6 +266,14 @@ Deno.serve(async (req: Request) => {
       const ok = email === ADMIN_EMAIL && /^\d{6}$/.test(code) && await challengeOk(challenge, secret) && timingSafeEqual(code, await codeFor(secret, challenge)) && passOk;
       if (!ok) { await sleep(900); return reply({ error: 'Incorrect code or passcode.' }, 401); }
       return reply({ adminToken: await signToken(secret), expiresInSeconds: TOKEN_TTL_SECONDS });
+    }
+
+    if (body.action === 'item-statistics') {
+      if (!await tokenOk(req.headers.get('x-omsaze-admin-token'), secret)) return reply({ error: 'Sign-in required or expired.' }, 401);
+      if (Deno.env.get('OMSAZE_ENABLE_ITEM_STATISTICS') !== 'true') {
+        return reply({ error: 'Item statistics are unavailable.' }, 404);
+      }
+      return await itemStatistics(sb, body, reply);
     }
 
     if (body.action === 'data') {
