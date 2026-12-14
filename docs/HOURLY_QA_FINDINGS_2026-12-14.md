@@ -911,3 +911,83 @@ The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
 `"owner (WhatsApp ...)"` provenance, ~13,500+ rows) were confirmed out of
 scope again this run and were not touched, queried for content quality, or
 altered in any way.
+
+## 16. 18:2x UTC run: 2 new verified question_bank additions (thin-spot fill: UCS numerical hard, IQP linguistic hard)
+
+**Counts at start of this run, re-queried fresh (exact exam_tags match, plus
+the 2 dual-tagged rows counted separately):** university-iq-preparation-only
+1826 + university-cognitive-skills-only 1599 + 2 dual-tagged (1 linguistic,
+1 logical) = **3427 reviewed_approved** across the two MindProof exams,
+target 10,000 (34.3%). Re-checked `mcp__Supabase__list_edge_functions`
+fresh: same 19 deployed functions as every prior run today,
+`university-challenge` still at version 33 — no redeploys since the last
+check. `university-config.js` `enabled` is still `true` (Mohamed's
+2026-11-17 change, untouched this run). `iq-prep-config.js` `enabled` is
+still `false`, same blocker as every prior run: the shared
+`university-challenge` edge function (`supabase/functions/university-challenge/index.ts`)
+still hardcodes `POLICY`/`DOMAINS`/`PER_DOMAIN` for the 7-domain
+university-cognitive-skills exam only (lines 11-13) and does not read
+`public.exam_settings` at all, despite that table holding active, versioned
+settings rows for both exam tags (and 8 more corporate-tier tags, out of
+scope). No edge function code was touched this run.
+
+Rather than another per-domain top-up at the saturated "medium" difficulty
+(100+ items/domain in most cells for both exams), this run targeted the
+thinnest cells by difficulty: `hard` is under-populated everywhere (2-24
+items per domain/exam vs. 85-230 for `medium`/`unrated`). Picked the two
+globally thinnest `hard` cells: university-cognitive-skills/numerical
+(2 hard) and university-iq-preparation/linguistic (3 hard).
+
+**Addition 1 — university-cognitive-skills/numerical/hard:** sequential
+work-rate handoff, new numbers and new structure vs. existing items.
+Three machines complete a run alone in 12h/18h/36h; A and B work together
+for 3 hours, then C alone finishes the rest. Re-derived: A+B combined rate
+= 5/36/hr, so 3 hours covers 15/36 = 5/12 of the job, leaving 7/12; C alone
+at 1/36/hr needs 21 hours for that remainder; total = 3+21 = **24 hours**
+(option index 2). Duplicate-checked via ILIKE on "12 hours"+"18 hours"+
+"36 hours" (no match) and separately against this run's own
+`...threemachinesstaggered` item (analytical domain, 12/15/20h rates, a
+4-hour staggered-join rather than a 3-hour handoff-then-solo-finish — a
+different mechanic and different numbers) and the older `NUM-MG-MPS-08`
+(10/15/30-day rates, asks for all-three-together time, not a sequential
+handoff) — both confirmed distinct. Distractors are genuine errors: 21h
+(forgets to add the first 3 elapsed hours), 27h (double-counts those 3
+hours), 20h (a rate-combination arithmetic slip). Bilingual EN/AR.
+`legacy_id = 'HRLY1214-CLAUDE9-UCS-NUMERICAL-threemachine12-18-36-handoff3h'`.
+
+**Addition 2 — university-iq-preparation/linguistic/hard:** odd-one-out
+vocabulary classification (a different task format from this bank's many
+existing synonym/analogy items, to avoid the vocabulary-reuse saturation
+flagged in prior runs — e.g. METICULOUS alone already has 12+ variants
+across synonym, antonym, analogy and odd-one-out stems). "Which word does
+NOT belong: CONCEAL, DIVULGE, REVEAL, DISCLOSE?" Re-derived: DIVULGE,
+REVEAL and DISCLOSE all mean "to make known something secret"; CONCEAL
+means the opposite (to hide/keep secret), so it is the true odd one out
+(option index 1). Duplicate-checked via ILIKE on CONCEAL/DIVULGE/DISCLOSE:
+found only one unrelated existing item (`FIX1124-IQP-LINGUISTIC-ee3fcc3a`,
+an OBFUSCATE:CLARIFY::CONCEAL:___ analogy — different stem and format), no
+existing odd-one-out item uses this four-word set. Marked `english_only=true`
+(meaning doesn't translate cleanly across EN/AR), consistent with the
+bank's existing convention for vocabulary-dependent items.
+`legacy_id = 'HRLY1214-CLAUDE9-IQP-LINGUISTIC-oddoneout-concealdivulgerevealdisclose'`.
+
+**New grand total: 3429 reviewed_approved** across the two MindProof exams
+(1827 university-iq-preparation-only + 1600 university-cognitive-skills-only
++ 2 dual-tagged). Domain spread remained tight (within 7 in each exam).
+
+**Serving path:** read-only recheck, nothing changed this run — same
+conclusion as §15: the backend looks complete on paper (deployed
+`university-challenge` v33, active `exam_settings` rows for both exam tags,
+`iq-prep-client.js`/`iq-prep.html` built and policy-driven), the one
+remaining blocker is the hardcoded single-policy edge function, and the one
+remaining step after that fix is Mohamed's own live round-trip verification
+— not further unattended backend work. No edge function edited or
+redeployed, no live/E2E/browser test attempted this run (no browser tool
+available in this session; that testing is explicitly his to do per
+standing instruction).
+
+The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*` — Mohamed's own separate work per `exam_settings`'s
+`"owner (WhatsApp ...)"` provenance, ~13,500+ rows) were confirmed out of
+scope again this run and were not touched, queried for content quality, or
+altered in any way.
