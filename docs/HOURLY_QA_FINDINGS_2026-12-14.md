@@ -842,3 +842,72 @@ value) took noticeably longer than top-up runs on less-saturated days, but
 is the more sustainable path forward per §9/§10's standing recommendation —
 future runs should keep favoring new skeleton types over further variants of
 the ~40 skeletons already heavily represented in the bank.
+
+## 15. 17:2x UTC run: 1 new verified question_bank addition (new idea family — two inclined mirrors, image count); legacy_id set correctly in the INSERT
+
+**Counts at start of this run, re-queried fresh:** 3428 `reviewed_approved` across
+the two MindProof exams (1827 university-iq-preparation + 1599
+university-cognitive-skills + 2 shared tagged with both), target 10,000
+(34.3%). Domain spread remained tight (within 7 in each exam):
+university-iq-preparation — analytical 227, creative 228, critical 232,
+linguistic 229, logical 229, numerical 229, spatial 228, visual **225**
+(lowest); university-cognitive-skills — analytical 229, creative 229,
+linguistic 231, logical 228, numerical 230, spatial **226**, visual 226
+(tied lowest). Re-checked `mcp__Supabase__list_edge_functions` fresh: same
+19 deployed functions as every prior run today, `university-challenge`
+still at version 33 — no redeploys since the last check.
+
+Tried and rejected two ideas before finding a usable one: a pole/tree
+shadow-ratio spatial item (an ILIKE check found an **exact** numeric match
+already in the bank, `AI1118-COG-SPATIAL-01`, same 6m/4m/10m figures) and a
+regular-polygon tessellation item (`HRLY1129-COG-SPATIAL-regulartessellation`
+already asks exactly this). Also checked a strobogrammatic-number
+("reads the same upside down") item against `AI1201-RUN-COG-VISU-upsidedown619`,
+which uses the identical mechanism with different digits — close enough to
+the saturated 180°-rotation family (12+ existing variants catalogued this run)
+that it was set aside in favor of a genuinely new idea.
+
+**One new verified question inserted**: `university-cognitive-skills`/
+`spatial` — two plane mirrors inclined at 60° with an object placed between
+them; how many reflected images does the object produce? Re-derived from the
+standard optics formula for two inclined mirrors: images = (360°/θ) − 1,
+valid whenever 360/θ is a whole even number. Here 360/60 = 6, so images =
+6 − 1 = **5** (option index 2). Sanity-checked the formula against the
+well-known θ = 90° case first (two mirrors at a right angle give
+(360/90) − 1 = 3 images — a standard, independently verifiable textbook
+result) before trusting it for θ = 60°. Distractors: 6 is the common error
+of forgetting to subtract 1 (conflating "number of images" with "total
+visible copies including the real object," which is 6); 4 and 3 are
+plausible underestimates. Checked via ILIKE on "mirror"+"angle",
+"images"+"mirror", "inclined mirror", and "kaleidoscope" against the whole
+table: found only letter/shape mirror-reflection items (b/d/p/q, NOON
+rotations — a different mechanism) and one kaleidoscope item about
+rotation angle between tile copies, not image count — confirmed this
+two-inclined-mirrors image-counting mechanism does not already exist.
+`idea_fingerprint = 'ucs-spatial-twomirrors-60deg-imagecount5'`,
+`legacy_id = 'HRLY1214-CLAUDE8-UCS-SPATIAL-twomirrors60deg-images5'` (set
+directly in the INSERT, continuing the fix from §13 onward), bilingual
+EN/AR prompt, options and explanation.
+
+**New grand total: 3429 reviewed_approved** across the two MindProof exams
+(1827 university-iq-preparation + 1600 university-cognitive-skills + 2
+shared). Post-insert university-cognitive-skills/spatial is now 227 (was
+226); domain spread stayed within 7 in both exams.
+
+**Serving path:** re-confirmed read-only, nothing changed this run.
+`university-config.js`'s `enabled` flag is still `true` (Mohamed's
+2026-11-17 change, untouched). `iq-prep-config.js`'s `enabled` flag is
+still `false`, pending Mohamed's own live round-trip test — per §8/§9/§12/
+§13/§14, the backend (deployed `university-challenge` v33, active
+`exam_settings` rows for both exam tags, `iq-prep-client.js`/`iq-prep.html`)
+looks complete on paper; the one remaining step is his own live
+verification, not further backend work. No edge function redeployed/
+edited, no live/E2E/browser test attempted this run (no browser tool
+available in this session, and that testing is explicitly his to do per
+standing instruction).
+
+The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*` — Mohamed's own separate work per `exam_settings`'s
+`"owner (WhatsApp ...)"` provenance, ~13,500+ rows) were confirmed out of
+scope again this run and were not touched, queried for content quality, or
+altered in any way.
