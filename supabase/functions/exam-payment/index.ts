@@ -9,7 +9,7 @@ import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
-import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
+import {computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
@@ -18,6 +18,8 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'
 function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
 }
+
+import {deliverPaidDocuments, DocumentDeliveryError} from './_shared/paid-document-delivery.ts';
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
@@ -143,10 +145,21 @@ Deno.serve(async (req) => {
       return new Response(new Uint8Array(bytes), {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
     }
 
-    if (b.action === 'email' || b.action === 'report') {
+    if (b.action === 'deliver-documents' || b.action === 'email') {
+      if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
+      try {
+        const delivery = await deliverPaidDocuments(db, b.testId, candidateId, email);
+        return reply(delivery, delivery.sent ? 200 : 202);
+      } catch (error) {
+        if (error instanceof DocumentDeliveryError) return reply({error:error.message}, error.status);
+        throw error;
+      }
+    }
+
+    if (b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
+      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report is unavailable.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
         .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
         .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
@@ -170,45 +183,53 @@ Deno.serve(async (req) => {
         domainStats, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
         verifyCode: verification.code, verifyUrl: verification.url,
       };
-      if (b.action === 'report') {
-        try {
-          const bytes = await reportPdfBytes(report);
-          return new Response(new Uint8Array(bytes), {status:200, headers:{
-            'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
-            'cache-control':'no-store','vary':'origin',...cors,
-          }});
-        } catch { return reply({error:'Could not generate report.'}, 500); }
-      }
-      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-      let certBytes: Uint8Array | null = null;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
-          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
-      } catch { return reply({error:'Could not generate certificate.'}, 500); }
-      try {
-        await deliverReportMail({...report, certificateBytes: certBytes});
-      } catch (e) {
-        console.error('report email failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
-      }
-      await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
-      return reply({sent: true}, 200);
+        const bytes = await reportPdfBytes(report);
+        return new Response(new Uint8Array(bytes), {status:200, headers:{
+          'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
+          'cache-control':'no-store','vary':'origin',...cors,
+        }});
+      } catch { return reply({error:'Could not generate report.'}, 500); }
     }
 
     if (b.action === 'notify-missing') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('id,state,report_emailed_at').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet.'}, 403);
+      const { data: payment, error: paymentError } = await db.from('exam_payments')
+        .select('id,state,transaction_id,report_emailed_at,report_delivery_failure,report_email_claimed_at')
+        .eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (paymentError) return reply({error:'Could not read payment status.'}, 503);
+      if (payment?.state !== 'paid') return reply({error:'Payment has not been confirmed yet.'}, 403);
+      const { data: sitting, error: sittingError } = await db.from('university_challenge_sessions')
+        .select('candidate_no,exam_tag').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (sittingError || !sitting) return reply({error:'Could not read the paid sitting.'}, 503);
+      const { data: event, error: eventError } = payment.transaction_id == null ? {data:null,error:null}
+        : await db.from('sandbox_payment_test_events').select('received_at')
+          .eq('transaction_id',payment.transaction_id).maybeSingle();
+      if (eventError) return reply({error:'Could not read the payment confirmation time.'}, 503);
+      const reason = payment.report_delivery_failure ??
+        (payment.report_emailed_at ? 'provider_accepted_candidate_reports_missing' :
+         payment.report_email_claimed_at ? 'delivery_interrupted_or_in_progress' : 'delivery_unconfirmed');
+      const detail = { candidate_number:sitting.candidate_no, exam:sitting.exam_tag,
+        payment_confirmed_at:event?.received_at ?? null, delivery_failure:reason };
+      const { data: incident, error: incidentError } = await db.from('paid_document_delivery_incidents').insert({
+        payment_id:payment.id, candidate_id:candidateId, exam_tag:detail.exam,
+        candidate_number:detail.candidate_number, payment_confirmed_at:detail.payment_confirmed_at,
+        delivery_failure:detail.delivery_failure,
+      }).select('id').single();
+      if (incidentError || !incident) return reply({error:'Could not record the delivery issue.'},503);
       try {
-        await notifyOwner('OMSAZE staging — candidate reports missing report email',
-          `<p>Candidate <b>${esc(email)}</b> says they did not receive their report &amp; certificate email.</p>` +
-          `<p>Test: ${esc(b.testId)}<br>Payment: ${esc(payment.id)} (state: ${esc(payment.state)})<br>` +
-          `Previously emailed at: ${esc(payment.report_emailed_at ?? 'never')}<br>Reported at: ${esc(new Date().toISOString())}</p>`);
-      } catch (e) {
-        console.error('owner notify failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not notify the team right now. Try again shortly.'}, 503);
+        await notifyOwner('OMSAZE staging — paid documents delivery issue',
+          `<p>Candidate number: <b>${esc(detail.candidate_number ?? 'Unavailable')}</b><br>` +
+          `Exam: ${esc(detail.exam)}<br>Payment confirmed: ${esc(detail.payment_confirmed_at ?? 'Unavailable')}<br>` +
+          `Delivery failure: ${esc(detail.delivery_failure)}<br>Test: ${esc(b.testId)}<br>Payment reference: ${esc(payment.id)}</p>`);
+      } catch (error) {
+        console.error('Owner delivery notification failed', error instanceof Error ? error.name : 'unknown');
+        return reply({error:'Issue recorded. Could not notify the owner right now.'},503);
       }
-      return reply({notified: true}, 200);
+      const { error: updateError } = await db.from('paid_document_delivery_incidents')
+        .update({notified_at:new Date().toISOString()}).eq('id',incident.id);
+      if (updateError) console.error('Could not record owner notification confirmation');
+      return reply({notified:true}, 200);
     }
 
     return reply({error:'Unknown action'}, 400);

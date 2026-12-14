@@ -64,7 +64,6 @@ p{color:var(--muted);line-height:1.7}
     examName: ['Exam: {e}', 'الاختبار: {e}'],
     start: ['Start the demo', 'ابدأ التجربة'], lang: ['العربية', 'English'], loading: ['Loading…', 'جار التحميل…'],
     of: ['Question {n} of {t}', 'السؤال {n} من {t}'], next: ['Next', 'التالي'], back: ['Back', 'السابق'], finish: ['See my result', 'اعرض نتيجتي'],
-    enOnly: ['', 'هذا السؤال لقياس مهارة اللغة الإنجليزية، لذلك يظهر بالإنجليزية.'],
     result: ['Your demo result', 'نتيجة التجربة'], correct: ['correct', 'إجابات صحيحة'],
     resultNote: ['Final demo score. Practice only: no payment, no certificate.', 'النتيجة النهائية للتجربة. للتدريب فقط: بدون دفع وبدون شهادة.'],
     error: ['Something went wrong. Please try again.', 'حدث خطأ. حاول مرة أخرى.'],
@@ -107,12 +106,15 @@ p{color:var(--muted);line-height:1.7}
   async function loadStatus() { if (!signedIn()) { state = 'signin'; render(); return; }
     try { status = await rpc('demo_status', { p_exam_tag: exam }); state = 'intro'; render(); } catch (e) { fail(e); } }
   async function begin() { if (busy) return; busy = true; err = ''; render();
-    try { var d = await rpc('demo_start', { p_exam_tag: exam }); runId = d.runId; Q = d.questions || []; status = { remaining: d.remaining };
+    try { var lang = ar ? 'ar' : 'en';
+      var d = await rpc('demo_start', { p_exam_tag: exam, p_lang: lang });
+      if (d.language !== lang || (lang === 'ar' && d.questions.some(function (q) { return q.englishOnly; }))) throw Error('unexpected_demo_language');
+      runId = d.runId; Q = d.questions || []; status = { remaining: d.remaining };
       ans = new Array(Q.length).fill(null); i = 0; state = 'quiz'; busy = false; render(); } catch (e) { fail(e); } }
   async function submit() { if (busy) return; busy = true; err = ''; render();
     try { res = await rpc('demo_submit', { p_run_id: runId, p_answers: ans }); status = { remaining: res.remaining }; state = 'result'; busy = false; render(); window.scrollTo(0, 0); } catch (e) { fail(e); } }
   function head() {
-    return '<div class="top"><p class="eyebrow">' + esc(t('eyebrow')) + '</p><button class="langbtn" id="lang" type="button">' + esc(t('lang')) + '</button></div>';
+    return '<div class="top"><p class="eyebrow">' + esc(t('eyebrow')) + '</p><button class="langbtn" id="lang" type="button"' + (busy || state === 'quiz' ? ' disabled' : '') + '>' + esc(t('lang')) + '</button></div>';
   }
   // OMS-MND-261127-20: the demo ends with OK, which returns to the first demo page. No link into the full exam or payment.
   function homeLink(label) { return '<a class="btn" href="./index.html">' + esc(label) + '</a>'; }
@@ -128,13 +130,12 @@ p{color:var(--muted);line-height:1.7}
       else if (status.remaining <= 0) h += '<div class="card"><p>' + esc(t('usedUp')) + '</p>' + homeLink(t('back2')) + '</div>';
       else h += '<p class="fine">' + esc(t('left').replace('{n}', status.remaining)) + '</p><button class="btn" id="start" type="button"' + (busy ? ' disabled' : '') + '>' + esc(busy ? t('loading') : t('start')) + '</button>';
     } else if (state === 'quiz') {
-      var q = Q[i], en = q.englishOnly, li = en ? 0 : L();
+      var q = Q[i], li = L();
       h += '<div class="card"><div class="meta"><span>' + esc(t('of').replace('{n}', i + 1).replace('{t}', Q.length)) + '</span><span class="tag">' + esc(q.domain[L()]) + '</span></div>' +
         '<div class="bar"><i style="width:' + Math.round((i + 1) * 100 / Q.length) + '%"></i></div>' +
-        (en && ar ? '<p class="note">' + esc(t('enOnly')) + '</p>' : '') +
-        '<div class="q' + (en ? ' ltr' : '') + '">' + esc(q.question[li]) + '</div>' +
+        '<div class="q' + (ar ? '' : ' ltr') + '">' + esc(q.question[li]) + '</div>' +
         (Array.isArray(q.grid) ? '<table class="grid ltr">' + q.grid.map(function (row) { return '<tr>' + (Array.isArray(row) ? row : [row]).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' : '') +
-        '<div class="opts' + (en ? ' ltr' : '') + '">';
+        '<div class="opts' + (ar ? '' : ' ltr') + '">';
       q.options.forEach(function (o, k) { h += '<button class="opt" type="button" data-k="' + k + '" aria-pressed="' + (ans[i] === k) + '">' + esc(li ? o.ar : o.en) + '</button>'; });
       h += '</div><div class="row"><button class="btn ghost" id="back" type="button"' + (i === 0 ? ' disabled' : '') + '>' + esc(t('back')) + '</button>' +
         '<button class="btn" id="next" type="button"' + (ans[i] === null || busy ? ' disabled' : '') + '>' + esc(i === Q.length - 1 ? (busy ? t('loading') : t('finish')) : t('next')) + '</button></div></div>';
@@ -149,7 +150,7 @@ p{color:var(--muted);line-height:1.7}
   }
   function bind() {
     var on = function (id, f) { var el = document.getElementById(id); if (el) el.addEventListener('click', f); };
-    on('lang', function () { ar = !ar; render(); });
+    on('lang', function () { if (!busy && state !== 'quiz') { ar = !ar; render(); } });
     on('start', begin);
     on('back', function () { if (i > 0) { i--; render(); } });
     on('next', function () { if (ans[i] === null) return; if (i < Q.length - 1) { i++; render(); window.scrollTo(0, 0); } else submit(); });

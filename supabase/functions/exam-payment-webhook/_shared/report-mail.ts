@@ -75,7 +75,7 @@ function priorityDomains(stats: DomainStat[]): DomainStat[] {
 }
 
 export type ReportMail = {
-  email: string; name: string; runId: string; candidateNo?: string | null;
+  email: string; name: string; runId: string; deliveryId?: string; candidateNo?: string | null;
   correct: number; total: number; attempted: number; skipped: number;
   submittedAt: string;
   domainStats: DomainStat[];
@@ -141,7 +141,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const arabicName = hasArabic(d.name);
   const name = arabicName ? String(d.name).trim() : winAnsiSafe(d.name);
   pdf.setTitle(t(`OMSAZE Practice Report - ${name}`, `تقرير التدريب من OMSAZE - ${name}`));
-  const B = await loadBrand(pdf);
+  const B = await loadBrand(pdf, 'report', ar);
   const AR = ar || arabicName ? await loadArabicFonts(pdf) : null;
   const font = ar && AR ? AR.font : B.font;
   const bold = ar && AR ? AR.bold : B.bold;
@@ -743,7 +743,7 @@ async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
-    const sig1 = ar ? B.signatureAr : B.signatureEn;
+    const sig1 = B.signature;
     if (sig1) { const dm = fit(sig1, 150, 50); page.drawImage(sig1, { x: MARGIN, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: MARGIN, y: sigY + 26 }, end: { x: MARGIN + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
     page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
@@ -859,11 +859,12 @@ export async function deliverReportMail(d: ReportMail): Promise<void> {
   const safe = safeFileName(d.name);
   const reportFilename = `OMSAZE-${safe}-${stamp}-Report.pdf`;
   const certFilename = `OMSAZE-${safe}-${stamp}-Certificate.pdf`;
+  const deliveryId = d.deliveryId ?? recipient + '-' + Date.now();
   let sent = false;
   if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'gmail') {
-    sent = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    sent = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, deliveryId);
   } else if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'resend') {
-    sent = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    sent = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, deliveryId);
   } else {
     throw new Error('Report mail provider is not configured');
   }
