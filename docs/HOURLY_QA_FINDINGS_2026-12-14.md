@@ -518,3 +518,69 @@ touched this run. No edge function redeployed/edited, no live/E2E test
 attempted (per standing instruction). The corporate-tier exam tags
 (junior/manager/senior-manager/c-level, Mohamed's own separate work, now
 ~14,000+ rows) were confirmed out of scope again this run and not touched.
+
+## 11. 13:2x UTC run: 1 new verified question_bank addition (critical-path/longest-path scheduling); own legacy_id slip caught and fixed same run
+
+**Counts at start of this run, re-queried fresh:** 3421 `reviewed_approved`
+across the two MindProof exams (1823 university-iq-preparation + 1596
+university-cognitive-skills + 2 shared tagged with both), target 10,000.
+Full per-domain breakdown confirmed balanced, all within 7 of each other
+per exam (university-iq-preparation: analytical 227, creative 227,
+critical 232, linguistic 229, logical 228, numerical 228, spatial 227,
+visual 225; university-cognitive-skills: analytical 227, creative 229,
+linguistic 230, logical 227, numerical 230, spatial 227, visual 226).
+
+Tried and rejected as near-duplicates before finding a usable item: a
+heptagon-diagonals visual item (14 diagonals — an identical idea,
+`iqp-visual-dodecagon...`/heptagon-diagonal variants, already exists
+multiple times, e.g. legacy row `9a13efeb...`), a Ponzo-illusion visual
+item (exact existing row `ffadda61...`), a Zöllner-illusion item (exact
+existing row), a triangular-numbers visual item (several existing
+variants), and several "only if"/biconditional conditional-logic items for
+the `logical` domain (this exact pattern — a policy/rule framed as a
+necessary condition, then "what follows" — already exists in 25+ variants
+across both exams, so no new one was inserted this run).
+
+**One new verified question inserted**: `university-cognitive-skills`/
+`analytical` — a 4-stage dependency-graph scheduling problem (stage A,
+2 days; B and C both start only after A and take 3 and 5 days
+respectively, running in parallel; D starts only once both B and C finish
+and takes 1 day). Re-derived via longest-path logic: A finishes day 2; B
+runs to day 5; C runs to day 7 in parallel; D can only start at
+max(5,7)=7, finishing day 8. Verified 8 is correct and that the naive
+serial-sum distractor (2+3+5+1=11) and two plausible partial-sum
+distractors (6, 7) are all wrong; correct answer placed at option index 2.
+Checked for duplicates via ILIKE on "critical path", "schedul",
+"dependenc", "task...finish", "minimum time/days" — found one
+structurally different existing puzzle (a P/Q/R/S project with a
+two-technician resource constraint and uniform 1-day tasks) but no
+existing row uses variable multi-day durations merging on a dependency
+graph (PERT/critical-path style), so this was treated as a distinct,
+original idea and inserted with a bilingual (English + Arabic) prompt,
+options and explanation.
+
+**Caught and fixed this run's own mistake before finishing**: inserted
+the new row without `legacy_id` (despite §9/§10 above explicitly flagging
+this exact gap for "whichever run reads this next"). Re-read those notes
+mid-run, confirmed via a fresh ILIKE query that `HRLY1214-CLAUDE5-...` was
+unused, and set
+`legacy_id = 'HRLY1214-CLAUDE5-UCS-ANALYTICAL-criticalpath-stageABCD'`
+on the new row via UPDATE immediately after. Flagging the same thing again
+for the next run: **set `legacy_id` inside the INSERT itself**, not as a
+follow-up step — this is now the third consecutive run to need a
+follow-up fix for this.
+
+**New grand total: 3422 reviewed_approved** (1823 university-iq-preparation
++ 1597 university-cognitive-skills + 2 shared).
+
+Re-confirmed `university-config.js`'s `enabled` flag is still `true`
+(Mohamed's own 2026-11-17 change, explicitly not to be reversed without
+his say-so) and `iq-prep-config.js`'s `enabled` flag is still `false`
+(pending Mohamed's own live round-trip test) — neither touched this run.
+No edge function redeployed/edited, no live/E2E/browser test attempted
+(per standing instruction; no browser tool was available in this run
+regardless). The corporate-tier exam tags (junior/manager/senior-manager/
+c-level — Mohamed's own separate work, confirmed again this run to be
+well outside the two MindProof university exams this task tracks, now
+~14,000+ rows across those eight tags) were confirmed out of scope again
+this run and not touched or altered in any way.
