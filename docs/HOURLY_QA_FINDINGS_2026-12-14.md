@@ -155,3 +155,43 @@ again (read-only) that `university-config.js`'s `enabled` flag is `true` (set
 by Mohamed since the standing context note was written) and `iq-prep-config.js`'s
 `enabled` flag remains `false`, unchanged. No live/E2E round-trip test was
 attempted, per standing instruction.
+
+## 6. Follow-up run (06:2x UTC): 1 new verified question added
+
+Counts re-checked fresh at the start of this run: 1830 university-iq-preparation
++ 1603 university-cognitive-skills + 2 shared = 3435 reviewed_approved (up from
+3412 in section 5, consistent with intervening hourly runs this task has no
+visibility into individually). Domain spread remained tight (max 4 between
+busiest/quietest domain in each exam).
+
+- `HRLY1214-CLAUDE-IQP-CRITICAL-survivorshipbomber` — university-iq-preparation,
+  critical. The classic WWII "survivorship bias" scenario (Abraham Wald /
+  returning-bomber bullet holes): armor should go where surviving planes show
+  the *fewest* hits (engine/cockpit), because planes hit there mostly didn't
+  return and are missing from the sample. Correct answer at option index 1.
+  Chose `critical` despite it already being the exam's single highest-count
+  domain (232 before this insert, vs. 228-229 elsewhere) because every
+  numerical/analytical/logical idea family tried this run (sequential
+  percentage changes, syllogisms, probability draws, day-of-week/modulo
+  arithmetic, relative-speed/meeting problems) turned out to already have many
+  near-identical variants in the bank on an ILIKE check — consistent with the
+  prior run's observation that duplicate-checking, not balance, is now the
+  real constraint. `critical` is now at 233; still only a 5-point spread from
+  the lowest iq-preparation domain, so balance is not meaningfully disturbed.
+- Full reasoning, bilingual (EN/AR) content, and the specific duplicate-check
+  terms tried are in the row's `review_notes`/`explanation_en`/`explanation_ar`.
+  Confirmed via ILIKE search that no existing critical-domain row already uses
+  this scenario; "survivorship bias" previously appeared only as an unused
+  distractor *label* in one unrelated Texas-sharpshooter-fallacy question
+  (`UNI70-CRITICAL-1206-BFe16b73`), never as this scenario's subject.
+- New total: 3436 reviewed_approved across the two MindProof exams (target
+  10,000).
+
+Also re-confirmed this run (read-only, out of scope, not touched): the 8
+corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*`) noted in section 4 now total roughly 14,000+ rows in
+`question_bank`/`exam_settings`, all still attributed to Mohamed's own
+corporate-tier work per `exam_settings`'s `"owner (WhatsApp ...)"` provenance,
+not to this task. No action taken on them. `university-config.js`'s `enabled`
+flag is still `true`; `iq-prep-config.js`'s `enabled` flag is still `false`;
+neither was touched. No live/E2E test attempted this run.
