@@ -1,3 +1,4 @@
+import { itemKeys, takeFreshItems } from './_shared/fresh-items.ts';
 import {requireVerifiedEmailStart, requireVerifiedSession, EmailVerificationRequired} from './_shared/verified-email-gate.ts';
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
@@ -287,19 +288,27 @@ Deno.serve(async (req) => {
       const candidateCountry = cleanOptionalText(b.candidateCountry, 64);
       const candidateCity = cleanOptionalText(b.candidateCity, 80);
 
-      // OMS-MND-261126-03: questions this candidate already received in ANY earlier exam (IQ Preparation or
-      // Cognitive Skills, finished or not), and questions with the same idea fingerprint,
-      // are never issued again.
-      const { data: pastSessions } = await sb.from('university_challenge_sessions')
-        .select('item_codes').eq('candidate_id', candidateId);
-      const seen = new Set<string>((pastSessions ?? []).flatMap((p: any) => Array.isArray(p.item_codes) ? p.item_codes : []));
-      const seenIdeas = new Set<string>();
+      // Include issued items from every full sitting, including unfinished attempts.
+      const seen = new Set<string>();
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error } = await sb.from('university_challenge_sessions')
+          .select('item_codes').eq('candidate_id', candidateId).order('id')
+          .range(offset, offset + pageSize - 1);
+        if (error || !Array.isArray(page)) return reply({error:'Question history unavailable'}, 503);
+        for (const sitting of page) {
+          if (Array.isArray(sitting.item_codes)) for (const code of sitting.item_codes) seen.add(code);
+        }
+        if (page.length < pageSize) break;
+      }
+      const usedKeys = new Set([...seen].map((code) => 'id:' + code));
       const seenList = [...seen];
       for (let i = 0; i < seenList.length; i += 300) {
-        const { data: fps } = await sb.from('question_bank').select('idea_fingerprint').in('legacy_id', seenList.slice(i, i + 300));
-        (fps ?? []).forEach((f: any) => { if (f.idea_fingerprint) seenIdeas.add(f.idea_fingerprint); });
+        const { data: items, error } = await sb.from('question_bank')
+          .select('legacy_id, idea_fingerprint, prompt_en, prompt_ar').in('legacy_id', seenList.slice(i, i + 300));
+        if (error || !Array.isArray(items)) return reply({error:'Question history unavailable'}, 503);
+        for (const item of items) for (const key of itemKeys(item)) usedKeys.add(key);
       }
-      const wasSeen = (q: any) => seen.has(q.legacy_id) || (!!q.idea_fingerprint && seenIdeas.has(q.idea_fingerprint));
       let policy: { id: string; questionCount: number; durationSeconds: number; settingsVersion?: number } = POLICY;
       let sections: string[] = [...DOMAINS];
       if ((settingsOrigin || (origin === 'https://staging.omsaze.com' && b.recovery === true)) && b.settingsPolicy === true) {
@@ -335,7 +344,7 @@ Deno.serve(async (req) => {
         }).select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid, idea_fingerprint');
         if (poolErr || !Array.isArray(pool)) return reply({error:'Question bank unavailable'}, 503);
         approvedPool[domain] = pool;
-        unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !wasSeen(q)));
+        unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !itemKeys(q).some((key) => usedKeys.has(key))));
       }
       const byCapacity = [...sections].sort((a, b) =>
         unseenPool[b].length - unseenPool[a].length || String(a).localeCompare(String(b)));
@@ -348,13 +357,13 @@ Deno.serve(async (req) => {
         }
         // Owner rule 2026-11-26: no repeats at all. If a section holds fewer unseen questions than
         // the paper needs, no new exam is issued (the page already says so) instead of repeating.
-        const unseen = unseenPool[domain];
+        const unseen = takeFreshItems(unseenPool[domain], required, usedKeys);
         if (unseen.length < required) {
           return reply({error: language === 'ar'
             ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
             : 'There are not enough new questions for you right now. New exams will open as new questions are added.'}, 409);
         }
-        selectedByDomain[domain] = unseen.slice(0, required);
+        selectedByDomain[domain] = unseen;
       }
       const allSelected = shuffle(sections.flatMap((d) => selectedByDomain[d]));
       const itemCodes = allSelected.map((q) => q.legacy_id);
