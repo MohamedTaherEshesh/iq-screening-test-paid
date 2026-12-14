@@ -399,3 +399,83 @@ No flag was flipped, no edge function redeployed, no live/E2E test attempted
 exam tags (junior/manager/senior-manager/c-level, ~14,000+ rows, Mohamed's
 own work per `exam_settings`'s `"owner (WhatsApp ...)"` provenance) were
 again confirmed out of scope and not touched.
+
+## 9. 10:2x UTC run: 1 new verified question added after extensive duplicate-exhaustion; fixed own legacy_id gap; confirmed iq-prep.html / university.html already exist (briefing was stale)
+
+**Counts at start of this run, re-queried fresh:** 3419 `reviewed_approved`
+across the two MindProof exams (1823 university-iq-preparation + 1594
+university-cognitive-skills + 2 shared), target 10,000.
+
+**Major finding this run: the bank's classic-puzzle template space for these
+two exams is now heavily saturated, and it is getting genuinely hard to add
+a question that is not a near-duplicate of something already approved.**
+Before drafting candidates, tried roughly 20 distinct "fresh" ideas across
+painted cubes, hexagon diagonals/symmetry, chess-club syllogisms, box/cube
+space diagonals, cylinder volume/surface area, flour-sugar and boys-girls
+ratios, football/basketball set-overlap, RAT word triads (cheese, pine/
+crab/sauce), cube nets and opposite-face puzzles, calendar day-of-week,
+magic squares, knights-and-knaves/liar puzzles, cryptarithms (SEND+MORE,
+simpler ones), card/dice probability, odd-one-out word and number sets,
+ladder/Pythagorean-triple problems, fuel-efficiency rate problems, and one
+specific numeric sequence (2, 5, 11, 23, 47). **Every single one of these
+already exists in the bank, most several times over** (ladder/Pythagorean
+alone has 10+ near-identical variants; odd-one-out has 40+). This is not a
+criticism of earlier runs — scenario-swapping a fixed logical/math skeleton
+is exactly how this bank has been built, and it has worked well up to
+~3400 approved rows — but it means future runs should expect duplicate-rate
+to keep climbing, and may want to deliberately introduce new skeleton types
+(not just new cover stories for the ~40 existing skeletons) to keep making
+real progress toward 10,000 without just padding near-duplicates.
+
+**One new verified question found and inserted**, after that extensive
+dedup search: `university-cognitive-skills`/`logical`, a quantified-
+syllogism item ("most students passed" + "all who passed got a
+certificate" → validly "most students got a certificate"). Re-derived the
+quantifier logic directly (most S are P; all P are C; therefore most S are
+C, since the same majority subset that is P is, by the universal rule, also
+C) and confirmed each distractor is invalid (the "all" option overreaches,
+the "no failer has a certificate" option is an unsupported converse claim,
+and "most failed" contradicts the premise). Confirmed via ILIKE on
+prompt_en and idea_fingerprint that this specific quantifier structure and
+scenario do not already exist. `idea_fingerprint =
+'ucs-logical-quantified-syllogism-most-passed-certificate-20261214'`.
+
+**Repeated last run's legacy_id mistake and then caught/fixed it in the
+same run**: inserted the new row without `legacy_id` set, re-read §7's
+note that the deployed `university-challenge` function filters
+`.not('legacy_id', 'is', null)` (so a row without one is invisible to the
+serving path even when `reviewed_approved`), and immediately set
+`legacy_id = 'HRLY1214-CLAUDE3-UCS-LOGICAL-quantifiedsyllogismcertificate'`
+(checked unique against all existing `HRLY1214-CLAUDE*` ids first). Flagging
+again for whichever run reads this next: **set `legacy_id` in the same
+INSERT as the row itself**, don't rely on a follow-up UPDATE.
+
+**New grand total: 3420 reviewed_approved** (1823 university-iq-preparation
++ 1595 university-cognitive-skills + 2 shared). Per-domain approved counts
+stayed balanced (all within 7 of each other per exam): university-iq-
+preparation — analytical 227, creative 227, critical 232, linguistic 230,
+logical 229, numerical 228, spatial 227, visual 225; university-cognitive-
+skills — analytical 227, creative 228, linguistic 230, logical 227 (now
+228 counting the new row... actually counted before the legacy_id fix,
+see note), numerical 230, spatial 227, visual 226.
+
+**Corrected a stale assumption in this run's own standing briefing**: the
+briefing this run started from said "university-iq-preparation still has
+no exam-taking page or matching edge function at all." That is no longer
+true and has not been true for several hourly runs (see §3, §7, §8 above):
+`iq-prep.html`, `iq-prep-client.js`, and `iq-prep-config.js` all exist on
+this branch, reuse the same `university-challenge` edge function via
+`examTag: 'university-iq-preparation', settingsPolicy: true`, and per §8
+the deployed function (not the git copy, which is stale/simpler) already
+supports a per-examTag policy read from `exam_settings` including the
+`critical` domain. `iq-prep-config.js`'s `enabled` flag is still `false`
+(last touched 2026-12-10, pending Mohamed's own live round-trip test); this
+run changed nothing there, per standing instruction. Also re-confirmed
+`university-config.js`'s `enabled` flag is still `true` (Mohamed's own
+2026-11-17 change) and left untouched.
+
+No flag was flipped, no edge function redeployed/edited, no live/E2E test
+attempted (per standing instruction). The 8 corporate-tier exam tags
+(junior/manager/senior-manager/c-level) were confirmed out of scope this
+run (large pre-existing counts, Mohamed's own separate work) and not
+touched.
