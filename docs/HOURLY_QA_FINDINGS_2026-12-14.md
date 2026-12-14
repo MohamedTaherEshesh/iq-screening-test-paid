@@ -991,3 +991,76 @@ The 8 corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
 `"owner (WhatsApp ...)"` provenance, ~13,500+ rows) were confirmed out of
 scope again this run and were not touched, queried for content quality, or
 altered in any way.
+
+## 17. 21:2x UTC run: 1 new verified question_bank addition (new idea family — mid-task efficiency drop, combined-rate); exam_settings vs. hardcoded-policy mismatch newly confirmed
+
+**Counts at start of this run, re-queried fresh:** university-iq-preparation
+(incl. 2 dual-tagged) 1828 + university-cognitive-skills (incl. 2 dual-tagged)
+1601, union (dual-tagged counted once) = **3427 reviewed_approved** across
+the two MindProof exams, target 10,000 (34.3%). Also re-confirmed `rejected`
+and `needs_fix` counts are small and stable for both exam tags (15-19 each),
+no backlog growth. `mcp__Supabase__list_edge_functions` re-checked fresh:
+same 19 functions, `university-challenge` still version 33 (no redeploy since
+prior runs). `university-config.js` `enabled` still `true` (Mohamed's
+2026-11-17 change, untouched). `iq-prep-config.js` `enabled` still `false`,
+same standing blocker.
+
+**New finding this run:** queried `public.exam_settings` directly for the
+first time today (prior runs referenced it from client-code comments but had
+not pulled the live rows). The *active* row for `university-cognitive-skills`
+is version 2 (`question_count=60`, `duration_seconds=6300`, 7 domains,
+`changed_by='owner (WhatsApp 2026-12-10 20:20 +03)'`), dated **after**
+Mohamed's 2026-11-17 live verification of the currently-deployed
+`university-challenge` function, which still hardcodes `questionCount:70`
+(not 60) at lines 11-13. So even the exam Mohamed has already verified live
+may now be running on a stale hardcoded policy relative to the exam_settings
+table's current "active" row. This is a read-only observation — nothing
+was changed — but it means the eventual exam_settings-aware policy fix
+(§15/§16) needs to reconcile which numbers (the hardcoded 70/6300/7-domain
+ones Mohamed actually tested, or the newer `exam_settings` version-2 row) are
+meant to govern the live exam, not just wire in whatever `exam_settings`
+currently says. Flagging for Mohamed rather than guessing or changing
+anything server-side this run.
+
+**Addition — university-cognitive-skills/numerical/hard:** combined
+work-rate with a mid-task partial efficiency drop (new mechanic vs. this
+exam pair's existing hard/numerical items: three-machine staggered handoff,
+a clock that loses time, and a workers-join-midway item — none involve one
+agent's own rate changing partway through). Pipe X fills a tank alone in
+10h, pipe Y alone in 15h; both open together, but after 2h pipe X's flow
+permanently halves (pressure loss), Y unaffected. Re-derived from scratch:
+phase 1 (0-2h) combined rate 1/10+1/15=1/6 tank/hr fills 1/3, leaving 2/3;
+phase 2 combined rate 1/20+1/15=7/60 tank/hr needs (2/3)/(7/60)=40/7h for
+the remainder; total=2+40/7=**54/7 ≈ 7.71 hours** (option index 3).
+Duplicate-checked via ILIKE on "efficiency", "pressure loss", "half its
+original rate" (no matches) and against this cell's existing 3 hard rows
+individually (no mechanic or number overlap) — confirmed a new idea family.
+All 3 distractors are genuine re-derived errors, not arbitrary: 6h ignores
+the drop entirely; 7h applies the drop to the wrong pipe (Y not X); 60/7h
+(≈8.57h) uses the correct post-drop rate but forgets the 1/3 already filled
+before the drop. Correct-index distribution was checked first (761 at index
+3 vs. 879/959/897 elsewhere) and this item was deliberately keyed to index
+3. Bilingual EN/AR (fully translates; `english_only=false`).
+`legacy_id = 'HRLY1214-CLAUDE10-UCS-NUMERICAL-pipeefficiencydrop-x10-y15-after2h'`.
+
+A second candidate (a linguistic/hard analogy for the tied-thinnest cells)
+was drafted but rejected before insert: two successive word-pair ideas
+(EPHEMERAL:PERMANENT-family, then STOIC:EMOTIONAL/RETICENT-family) both
+turned out near-duplicates of existing rows once checked via ILIKE
+(`BK1122-COG-LINGUISTIC-020`, `BK1122-IQP-LINGUISTIC-013`,
+`HRLY1125-H15-COG-LINGUISTIC-3b7e`, among others) — this bank's
+antonym-analogy vocabulary is heavily saturated, as prior runs already
+flagged. Per the standing rule that fewer verified questions beats more
+unverified or duplicate-risked ones, no second item was forced in this run.
+
+**New grand total: 3428 reviewed_approved** across the two MindProof exams
+(union, dual-tagged counted once).
+
+**Serving path:** read-only recheck only; no edge function code touched or
+redeployed this run. Same standing blocker as §15/§16, now sharpened by the
+`exam_settings` version-2-vs-hardcoded-70 mismatch above. No live/E2E/browser
+test attempted (no browser tool in this session; that step is explicitly
+Mohamed's per standing instruction).
+
+The 8 corporate-tier exam tags were confirmed out of scope again this run
+and were not touched, queried for content quality, or altered in any way.
