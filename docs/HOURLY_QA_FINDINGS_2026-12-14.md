@@ -584,3 +584,91 @@ c-level — Mohamed's own separate work, confirmed again this run to be
 well outside the two MindProof university exams this task tracks, now
 ~14,000+ rows across those eight tags) were confirmed out of scope again
 this run and not touched or altered in any way.
+
+## 12. 14:2x UTC run: 1 new verified question_bank addition (remote-associates triad); own legacy_id slip again — caught and fixed same run
+
+**Counts at start of this run, re-queried fresh:** 3422 `reviewed_approved`
+across the two MindProof exams (1823 university-iq-preparation + 1597
+university-cognitive-skills + 2 shared tagged with both), target 10,000.
+Full per-domain breakdown confirmed balanced, all within 7 of each other
+per exam (university-iq-preparation: analytical 227, creative 227,
+critical 232, linguistic 229, logical 228, numerical 228, spatial 227,
+visual 225; university-cognitive-skills: analytical 228, creative 229,
+linguistic 230, logical 227, numerical 230, spatial 227, visual 226).
+
+Tried and rejected as exact or near-exact duplicates before finding a
+usable item: a 3-circle Venn-diagram region-count visual item (8
+regions — identical existing row), a tangram small-triangle-area spatial
+item (identical existing row), a three-friends cat/dog/fish ownership
+logic puzzle (identical existing row), a digit-180-rotation visual item
+(6→9, several existing variants), a letter-mirror/letter-symmetry visual
+item (dozens of existing variants across both horizontal and vertical
+axes), a mislabeled-boxes-single-draw logical item (identical existing
+row, both as "Mixed" and "Apples and Oranges" label variants), a
+rain/concert modus-tollens conditional item (this general conditional
+"only if X then Y, not Y, so not X" structure already exists in 25+
+variants per §11's own note), a race-order deduction item (dozens of
+existing variants with named runners), and two creative remote-associates
+triads that turned out to already be in the bank verbatim (COTTAGE/SWISS/
+CAKE→CHEESE and PINE/CRAB/SAUCE→APPLE — both explicitly already flagged
+as existing in §-level review notes on earlier rows).
+
+**One new verified question inserted**: `university-iq-preparation`/
+`creative` — a remote-associates-test (RAT) triad: SURPRISE, LINE, and
+BIRTHDAY, answer PARTY. Re-derived each candidate against all three
+stems: PARTY forms SURPRISE PARTY, PARTY LINE, and BIRTHDAY PARTY, all
+standard English compound terms/phrases; the three distractors (GIFT,
+CAKE, GUEST) each form at most one of the three compounds, so PARTY is
+the unique answer. Duplicate-checked via ILIKE across prompt_en for
+SURPRISE, BIRTHDAY, PARTY, and the full list of RAT answer words already
+confirmed present in the bank from an earlier query this run (BALL,
+PRINT, STEP, RAIN/SNOW/HAIL, FLY/WORK/PLACE, KEY/SURF/CARD, FALL/STORM/
+FLAKE, SUN/MOON/SPOT, BATH/BED/CLASS, BASE/FOOT/HAND, FISH/MINE/RUSH,
+LIGHT/SHINE/FLOWER, PINE/CRAB/SAUCE, MATCH/SAND/MAIL, COTTAGE/SWISS/CAKE,
+SUN/MOON/DAY, DOG/MAN/TOWER, BOW/COAT/DROP, HIGH/DISTRICT/HOUSE) — no
+existing row uses this triad or PARTY as the answer, so this is a
+confirmed-original item. Inserted bilingual (English + Arabic framing
+text; the English compound-word options themselves kept in Latin script
+per the bank's existing convention for this item type), correct answer
+at option index 0.
+
+**Caught and fixed this run's own mistake before finishing (same slip as
+§§9–11 flagged for three consecutive runs now)**: inserted the new row
+without `legacy_id`. Re-read §11's explicit reminder mid-run, confirmed
+via a fresh query that `HRLY1214-CLAUDE5-UIP-CREATIVE-rat-surprise-line-
+birthday-party` was unused, and set it via UPDATE immediately after
+insert. **Flagging this a fourth time for whichever run reads this
+next: set `legacy_id` inside the INSERT itself.**
+
+**New grand total: 3423 reviewed_approved** (1823 university-iq-preparation
++ 1597 university-cognitive-skills + 1 new university-iq-preparation row
++ 2 shared = 1824 / 1597 / 2).
+
+**university-iq-preparation serving path — re-checked this run, found
+further along than §9's note described:** the branch now has a dedicated
+`iq-prep-client.js` (added 2026-12-13, policy-driven, not a shared import
+from `university-client.js`) and `iq-prep.html` wires to it correctly.
+The `university-challenge` edge function (currently deployed, v33) now
+reads a per-`examTag` policy via an `exam_settings_current` RPC call
+(falls back to the old hardcoded 7-domain/70-question policy only when no
+active settings row exists), and validates the returned domain list
+against `[...DOMAINS, 'critical']` — i.e. the "shared policy can't know
+about the 8-domain bank" blocker that §-level notes described earlier
+this month looks to have been fixed and deployed already. Confirmed
+`public.exam_settings` has an active row for `university-iq-preparation`
+(version 2, 80 questions, 8 domains incl. `critical`, 4200s/70min,
+changed_by "owner (WhatsApp 2026-12-10 20:20 +03)"). **This was NOT
+live-tested this run** (no browser tool available, and per standing
+instruction live/E2E testing is Mohamed's to do) — `iq-prep-config.js`'s
+`enabled` flag is still `false` pending his own round trip, and nothing
+here flips it. Flagging this as real, concrete progress worth his
+attention: the backend pieces now look complete on paper; a live round
+trip is the one remaining step before this second exam can go out of
+pilot.
+
+Re-confirmed `university-config.js`'s `enabled` flag is still `true`
+(Mohamed's own 2026-11-17 change, not touched) and the corporate-tier
+exam tags (junior/manager/senior-manager/c-level — Mohamed's own separate
+work, ~14,000+ rows) were confirmed out of scope again this run and not
+touched in any way. No edge function redeployed/edited, no live/E2E/
+browser test attempted this run.
