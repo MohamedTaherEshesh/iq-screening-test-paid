@@ -174,3 +174,57 @@ The corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
 `c-level-*`) were queried again only for the purpose of confirming the
 grand-total breakdown requested for the hourly email (counts by exam_tags/
 domain/status) and were not touched, graded for quality, or altered.
+
+---
+
+## Run at 2026-12-15 02:26 UTC
+
+**No new question_bank additions this run.** Spent the run's authoring
+budget on duplicate-checking candidate ideas for the two lowest-count
+domains in each exam (logical/spatial/visual for university-cognitive-skills,
+tied at 227 approved; visual lowest at 225, then
+analytical/creative/logical/spatial tied at 228, for university-iq-preparation)
+and every candidate idea tried turned out to already exist in the bank in
+multiple variants:
+
+- Race/finishing-order logic puzzles ("X finishes immediately before/after
+  Y") -- 15+ existing variants found via ILIKE.
+- Biconditional ("if and only if") conditional-reasoning puzzles -- 20+
+  existing variants (thermostat, club bylaws, smoke detector, alarm, door
+  lock, etc.).
+- Round-robin tournament counting/ranking puzzles -- 8+ existing variants.
+- Rain/match-postponed modus-tollens puzzles -- 15+ existing variants.
+- Painted-cube / shadow-and-similar-triangles spatial word problems -- both
+  families already have many dimension-varied instances (painted cube: 5cm,
+  4x3x2, 9x7x11; shadow/similar-triangles: 2m/3m/18m, 2m/3m/10.5m,
+  6m/4m/10m), so a new instance would only vary the numbers, not the idea,
+  which does not meet this bank's "new idea family" bar.
+- Counterfeit-coin / balance-scale weighing puzzles (8, 9, 12 coins, boxes,
+  packages) -- very heavily saturated, 25+ existing variants including
+  several JCA-PSV-prefixed ones outside the two MindProof exam tags too.
+- Pigeonhole-principle "drawer of socks" / "same month" puzzles -- also
+  already present in multiple variants.
+
+Per the standing instruction that fewer verified questions beats more
+unverified or near-duplicate ones, nothing was inserted this run rather than
+force a weak or duplicate item. Flagging for whoever picks this up next:
+with ~3,436 of the planned 10,000 questions already in and these classic
+puzzle idea families now heavily mined out, future runs (or Mohamed
+directly) may want to deliberately source less-common idea families (e.g.
+cryptarithmetic letter-digit puzzles, calendar/day-of-week arithmetic,
+graph-coloring/scheduling-conflict puzzles, probability with cards/dice,
+angle-chasing in non-isosceles triangles, matrix/sequence pattern induction)
+rather than relying on hourly ad-hoc brainstorming, since the easily-found
+classic families are now largely exhausted for this bank.
+
+**Grand total unchanged this run: 3,436 reviewed_approved** across the two
+MindProof exams (1,830 university-iq-preparation + 1,604
+university-cognitive-skills + 2 dual-tagged), 34.4% of the 10,000 target.
+
+**Serving path: no code changes this run.** Re-confirms prior run's finding
+without re-reading the source again: `university-challenge`'s `DOMAINS`
+array is still hardcoded to the 7-domain university-cognitive-skills
+structure (no 'critical' domain), and no frontend page sends an
+`exam_tag` of `university-iq-preparation`, so university-iq-preparation
+still has no reachable exam-taking path for a real user. No browser/E2E
+test was attempted (per standing instruction, left to Mohamed).
