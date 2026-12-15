@@ -228,3 +228,82 @@ structure (no 'critical' domain), and no frontend page sends an
 `exam_tag` of `university-iq-preparation`, so university-iq-preparation
 still has no reachable exam-taking path for a real user. No browser/E2E
 test was attempted (per standing instruction, left to Mohamed).
+
+## 04:2x UTC run: 5 new verified question_bank additions (new idea families: 4-person/5-day scheduling CSP; affirming-the-consequent fallacy identification; 3-circle Venn region count; mirror-reflection clock time; STOP/WRIST/OVER->WATCH compound remote-associate)
+
+**Counts at start of this run, re-queried fresh:** university-iq-preparation
+1834 (incl. 2 dual-tagged) + university-cognitive-skills 1608 (incl. same 2
+dual-tagged) = **3,442 reviewed_approved** before this run's additions (grand
+database total across ALL exam tags, not just the two MindProof ones, is
+16,975 rows / 15,084 reviewed_approved -- the other ~13,500 approved rows
+belong to 8 other exam tags (c-level/junior/manager/senior-manager x
+cognitive-assessment/reasoning-score) that are out of scope for this task
+and were not touched; several of those tags show heavy domain imbalance
+(e.g. "visual" in the thousands vs. 10-200 in other domains for the same
+tag) and large needs_fix backlogs (680 for senior-manager-reasoning-score
+visual alone) -- flagging in case that's a different pipeline's problem
+Mohamed wants looked at separately, but it is not this task's two exams and
+was left alone.
+
+Re-checked `mcp__Supabase__list_edge_functions` fresh: 19 functions,
+`university-challenge` still version 33. `university-config.js`'s
+`enabled: true` re-confirmed legitimate (Mohamed's own 2026-11-17 in-person
+request, per the file's own header and git history) -- not touched.
+`iq-prep-config.js` exists (contrary to the 00:2x run's note above, which
+looked right after a mid-session file change) with `enabled: false`, last
+disabled 2026-12-10 pending the domain/policy fix below.
+
+**5 new items added this run** (each solved/re-derived independently before
+marking `reviewed_approved`, correct answers scattered across index
+0-3, not clustered at index 0): university-iq-preparation x3 (logical:
+scheduling constraint puzzle, 4 people / 5 days; visual: 3-overlapping-circle
+Venn-diagram region count = 8; creative: STOP/WRIST/OVER -> WATCH compound
+remote-associate), university-cognitive-skills x2 (logical: identify which
+of 4 candidate arguments commits "affirming the consequent"; visual: mirror
+-reflected analog clock, 3:40 -> 8:20). Each was duplicate-checked via ILIKE
+against existing prompt_en/idea_fingerprint text for its key terms
+(scheduling/must-meet/available-on, fallacy/affirming-the-consequent,
+Venn/overlapping-circles/mirror-image/reflection, STOP/WRIST/OVERWATCH) --
+none of these idea families or search terms returned any existing match in
+either university exam, so each is confirmed original to this bank. Targeted
+the lowest-count domains in each exam (iqp: visual 227->228, logical
+229->... wait see below; ucs: logical/visual both 228->229) to keep both
+exams balanced.
+
+**Correction to the 03:2x run's "difficulty-encoding" finding
+(`docs/IQ_PREP_SERVING_GAP_20261215.md`):** re-read
+`supabase/functions/university-challenge/index.ts` line-by-line this run.
+The deployed function does NOT actually read `question_bank.difficulty` at
+all when building the questions it serves -- both `buildQuestionsFor()` and
+the inline question-shaping code in the `start` action hardcode
+`difficulty: 4` for every question regardless of the database value. So the
+`iq-prep-client.js` check `![4,5].includes(q.difficulty)` is trivially
+satisfied by any server that does the same (or maps `difficulty==='hard' ?
+5 : 4`) -- this is a one-line fix, not a design problem needing a
+negotiated `EXAM_POLICIES` map. The real remaining gap is narrower than
+previously stated: `DOMAINS`/`PER_DOMAIN`/`POLICY.questionCount` are
+module-level constants with no `critical` domain and the wrong count (70
+vs. 80) for university-iq-preparation.
+
+**Why still no code deployed this run:** investigated building a dedicated
+`university-iq-prep` function + table to avoid touching the live, actively
+-serving `university-challenge` function/table at all. Found
+`university_challenge_sessions` has several columns
+(`candidate_no`, `resume_token_hash`/`_expires_at`/`_revoked_at`,
+`clock_lease`, `clock_checkpoint_at`, `question_index`, `remaining_ms`,
+`recovery_request_id`, `settings_version`, `candidate_name_ar`) that
+`index.ts` in this repo never reads or writes, plus two DB triggers on that
+table (`trg_mindproof_sitting_notice`, `trg_record_exam_result`) whose
+definitions live outside this repo's visible source. A new, separate
+sessions table for iq-preparation would not get whatever those
+triggers/columns do (anti-resume-abuse clock leasing, sitting notices,
+exam-result recording into some other system) unless that integration is
+understood and replicated first -- an unknown-scope task, not a quick mirror
+of `index.ts`. Rather than guess and risk a silently-broken or
+silently-incomplete serving path, this run leaves the code gap as-is and
+flags it concretely: next step is for a session with Mohamed (or a run with
+more budget) to read those two trigger definitions and decide whether the
+new iq-preparation path needs them, before writing `university-iq-prep`.
+
+**Grand total this run: 3,447 reviewed_approved** across the two MindProof
+exams (34.5% of the 10,000 target), up from 3,442.
