@@ -39,6 +39,8 @@ footer {font-size:13px;color:var(--muted);line-height:1.9;margin-top:36px}
 <footer>OMSAZE T — Catalog preview. هذه الصفحة لا ترتبط بقاعدة بيانات Production أو بوابة دفع، ولا تعرض إجابات أو أسئلة محمية.</footer>
 </main>
 <script src="./assessment-catalog.js"></script>
+<script src="./university-config.js"></script>
+<script src="./exam-settings-client.js"></script>
 <script>
 (function () {
   "use strict";
@@ -92,7 +94,7 @@ if (item.previewHref) {
   button.style.textAlign = "center";
   button.style.boxShadow = "0 2px 10px rgba(59,130,246,0.35)";
 }
-    card.append(kicker,title,subtitle,status,button);
+    card.append(kicker,title,subtitle,window.OMSAZE_EXAM_SETTINGS.summaryLine(item.id,'ar'),status,button);
     root.append(card);
   }
 })();

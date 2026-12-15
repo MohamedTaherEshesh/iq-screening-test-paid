@@ -2,15 +2,15 @@
 // OMS-MND-261126-15: 5 levels x 2 exam types = 10 exams. Exam IDs of the 2 live exams are unchanged.
 //   MindProof Reasoning Score (MRS) = reasoning and problem solving: one index score, timed, used for selection.
 //   Cognitive Assessment (CA)       = profile of cognitive skills: a score per skill, used for development.
-// Age rule: Junior 10 to 17 (under 18). Universities, Manager, Senior Manager and C-Level: 18 and over.
+// Age rule: Junior 10 to 17 (under 18). Tertiary Education, Manager, Senior Manager and C-Level: 18 and over.
 (function (w) {
   "use strict";
   const LEVELS = [
     { id: "junior", en: "Junior", ar: "الناشئون", ageEn: "Age 10 to 17", ageAr: "من 10 إلى 17 سنة", minAge: 10, maxAge: 17,
-      focusEn: "School-age students. Everyday and school situations, simple language, no workplace content. Never shares questions with the University level.",
-      focusAr: "طلاب المدارس. مواقف يومية ومدرسية ولغة بسيطة ولا محتوى عن العمل. لا يشارك أي سؤال مع مستوى الجامعات.",
+      focusEn: "School-age students. Everyday and school situations, simple language, no workplace content. Never shares questions with the Tertiary Education level.",
+      focusAr: "طلاب المدارس. مواقف يومية ومدرسية ولغة بسيطة ولا محتوى عن العمل. لا يشارك أي سؤال مع التعليم الجامعي وما بعد الجامعي.",
       difficultyEn: "Foundation", difficultyAr: "تأسيسي" },
-    { id: "university", en: "Universities", ar: "الجامعات", ageEn: "18 and over", ageAr: "18 سنة فأكثر", minAge: 18,
+    { id: "university", en: "Tertiary Education", ar: "التعليم الجامعي وما بعد الجامعي", ageEn: "18 and over", ageAr: "18 سنة فأكثر", minAge: 18,
       focusEn: "University students and fresh graduates. Academic examples: study material, data in reports, research reasoning.",
       focusAr: "طلاب الجامعات والخريجون الجدد. أمثلة أكاديمية: مواد دراسية وبيانات في تقارير واستدلال بحثي.",
       difficultyEn: "Intermediate", difficultyAr: "متوسط" },
@@ -35,11 +35,11 @@
       sumEn: "Maps your cognitive skills one by one: language, attention and memory, processing speed, visual and creative thinking. Accuracy over speed. Gives a score per skill and development tips.",
       sumAr: "يرسم ملف مهاراتك المعرفية مهارةً مهارة: اللغة والانتباه والذاكرة وسرعة المعالجة والتفكير البصري والإبداعي. الدقة أهم من السرعة. يعطي درجة لكل مهارة ونصائح للتطوير." }
   };
-  const LEVEL_NAME = { junior: ["Junior", "للناشئين"], university: ["for Universities", "للجامعات"], manager: ["for Managers", "للمديرين"], "senior-manager": ["for Senior Managers", "لكبار المديرين"], "c-level": ["for C-Level", "للإدارة العليا"] };
+  const LEVEL_NAME = { junior: ["Junior", "للناشئين"], university: ["— Tertiary Education", "— التعليم الجامعي وما بعد الجامعي"], manager: ["for Managers", "للمديرين"], "senior-manager": ["for Senior Managers", "لكبار المديرين"], "c-level": ["for C-Level", "للإدارة العليا"] };
   // Live exams keep their original IDs (question banks, prices and certificates use them).
   const LIVE = {
-    "university-mrs": { id: "university-iq-preparation", previewHref: "./iq-prep.html", questionCount: 70, durationSeconds: 6300, domains: 7 },
-    "university-ca": { id: "university-cognitive-skills", previewHref: "./university.html", questionCount: 70, durationSeconds: 6300, domains: 7 }
+    "university-mrs": { id: "university-iq-preparation", previewHref: "./iq-prep.html" },
+    "university-ca": { id: "university-cognitive-skills", previewHref: "./university.html" }
   };
   const items = [];
   LEVELS.forEach(function (lv) {

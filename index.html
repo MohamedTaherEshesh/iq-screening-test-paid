@@ -60,7 +60,7 @@ article{position:relative}article:focus{outline:3px solid rgba(194,155,64,.6)}
   <h1 id="h1" dir="rtl">اختر الاختبار الذي تريد معاينته</h1>
   <p class="lede" id="lede" dir="rtl">OMSAZE تطوّر ثمانية أنواع من اختبارات التفكير والمهارات المعرفية. اختر اختبارًا أدناه؛ المسارات الجاهزة تبدأ فورًا بعد تأكيد بريدك الإلكتروني واجتياز التحقق البشري.</p>
 </header>
-<div class="note" id="note" dir="rtl"><strong>مسارا "المهارات المعرفية الجامعية" و"مؤشر MindProof للاستدلال" متاحان الآن.</strong> كل اختبار يبدأ بتأكيد البريد الإلكتروني والتحقق البشري قبل عرض أي سؤال، ولا تُعرض أي إجابات أو أسئلة محمية هنا.</div>
+<div class="note" id="note" dir="rtl"><strong>تظهر الاختبارات المتاحة في القائمة.</strong> كل اختبار يبدأ بتأكيد البريد الإلكتروني والتحقق البشري قبل عرض أي سؤال، ولا تُعرض أي إجابات أو أسئلة محمية هنا.</div>
 <section class="grid" id="catalog" aria-label="أنواع الاختبارات"></section>
 <section class="guide" id="levelGuide" aria-label="Level guide"></section>
 <p style="text-align:center;margin:18px 0 0"><button type="button" id="adminToggle" style="font-size:11px;padding:5px 10px;opacity:.55;background:#e7ecf5;color:#1d2433;border:0;border-radius:8px;cursor:pointer">Admin</button></p>
@@ -69,6 +69,8 @@ article{position:relative}article:focus{outline:3px solid rgba(194,155,64,.6)}
 </main>
 <script src="./staging-config.js"></script>
 <script src="./assessment-catalog.js"></script>
+<script src="./university-config.js"></script>
+<script src="./exam-settings-client.js"></script>
 <script>
 async function demoStatus(exam){try{const a=JSON.parse(sessionStorage.getItem('omsaze-email-verification')||'null');if(!a||!a.proof||!a.session||!a.session.access_token)return null;
   const r=await fetch('https://cbklbucvidcutshhmwjy.supabase.co/rest/v1/rpc/demo_status',{method:'POST',headers:{'content-type':'application/json',apikey:'sb_publishable_Xg48L8YEyp6wLSgDo4_7ww_ljIgB3H_',authorization:'Bearer '+a.session.access_token},body:JSON.stringify({p_exam_tag:exam})});
@@ -76,8 +78,8 @@ async function demoStatus(exam){try{const a=JSON.parse(sessionStorage.getItem('o
 
 "use strict";
 let LANG='ar';try{const saved=localStorage.getItem('omsaze-lang');if(saved==='en'||saved==='ar')LANG=saved}catch{}
-const STAGE_LABELS={en:{visitors:'Total Visitors',submitted:'Total Submitted',h1:'Choose an assessment',lede:'Ten MindProof exams in five levels, from Junior (age 10 to 17) to C-Level. Each level has two exams: MindProof Reasoning Score (how you reason, one index score) and Cognitive Assessment (your profile of cognitive skills). Hover over or tap an exam to read what it measures.',note:'<strong>Cognitive Assessment for Universities and MindProof Reasoning Score for Universities are available now.</strong> Every exam begins with email confirmation and a human check before any question is shown. No answers or protected questions are ever shown here.'},
-  ar:{visitors:'إجمالي الزوار',submitted:'إجمالي من أنهوا الاختبار',h1:'اختر الاختبار',lede:'عشرة امتحانات MindProof في خمسة مستويات، من الناشئين (10 إلى 17 سنة) حتى الإدارة العليا. لكل مستوى امتحانان: مؤشر MindProof للاستدلال (طريقة تفكيرك، درجة واحدة) والتقييم المعرفي (ملف مهاراتك المعرفية). مرّر الماوس على الامتحان أو المسه لتقرأ ما يقيسه.',note:'<strong>"التقييم المعرفي للجامعات" و"مؤشر MindProof للاستدلال للجامعات" متاحان الآن.</strong> كل اختبار يبدأ بتأكيد البريد الإلكتروني والتحقق البشري قبل عرض أي سؤال، ولا تُعرض أي إجابات أو أسئلة محمية هنا.'}};
+const STAGE_LABELS={en:{visitors:'Total Visitors',submitted:'Total Submitted',h1:'Choose an assessment',lede:'Ten MindProof exams in five levels, from Junior (age 10 to 17) to C-Level. Each level has two exams: MindProof Reasoning Score (how you reason, one index score) and Cognitive Assessment (your profile of cognitive skills). Hover over or tap an exam to read what it measures.',note:'<strong>Available assessments are marked in the catalog.</strong> Every exam begins with email confirmation and a human check before any question is shown. No answers or protected questions are ever shown here.'},
+  ar:{visitors:'إجمالي الزوار',submitted:'إجمالي من أنهوا الاختبار',h1:'اختر الاختبار',lede:'عشرة امتحانات MindProof في خمسة مستويات، من الناشئين (10 إلى 17 سنة) حتى الإدارة العليا. لكل مستوى امتحانان: مؤشر MindProof للاستدلال (طريقة تفكيرك، درجة واحدة) والتقييم المعرفي (ملف مهاراتك المعرفية). مرّر الماوس على الامتحان أو المسه لتقرأ ما يقيسه.',note:'<strong>تظهر الاختبارات المتاحة في القائمة.</strong> كل اختبار يبدأ بتأكيد البريد الإلكتروني والتحقق البشري قبل عرض أي سؤال، ولا تُعرض أي إجابات أو أسئلة محمية هنا.'}};
 function renderCatalog(){
   const root=document.getElementById('catalog'); root.innerHTML='';
   const catalog=window.OMSAZE_T_CATALOG, levels=window.OMSAZE_T_LEVELS||[];
@@ -112,7 +114,7 @@ function renderCatalog(){
       button=document.createElement('button'); button.type='button'; button.disabled=true; button.className='soon';
       button.textContent=AR?'قريباً! Coming soon!':'Coming soon!';
     }
-    card.append(kicker,title,subtitle,info,tip,status,button);if(extra)card.append(extra); root.append(card);
+    card.append(kicker,title,subtitle,info,tip,window.OMSAZE_EXAM_SETTINGS.summaryLine(item.id,LANG),status,button);if(extra)card.append(extra); root.append(card);
   }}
   renderGuide();
 }
