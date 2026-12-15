@@ -95,3 +95,82 @@ breakdown, to be a separate, much larger body of pre-existing content loaded
 under different provenance tags, not `ai_generated_candidate`) were confirmed
 out of scope again this run and were not touched, queried for content
 quality, or altered in any way.
+
+## 2. 01:2x UTC run: 2 new verified question_bank additions (new idea families: hidden-fruit-word-at-word-boundary; DOG/GREEN/WARE->HOUSE compound remote associate)
+
+**Counts at start of this run, re-queried fresh:** university-iq-preparation 1830
++ university-cognitive-skills 1602 (+2 dual-tagged) = **3434 reviewed_approved**
+across the two MindProof exams (34.3% of 10,000), matching the prior run's
+closing total exactly. `mcp__Supabase__list_edge_functions` re-checked fresh:
+same 19 functions, `university-challenge` still version 33 (unchanged).
+`university-config.js` `enabled` reconfirmed `true` (Mohamed's 2026-11-17
+decision, untouched).
+
+First candidate this run was rejected before insert: a Caesar-shift (+3)
+letter-cipher decode ("FRGH" -> "CODE") was duplicate-checked via ILIKE and
+found to be a near-duplicate of an *entire existing idea family* already in
+the bank under this exact mechanic (e.g. `UNI70-ANALYTICAL-1130-1` "FOG",
+`BACKFILL1209-LOGICAL-d703e986` "CAT", `AI1126B-COG-LINGUISTIC-001` "FURZQ",
+`AI1123-H01-IQP-LOGICAL-a70200ba` "SIGN"/"VLJQ") -- discarded without insert.
+Replaced with a genuinely new linguistic mechanic instead (below).
+
+**Addition 1 — university-cognitive-skills/linguistic/hard:** a hidden-word
+puzzle: "I will help lumber yard workers tomorrow." contains the fruit PLUM
+spanning the boundary of "help" and "lumber" (the last letter of "help", P,
+plus the first three letters of "lumber", L-U-M). Verified by hand-indexing
+the concatenated string "...helplumberyard..." letter by letter (h-e-l-p-l-u-m-b-e-r,
+positions 4-7 = P,L,U,M). Checked the other three options (MELON, GRAPE,
+APPLE) do not appear as consecutive substrings anywhere in the sentence.
+Duplicate-checked via ILIKE for "hidden"+"fruit"/"vegetable" and for "hidden
+word"/"spanning"/"across two...words" against the whole table (all exam
+tags, not just the two MindProof ones) -- no existing hidden-word item found
+at all, so this is a new idea family for the bank. `legacy_id =
+'HRLY1215-CLAUDE5-UCS-LINGUISTIC-hiddenfruit-plum-helplumber'`, bilingual
+EN/AR (Arabic translates the instruction; the English sentence and fruit
+names stay in Latin letters since the puzzle depends on English spelling,
+same treatment as the existing anagram items).
+
+**Addition 2 — university-cognitive-skills/creative/hard:** compound
+remote-associate: DOG, GREEN, WARE all combine with HOUSE (doghouse,
+greenhouse, warehouse). Checked each distractor (YARD, KEEPER, ROOM) against
+all three cue words by hand and confirmed none forms a valid common compound
+with all three. The bank already holds many compound-remote-associate items
+with other cue sets (BALL/PRINT/STEP, RAIN/SNOW/HAIL, BATH/BED/CLASS->ROOM,
+SURPRISE/LINE/BIRTHDAY->PARTY, HIGH/DISTRICT/HOUSE, FLY/WORK/PLACE, etc.) --
+duplicate-checked via ILIKE on the literal words DOG, GREEN, WARE, HOUSE,
+WAREHOUSE, GREENHOUSE, DOGHOUSE: this specific cue set/answer does not
+already exist, so it's a new instance, not a near-duplicate. `legacy_id =
+'HRLY1215-CLAUDE6-UCS-CREATIVE-cra-dog-green-ware-house'`, bilingual EN/AR
+(same Latin-letters-for-the-puzzle-content treatment as other English
+word-based creative items).
+
+**New grand total: 3436 reviewed_approved** across the two MindProof exams
+(1830 university-iq-preparation-only + 1604 university-cognitive-skills-only
++ 2 dual-tagged), 34.4% of the 10,000 target.
+
+**Serving path, read-only recheck this run (source read, not live-tested):**
+pulled `supabase/functions/university-challenge/index.ts` from this branch
+and actually read it (not just trusted prior runs' notes). Refinement of the
+standing finding: the function *does* contain a `KNOWN_EXAM_TAGS =
+['university-cognitive-skills','university-iq-preparation']` list and a
+`resolveExamTag()` helper, so it is not entirely unaware of
+university-iq-preparation at the type level -- but (a) its `DOMAINS` array
+and `PER_DOMAIN` policy are hardcoded to the 7-domain
+university-cognitive-skills structure (no 'critical' domain, which
+university-iq-preparation's 8-domain set requires), and (b) `university.html`
+/ `university-client.js` never send an `exam_tag` of
+`university-iq-preparation` -- there is no frontend entry point that would
+ever invoke that branch. Net effect is unchanged from prior runs:
+university-iq-preparation still has no working exam-taking path a real user
+could reach. No edge function code was changed or redeployed this run; no
+live/E2E/browser test was attempted (no browser tool in this session, and
+that step is explicitly Mohamed's per standing instruction). The
+`exam_settings` 70-vs-60 active-row conflict for university-cognitive-skills
+was not re-queried this run (time budget went to the source read above);
+treat its status as last confirmed in the prior run's entry, not re-verified
+here.
+
+The corporate-tier exam tags (`junior-*`, `manager-*`, `senior-manager-*`,
+`c-level-*`) were queried again only for the purpose of confirming the
+grand-total breakdown requested for the hourly email (counts by exam_tags/
+domain/status) and were not touched, graded for quality, or altered.
