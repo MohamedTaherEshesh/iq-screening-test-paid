@@ -124,7 +124,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(t(`Certificate of Completion - ${shownName}`, `شهادة إتمام - ${shownName}`));
   pdf.setAuthor('OMSAZE Consulting');
-  const brand = await loadBrand(pdf);
+  const brand = await loadBrand(pdf, ar ? 'certificate-ar' : 'certificate-en');
   const AR = ar || arabicName || d.sample ? await loadArabicFonts(pdf) : null;
   // In Arabic every text font is IBM Plex Sans Arabic (it also carries Latin letters and digits).
   const B = ar && AR ? { ...brand, font: AR.font, bold: AR.bold, display: AR.bold, displayX: AR.bold } : brand;
@@ -227,7 +227,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   // Signature: the name only. The owner ruled out any position title (2026-12-04), and the title the
   // engine used to print (Founder & CEO) contradicted the site (Founder and Managing Director).
   // Handwriting only: the full signature files have the old title baked into the pixels.
-  const sig1 = ar ? B.signatureArCert : B.signatureEnCert;
+  const sig1 = B.signature;
   const sigX = ar ? W2 - inset - 34 - 230 : inset + 34;
   if (sig1) {
     const dim = fitBox(sig1, 170, 58);

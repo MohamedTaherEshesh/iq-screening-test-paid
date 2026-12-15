@@ -8,9 +8,10 @@ import {paymentTestConfig, paymentReturnConfig, createPaymentTestIntention} from
 import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
-import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
-import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
+import {certificatePdfBytes} from './_shared/certificate.ts';
+import {reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
+import {deliverPaidReport, readPaidReport, ReportUnavailable} from '../_shared/report-delivery.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -130,9 +131,6 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
-      if (!certificateEligible(correct, total, await sessionPassMark(db, session))) {
-        return reply({error: lang === 'ar' ? 'درجتك أقل من حد النجاح المطلوب لشهادة الإتمام.' : 'Your score is below the pass mark for a completion certificate.', code: 'BELOW_PASS_MARK'}, 409);
-      }
       let bytes: Uint8Array;
       try {
         const verification = await certificateVerification(db, String(b.testId), session);
@@ -147,52 +145,26 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
-      const { data: session } = await db.from('university_challenge_sessions')
-        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
-        .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
-      const r = session.result as Record<string, unknown>;
-      const correct = Number(r.correct);
-      const answerKey = (session.answer_key ?? []) as number[];
-      const total = answerKey.length;
-      if (!Number.isInteger(correct) || correct < 0 || correct > total || total < 1) return reply({error:'Score unavailable.'}, 500);
-      const answersArr = (session.answers ?? []) as (number|null)[];
-      const domainsArr = (session.domains ?? []) as string[];
-      const domainStats = computeDomainStats(answersArr, domainsArr, answerKey);
-      const attempted = domainStats.reduce((s, x) => s + x.attempted, 0);
-      const skipped = total - attempted;
-      const name = (session.candidate_name as string) || email;
-      const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
-      const verification = await certificateVerification(db, String(b.testId), session);
-      const report = {
-        email, name, runId: String(b.testId), correct, total, attempted, skipped,
-        submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
-        domainStats, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
-        verifyCode: verification.code, verifyUrl: verification.url,
-      };
-      if (b.action === 'report') {
+      if (b.action === 'email') {
         try {
-          const bytes = await reportPdfBytes(report);
-          return new Response(new Uint8Array(bytes), {status:200, headers:{
-            'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
-            'cache-control':'no-store','vary':'origin',...cors,
-          }});
-        } catch { return reply({error:'Could not generate report.'}, 500); }
+          const result = await deliverPaidReport(db, payment.id, {force: true});
+          return reply({sent: result.sent, reason: result.sent ? undefined : result.reason}, 200);
+        } catch (error) {
+          if (error instanceof ReportUnavailable) return reply({error: error.message}, error.status);
+          return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
+        }
       }
-      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-      let certBytes: Uint8Array | null = null;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
-          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
-      } catch { return reply({error:'Could not generate certificate.'}, 500); }
-      try {
-        await deliverReportMail({...report, certificateBytes: certBytes});
-      } catch (e) {
-        console.error('report email failed', e instanceof Error ? e.message : 'unknown');
-        return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
+        const {report} = await readPaidReport(db, String(b.testId), candidateId, email);
+        const bytes = await reportPdfBytes(report);
+        return new Response(new Uint8Array(bytes), {status:200, headers:{
+          'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
+          'cache-control':'no-store','vary':'origin',...cors,
+        }});
+      } catch (error) {
+        if (error instanceof ReportUnavailable) return reply({error: error.message}, error.status);
+        return reply({error:'Could not generate report.'}, 500);
       }
-      await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()}).eq('id', payment.id);
-      return reply({sent: true}, 200);
     }
 
     if (b.action === 'notify-missing') {

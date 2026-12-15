@@ -79,7 +79,7 @@ export type ReportMail = {
   correct: number; total: number; attempted: number; skipped: number;
   submittedAt: string;
   domainStats: DomainStat[];
-  // Optional: a failing score gets the report without a completion certificate (owner rule, 2026-12-04).
+  // Paid report delivery supplies the completion certificate.
   certificateBytes?: Uint8Array | null;
   // 'ar' gives an Arabic report and email; file names stay ASCII (OMS-MND-261126-01). English is the default.
   lang?: 'en' | 'ar';
@@ -141,7 +141,7 @@ export async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
   const arabicName = hasArabic(d.name);
   const name = arabicName ? String(d.name).trim() : winAnsiSafe(d.name);
   pdf.setTitle(t(`OMSAZE Practice Report - ${name}`, `تقرير التدريب من OMSAZE - ${name}`));
-  const B = await loadBrand(pdf);
+  const B = await loadBrand(pdf, ar ? 'report-ar' : 'report-en');
   const AR = ar || arabicName ? await loadArabicFonts(pdf) : null;
   const font = ar && AR ? AR.font : B.font;
   const bold = ar && AR ? AR.bold : B.bold;
@@ -743,7 +743,7 @@ export async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
-    const sig1 = ar ? B.signatureAr : B.signatureEn;
+    const sig1 = B.signature;
     if (sig1) { const dm = fit(sig1, 150, 50); page.drawImage(sig1, { x: MARGIN, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: MARGIN, y: sigY + 26 }, end: { x: MARGIN + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
     page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
@@ -811,7 +811,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string): Promise<boolean> {
+async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string): Promise<string | null> {
   const user = normalizeEmail(Deno.env.get('OMSAZE_GMAIL_SENDER'));
   if (user !== 'mohamedtahereshesh@gmail.com') throw new Error('Staging Gmail sender mismatch');
   const pass = (Deno.env.get('OMSAZE_GMAIL_APP_PASSWORD') ?? '').replace(/\s/g, '');
@@ -827,11 +827,12 @@ async function gmailSend(subject: string, html: string, recipient: string, certB
       ],
       messageId: '<omsaze-report-' + messageIdSeed.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 160) + '@gmail.com>',
     });
-    return Array.isArray(result.accepted) && result.accepted.some((v: unknown) => typeof v === 'string' && v.toLowerCase() === recipient);
+    const accepted = Array.isArray(result.accepted) && result.accepted.some((v: unknown) => typeof v === 'string' && v.toLowerCase() === recipient);
+    return accepted ? result.messageId : null;
   } finally { transport.close(); }
 }
 
-async function resendSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<boolean> {
+async function resendSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<string | null> {
   const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('OMSAZE_VERIFICATION_FROM');
   if (!key || !from) throw new Error('Report sender is not configured');
   const response = await fetch('https://api.resend.com/emails', {
@@ -844,30 +845,32 @@ async function resendSend(subject: string, html: string, recipient: string, cert
     }),
     signal: AbortSignal.timeout(12000),
   });
-  return response.ok;
+  if (!response.ok) return null;
+  const result = await response.json();
+  return typeof result.id === 'string' ? result.id : null;
 }
 
-export async function deliverReportMail(d: ReportMail): Promise<void> {
+export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array): Promise<string> {
   requireStaging();
   const recipient = normalizeEmail(d.email);
   const subject = d.lang === 'ar'
     ? `OMSAZE — تقرير التدريب${d.certificateBytes ? ' وشهادة الإتمام' : ''} — ${examName(d.examTag, 'ar')}`
     : `OMSAZE — Your ${examName(d.examTag, 'en')} report${d.certificateBytes ? ' and certificate' : ''}`;
   const html = reportSummaryHtml(d);
-  const reportBytes = await reportPdfBytes(d);
   const stamp = isoDateUtc();
   const safe = safeFileName(d.name);
   const reportFilename = `OMSAZE-${safe}-${stamp}-Report.pdf`;
   const certFilename = `OMSAZE-${safe}-${stamp}-Certificate.pdf`;
-  let sent = false;
+  let messageId: string | null;
   if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'gmail') {
-    sent = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
   } else if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'resend') {
-    sent = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
   } else {
     throw new Error('Report mail provider is not configured');
   }
-  if (!sent) throw new Error('Report email was not accepted by the mail provider');
+  if (!messageId) throw new Error('Report email was not accepted by the mail provider');
+  return messageId;
 }
 
 // Test hook (OMS-DEV-063): renders the report PDF without sending mail.
