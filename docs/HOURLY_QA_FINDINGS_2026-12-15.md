@@ -395,3 +395,78 @@ the still-missing university-iq-preparation dedicated serving page/edge
 function this run (time went to question verification and the batch
 discrepancy above); see prior entries and `docs/IQ_PREP_SERVING_GAP_20261215.md`
 for that gap's current state.
+
+## 19:2x UTC run: 2 new verified question_bank additions (1 IQP creative RAT-triple, 1 UCS analytical sample-generalization); logical domain flagged as heavily templated
+
+**Counts at start of this run, re-queried fresh:** union of the two MindProof
+exams = 3,489 reviewed_approved (unchanged from the prior run's documented
+end-state; no further undocumented batch appeared since 18:29 UTC).
+`mcp__Supabase__list_edge_functions` re-checked: still 19 functions,
+`university-challenge` still version 33. Repo working copy was found
+checked out with HEAD detached at `main` (read-only state, no commits made
+there) -- switched to a local branch tracking `origin/fix/email-verification`
+before doing anything else this run, per the standing "never touch main"
+constraint. Confirmed `eb165cc` (prior run's commit) exists only on
+`fix/email-verification`, not on `main` (120 commits ahead, 0 behind) --
+no violation occurred.
+
+**Finding this run: both `logical` and `critical` domains are heavily
+templated.** Before adding anything, this run duplicate-checked several
+candidate logic items and found extensive near-identical repetition already
+in the bank:
+- The "If it rains, the match is postponed/cancelled... [not postponed /
+  it did not rain] ... what follows?" template has at least 17 near-identical
+  rows (modus tollens / denying-the-antecedent variants, differing only in
+  cosmetic wording).
+- The "No reptiles/mammals are X. All snakes/cats are reptiles. What
+  follows?" syllogism template has at least 10 near-identical rows.
+- The "[vitamin/supplement/ad campaign] caused [sales/energy/health]
+  increase -- what weakens this claim?" causal-fallacy template in
+  `critical` has at least 10 near-identical rows.
+This isn't a new problem this run created, but it meant every `logical` and
+`critical` idea drafted this run (affirming-the-consequent via
+studied/passed-exam, knights-and-knaves chain, box-weighing order,
+mammal/reptile syllogism) turned out to already exist in substance, so this
+run moved its two additions to less-saturated domains (`creative` and
+`analytical`) rather than force a 17th near-duplicate into `logical`.
+Flagging for Mohamed: if the 10,000-question target is pursued much further,
+`logical`/`critical` will need either a wider variety of underlying
+templates authored, or an explicit dedup/consolidation pass on the
+rain-match and reptile-mammal families specifically.
+
+**Addition 1 -- university-iq-preparation/creative/medium:** word-association
+(Remote Associates Test) triple -- BOOK, STAIR, SUIT all compound with CASE
+(bookcase, staircase, suitcase). Verified each distractor (LOAD, MATE, LOCK)
+does not form a real compound with all three stems. Duplicate-checked via
+ILIKE on "BOOKCASE"/"STAIRCASE"/"SUITCASE": no existing item. `legacy_id =
+'HRLY1215-CLAUDE7-IQP-CREATIVE-rat-triple-book-stair-suit-case'`, kept
+English-letter options in both language versions per this domain's existing
+convention (e.g. the HIGH/DISTRICT/HOUSE->SCHOOL item), `correct_index=3`
+(this exam/domain's most under-represented slot going in: 52 vs 58-65).
+
+**Addition 2 -- university-cognitive-skills/analytical/hard:** critical-
+reasoning item -- a 500-employee single-company survey (60% prefer remote
+work) is used to conclude something about "the entire industry"; asks for
+the primary flaw. Correct answer: unwarranted generalization from one
+company's sample to the whole industry. Verified each distractor fails on
+its own terms (500 is not inherently too small for a within-company claim;
+there is no internal contradiction in "60% prefer X"; biased wording is
+speculative, not evidenced in the prompt). Duplicate-checked via ILIKE on
+"remote work"+"survey"/"employee" and "across the industry"/"entire
+industry": existing `analytical` hits on those terms were unrelated
+both/neither set-overlap arithmetic items, not this generalization-fallacy
+mechanic. `legacy_id =
+'HRLY1215-CLAUDE8-UCS-ANALYTICAL-samplegeneralization-500employees-industrywide'`,
+bilingual EN/AR, `correct_index=3` (most under-represented slot going in:
+52 vs 58-65).
+
+**New grand total this run: 3,491 reviewed_approved** across the two
+MindProof exams (34.9% of the 10,000 target), up from 3,489 at this run's
+start (+2 from this run's own verified additions). No live network request
+was made this run. No change was made to `iq-prep-config.js`'s or
+`university-config.js`'s `enabled` flags, or any edge function/migration.
+No further progress was made this run on the still-missing
+university-iq-preparation dedicated serving page/edge function (time went
+to question verification and the logical/critical-domain saturation
+finding above); see `docs/IQ_PREP_SERVING_GAP_20261215.md` for that gap's
+current state, which is unchanged since the last run that touched it.
