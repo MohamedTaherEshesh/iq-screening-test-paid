@@ -307,3 +307,91 @@ new iq-preparation path needs them, before writing `university-iq-prep`.
 
 **Grand total this run: 3,447 reviewed_approved** across the two MindProof
 exams (34.5% of the 10,000 target), up from 3,442.
+
+## 18:2x UTC run: 2 new verified question_bank additions (1 UCS numerical hard, 1 IQP linguistic hard); flagged an undocumented 15-row batch
+
+**Counts at start of this run, re-queried fresh:** union of the two MindProof
+exams = **3,487 reviewed_approved** (university-iq-preparation 1,858 incl. 1
+dual-tagged + university-cognitive-skills 1,629 incl. 1 dual-tagged), 34.9%
+of the 10,000 target. `mcp__Supabase__list_edge_functions` re-checked: same
+19 functions, `university-challenge` still version 33. `university-config.js`
+`enabled` confirmed still `true` (Mohamed's 2026-11-17 decision, untouched).
+`iq-prep-config.js` confirmed still `enabled: false` per its own header
+history (correctly still gated on Mohamed's own live round-trip test; no
+live network request made this run, per standing instruction).
+
+**Process note (not a code/data problem, a documentation gap):** this run
+found 15 `reviewed_approved` rows created at `2026-12-15 17:30:00 UTC` (one
+per domain per exam: 7 university-iq-preparation domains + 8
+university-cognitive-skills domains = 15) with legitimate-looking,
+individually-worked `review_notes` ("Claude verified 2026-12-15: ...",
+each showing the actual arithmetic/logic), but all 15 have `legacy_id =
+NULL` and none of them is documented in any git commit or findings file --
+the most recent prior commit (`46b29e5`, 16:29 UTC) only documents 2
+additions, and no commit since covers this 17:30 batch. The content itself
+looks sound on inspection (balanced one-per-domain spread, real worked
+math/logic in each note), but it breaks this run's own convention
+(`legacy_id` present, one dated findings-file paragraph per batch) and
+could not be independently re-verified against a corresponding commit
+message this run. Flagging for Mohamed rather than guessing further: was
+this an out-of-band batch run? If so it's otherwise fine, but it should get
+a `legacy_id` backfill and a findings-file entry so the audit trail stays
+complete.
+
+Picked two of the thinnest `hard`-difficulty cells for this run's own
+additions (university-cognitive-skills/numerical=5,
+university-iq-preparation/linguistic=5, before this run's inserts).
+
+**Addition 1 -- university-cognitive-skills/numerical/hard:** two-container
+mixture-combination problem (Container A: 10 L at milk:water 7:3; Container
+B: 10 L at milk:water 1:4; both poured together; find the resulting
+milk:water ratio). Re-derived directly: A gives milk=7L/water=3L; B gives
+milk=10*(1/5)=2L/water=10*(4/5)=8L; combined = 9L milk : 11L water.
+Cross-checked with the weighted-average method (milk fractions 0.7 and 0.2,
+equal volumes -> average 0.45 = 9/20, i.e. 9:11) -- matches. Distractor 8:7
+is the classic error of adding the two ratios' raw numerators/denominators
+without normalizing to a common volume; 11:9 is the reversed ratio; 7:9 is
+a plausible mis-split of Container B's volume. Duplicate-checked via ILIKE
+on "milk and water" / "milk to water": found only one unrelated existing
+item (single container + added pure water, not a two-container combine).
+`legacy_id =
+'HRLY1215-CLAUDE3-UCS-NUMERICAL-twomixtures-7to3-1to4-equalvolumes-ratio9to11'`,
+bilingual EN/AR, `correct_index=3` (this exam's most under-represented
+index slot going in: 347 vs 411-451).
+
+**Addition 2 -- university-iq-preparation/linguistic/hard:** irregular-verb
+morphological odd-one-out (SING->SANG, RING->RANG, DRINK->DRANK all change
+only the internal vowel with no letters added/removed; THINK->THOUGHT does
+not follow that pattern -- asks which verb is the odd one out). Re-derived
+letter-by-letter: SING(4 letters)->SANG(4 letters), RING->RANG, DRINK(5)->
+DRANK(5) are all pure single-vowel swaps (I->A) with every other letter and
+position unchanged; THINK(5 letters)->THOUGHT(7 letters) replaces the
+entire "INK" ending with "OUGHT" (letters added, final-consonant sound
+changes from /nk/ to /t/), confirmed as the genuine outlier. Duplicate-
+checked via ILIKE on "irregular%verb", "past tense", "SANG", "RANG": found
+no existing item on this specific mechanic (only unrelated
+reversed/read-backwards sequence items turned up). `legacy_id =
+'HRLY1215-CLAUDE4-IQP-LINGUISTIC-irregularverb-ablaut-oddoneout-think-thought'`,
+bilingual EN/AR (English verb forms kept in Latin letters in both language
+versions, same convention as prior anagram/cipher items), `correct_index=3`
+(this exam's most under-represented index slot going in: 413 vs 459-514).
+
+**New grand total this run: 3,489 reviewed_approved** across the two
+MindProof exams (34.9% of the 10,000 target), up from 3,487 at this run's
+start (+2 from this run's own verified additions; the 3,432->3,487 jump
+since the prior documented total of 3,434 includes the undocumented
+15-row batch flagged above, not additions from this run). Domain spread
+stayed tight: every domain in both exams is now at 230-237
+`reviewed_approved` (was 230-236 before this run), still well short of a
+10,000-question target that would need roughly 625-715 per domain cell --
+growth at the current per-run rate remains slow relative to that gap, a
+fact this run is not softening.
+
+No live network request was made this run (no browser available; live
+E2E remains reserved for Mohamed per standing instruction). No change was
+made to `iq-prep-config.js`'s `enabled` flag, `university-config.js`'s
+`enabled` flag, or any edge function/migration. No progress was made on
+the still-missing university-iq-preparation dedicated serving page/edge
+function this run (time went to question verification and the batch
+discrepancy above); see prior entries and `docs/IQ_PREP_SERVING_GAP_20261215.md`
+for that gap's current state.
