@@ -3,16 +3,39 @@
 // Skills, pointed at the separate 'university-iq-preparation' question bank via examTag.
 //
 // Disabled 2026-12-10 by the automated hourly QA run: the shared university-challenge
-// edge function has a single hardcoded policy (DOMAINS = the 7 cognitive-skills domains,
-// PER_DOMAIN = 10, questionCount = 70) that is NOT aware of examTag. For
-// university-iq-preparation (an 8-domain bank that also includes 'critical'), this means
-// a live session would silently drop the 'critical' domain entirely and serve 70
-// questions instead of the intended structure. Content-wise the iq-preparation bank is
-// ready (1800+ verified questions across all 8 domains, all with legacy_id set), but the
-// serving policy itself needs a real per-examTag DOMAINS/PER_DOMAIN/questionCount config
-// in supabase/functions/university-challenge/index.ts before this can go live again.
-// Re-enable only after that policy fix is deployed and Mohamed has verified a live
-// round trip himself, the same discipline used for university-challenge's own flag.
+// edge function at that time had a single hardcoded policy (DOMAINS = the 7
+// cognitive-skills domains, PER_DOMAIN = 10, questionCount = 70) that was NOT aware
+// of examTag, which would have silently dropped the 'critical' domain for
+// university-iq-preparation and served 70 questions instead of the intended structure.
+//
+// UPDATE 2026-12-15 (hourly QA run, data/code-level check only, no live request made):
+// the live deployed university-challenge function (version 33 as read via the Supabase
+// MCP tool) has moved far ahead of this git branch and now supports a settingsPolicy
+// path: when the request flags settingsPolicy=true, it calls the exam_settings_current
+// RPC and validates cfg.domains against [...DOMAINS, 'critical'], so 'critical' IS
+// accepted there (not silently dropped), and question_count/duration_seconds come from
+// the public.exam_settings table instead of the hardcoded constants. Querying
+// public.exam_settings directly shows an ACTIVE row for university-iq-preparation
+// (version 2, question_count=80, duration_seconds=6300, domains includes 'critical',
+// changed_by 'owner (WhatsApp 2026-12-10 20:20 +03)') -- i.e. Mohamed appears to have
+// already configured the correct per-exam policy server-side, separately from this
+// front-end flag and from this git branch. This front-end code (iq-prep.html /
+// iq-prep-client.js) has NOT been confirmed to send settingsPolicy=true or to otherwise
+// match the deployed contract, and no live request was made this run (no browser
+// available, and live E2E is reserved for Mohamed per standing instructions) -- so this
+// is a code/data-level finding only, not a verified working round trip.
+// FOLLOW-UP (same run): checked iq-prep-client.js directly -- its 'start' request
+// already sends examTag:'university-iq-preparation' AND settingsPolicy:true, matching
+// the deployed contract above, and the deployed settingsOrigin check accepts any known
+// staging/site origin (not just a hardcoded one), so staging.omsaze.com should qualify.
+// So at the code level, front end and backend now appear to line up for this exam.
+// Still do not flip 'enabled' to true based on this note alone: none of this was
+// exercised with an actual network request this run (no browser available, and live
+// E2E is reserved for Mohamed per standing instructions), so there could still be a
+// mismatch this static read cannot catch (e.g. CORS, an auth/email-verification gate,
+// a response-shape assumption in iq-prep-client.js). Mohamed verifying one live round
+// trip himself is the one remaining step before this can be enabled, the same
+// discipline used for university-challenge's own flag.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
