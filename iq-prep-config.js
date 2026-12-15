@@ -16,7 +16,7 @@
 // accepted there (not silently dropped), and question_count/duration_seconds come from
 // the public.exam_settings table instead of the hardcoded constants. Querying
 // public.exam_settings directly shows an ACTIVE row for university-iq-preparation
-// (version 2, question_count=80, duration_seconds=6300, domains includes 'critical',
+// (version 2, question_count=80, duration_seconds=4200 [70 min], domains includes 'critical',
 // changed_by 'owner (WhatsApp 2026-12-10 20:20 +03)') -- i.e. Mohamed appears to have
 // already configured the correct per-exam policy server-side, separately from this
 // front-end flag and from this git branch. This front-end code (iq-prep.html /
@@ -36,6 +36,19 @@
 // a response-shape assumption in iq-prep-client.js). Mohamed verifying one live round
 // trip himself is the one remaining step before this can be enabled, the same
 // discipline used for university-challenge's own flag.
+//
+// RE-CHECK 2026-12-15 16:xx UTC (later hourly run, data/code-level only): re-read the
+// live university-challenge source (version 33) directly. Confirms the settingsPolicy
+// branch validates cfg.domains against [...DOMAINS,'critical'] exactly as described
+// above, and 'university-iq-preparation' is in its KNOWN_EXAM_TAGS list (the function
+// also now serves several corporate-tier exam tags unrelated to this project's scope --
+// junior/manager/senior-manager/c-level -- which is why question_bank now holds many
+// more rows than just the two university exams; not a data anomaly). Corrected a
+// transcription error from the previous run's note above: exam_settings' active
+// (version 2) row for university-iq-preparation has duration_seconds=4200 (70 minutes),
+// not 6300 -- this already matches the 4200s/70min comment in iq-prep-client.js itself.
+// Still no live network request made this run (same standing constraint). No code
+// changed; this is a documentation correction only.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
