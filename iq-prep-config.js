@@ -177,6 +177,37 @@
 // row's review_notes for the full derivation). Did not touch logical or
 // spatial/visual paper-folding domains this run, per the saturation finding carried
 // forward from prior runs.
+//
+// RE-CHECK 2026-12-16 ~16:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,554 reviewed_approved rows across
+// the two university exam_tags (1,893 university-iq-preparation across 8 domains,
+// 236-237 each; 1,661 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase
+// MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all still present) and with public.exam_settings (still version 2 active
+// for both exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive
+// Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged
+// this run. No live network request was made this run (no browser available; live
+// E2E is reserved for Mohamed), so 'enabled' stays false here pending his own
+// round-trip verification. Searched the bank broadly again before adding anything
+// (clock-hand angles, chessboard knight/color-parity, magic squares, pentomino/
+// tetromino tiling, a wide range of idioms/eggcorns/malapropisms/spoonerisms/
+// homophones/oxymorons/synecdoche, vaccine-refrigeration and furniture-moving and
+// recycling-behavior creative scenarios, meeting-schedule memo puzzles, anagrams,
+// Fermi-estimation) -- every one was already present, several many times over,
+// confirming prior runs' saturation finding is not improving domain by domain. Added
+// exactly 1 new individually re-derived question this run (university-iq-preparation/
+// spatial, the tied-lowest-count domain in that exam this run): a rhombic-dodecahedron
+// Euler's-formula edge-count question (V=14, F=12, E=V+F-2=24) -- a specific solid not
+// previously used anywhere in this bank (checked via text search before inserting),
+// unlike octahedron/icosahedron/dodecahedron/cuboctahedron/snub-cube/several prisms-
+// and-pyramids/truncated-cube, which are all already used multiple times for this same
+// archetype. Recommendation carried forward unchanged: further fast count growth now
+// likely needs a different idea-generation approach (e.g. short reading-comprehension
+// or data-interpretation passages) rather than continuing to reach for the same
+// classic puzzle archetypes, which this run's search again found exhausted.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
