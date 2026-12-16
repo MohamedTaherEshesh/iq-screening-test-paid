@@ -49,6 +49,19 @@
 // not 6300 -- this already matches the 4200s/70min comment in iq-prep-client.js itself.
 // Still no live network request made this run (same standing constraint). No code
 // changed; this is a documentation correction only.
+//
+// RE-CHECK 2026-12-16 ~01:30 UTC (hourly QA run, data/code-level only): re-read
+// public.exam_settings for both university exam_tags again -- unchanged since
+// 2026-12-10 (still version 2 active for both: university-iq-preparation
+// question_count=80/duration=4200s/domains incl. 'critical'; university-cognitive-skills
+// question_count=60/duration=6300s). No drift between this file, iq-prep-client.js,
+// and the deployed function since the last check. Noted separately (not fixed this
+// run, no code change needed for it): exam_settings has BOTH version 1 and version 2
+// marked active=true for each university exam_tag -- the deployed function appears to
+// select the latest version correctly regardless, but the stale active=true flags on
+// the version-1 rows are a minor cleanup item for Mohamed, not a blocker. Still no live
+// network request made this run (no browser available; live E2E is reserved for
+// Mohamed). 'enabled' stays false pending his own live round-trip verification.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
