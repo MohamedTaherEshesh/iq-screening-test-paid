@@ -271,6 +271,36 @@
 // unchanged: the classic archetypes remain exhausted; narrow, individually-verified
 // vocabulary and constrained-scenario items like this run's are still findable but at a
 // slowing rate, consistent with prior runs' notes.
+// RE-CHECK 2026-12-16 ~20:3x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,565 reviewed_approved rows across
+// the two university exam_tags, unchanged since the prior run an hour ago (no other
+// run had touched the bank in between). Re-confirmed this file, iq-prep.html and
+// iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function and public.exam_settings (both unchanged).
+// university-config.js (Cognitive Skills flag) remains enabled:true per Mohamed's own
+// 2026-11-17 decision, unchanged this run. No live network request was made this run
+// (no browser available; live E2E is reserved for Mohamed), so 'enabled' stays false
+// here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for several fresh candidate ideas:
+// CRT-style remainder problems, "double minus N" numeric sequences, knight/knave
+// truth-teller puzzles, cube-painting spatial problems, and race-ordering analytical
+// puzzles -- all confirmed heavily saturated (dozens of near-identical rows each
+// across both university exam tags and several corporate-tier tags), reconfirming
+// prior runs' saturation finding. Found two genuinely unused ideas instead and added
+// exactly 2 new individually re-derived questions: university-cognitive-skills/logical
+// (a blue-badge/Chess-Club categorical-syllogism chain -- "Chess Club", "Lecture Hall",
+// "blue badge" all 0 ILIKE hits beforehand) and university-iq-preparation/numerical
+// (an Arabica/Robusta percentage-by-weight coffee blend -- "Arabica"/"Robusta" both 0
+// ILIKE hits beforehand; distinct from the bank's existing acid-dilution and
+// price-per-kg coffee-blend mixture items, which use different setups). Both placed at
+// correct_index 3, the most underrepresented answer slot in each exam. New totals:
+// 3,567 reviewed_approved rows (1,899 university-iq-preparation; 1,666
+// university-cognitive-skills; both include the two dual-tagged rows). Recommendation
+// carried forward unchanged: classic archetypes remain exhausted across virtually every
+// domain; narrow, individually-verified items are still findable but at a slowing rate,
+// and a different idea-generation approach (short reading-comprehension or
+// data-interpretation passages) likely yields faster, safer growth than continuing to
+// search for one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
