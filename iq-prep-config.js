@@ -62,6 +62,21 @@
 // the version-1 rows are a minor cleanup item for Mohamed, not a blocker. Still no live
 // network request made this run (no browser available; live E2E is reserved for
 // Mohamed). 'enabled' stays false pending his own live round-trip verification.
+//
+// RE-CHECK 2026-12-16 ~04:25 UTC (hourly QA run, data/code-level only): re-confirmed
+// iq-prep.html / iq-prep-client.js / this config file all already exist on this branch
+// and are unchanged since the last check; serving-path code appears to still line up
+// with the deployed university-challenge function per the notes above. No live network
+// request made this run (no browser available; live E2E is reserved for Mohamed), so
+// 'enabled' stays false. This run's main focus was question_bank growth: added 4 new,
+// individually re-derived questions (2 university-iq-preparation: visual/triangular-
+// number-count, creative/RAT cottage-swiss-cake; 2 university-cognitive-skills:
+// visual/icosahedron-edge-count via Euler's formula, creative/RAT pine-crab-sauce),
+// after checking idea_fingerprint for duplicates against the existing bank -- none
+// found. Also re-confirmed (do not re-flag as new each run): the corporate-tier rows
+// (junior/manager/senior-manager/c-level) in question_bank are a known, already-
+// explained expansion outside this project's two university exam_tags, not a defect of
+// this task's own work; this run did not touch those rows.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
