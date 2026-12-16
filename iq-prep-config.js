@@ -301,6 +301,54 @@
 // and a different idea-generation approach (short reading-comprehension or
 // data-interpretation passages) likely yields faster, safer growth than continuing to
 // search for one-off puzzle variants.
+// RE-CHECK 2026-12-16 ~21:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,567 reviewed_approved rows across
+// the two university exam_tags (1,899 university-iq-preparation; 1,666
+// university-cognitive-skills; both include the two dual-tagged rows), matching the
+// prior run's note exactly (no other run touched the bank in between). Re-confirmed
+// this file, iq-prep.html and iq-prep-client.js are unchanged since the last check and
+// still line up with the deployed university-challenge function and public.exam_settings
+// (both unchanged, re-read live via the Supabase MCP tool this run). university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run; confirmed again via git log that this is a real, intentional
+// decision (not a rogue flip) and that university_challenge_sessions has 99 real rows
+// spanning Nov 17-Dec 15, consistent with genuine live usage since. No live network
+// request was made this run (no browser available; live E2E is reserved for Mohamed),
+// so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for fresh candidate ideas across
+// several classic archetypes not yet re-checked this week (handshake/combinatorics
+// with named people, argument-weakening critical-reasoning items, cube space-diagonal,
+// ladder-against-wall, pizza arc-length, cube-painting variants, Venn-diagram overlap,
+// flagpole-shadow similar-triangles, flower-pot and leather-belt divergent-use, map-scale
+// distance, odd-sock divergent-use, clock-hand-angle) -- all of these were confirmed
+// heavily saturated (dozens of near-identical rows each), reconfirming prior runs'
+// saturation finding yet again. Found several genuinely unused ideas instead and added
+// exactly 6 new individually re-derived questions, 3 per exam_tag, each dedup-checked
+// via ILIKE against the full bank before insertion (0 hits each): university-iq-
+// preparation/analytical (a fixed-room-order adjacency deduction puzzle: Atrium/
+// Belfry/Cellar/Dome), university-iq-preparation/critical (an argument-weakening item
+// about a city's bicycle-registration tripling turning out to be a tax-amnesty
+// artifact), university-iq-preparation/spatial (a swimming-pool-plus-walkway
+// outer-rectangle-area problem), university-cognitive-skills/visual (a "multiply by 2,
+// then subtract 3" recursive numeric sequence), university-cognitive-skills/creative
+// (a divergent-use item for a stack of old newspapers, repurposed as compost "brown"
+// material), and university-cognitive-skills/spatial (a trapezoid-area problem for a
+// park). Answer-index placement was biased toward the most underrepresented slots
+// (0 and 3) across both exams combined, per the correct_index distribution read before
+// inserting. New totals: 3,573 reviewed_approved rows (1,902 university-iq-preparation;
+// 1,669 university-cognitive-skills; both include the two dual-tagged rows), 35.7% of
+// the 10,000 target for the two university exams combined. Also re-confirmed (not new,
+// matches many prior runs' notes): question_bank's grand total across ALL exam_tags is
+// now 17,100 rows because it also serves several corporate-tier exams
+// (junior/manager/senior-manager/c-level cognitive-assessment and reasoning-score)
+// that are outside this project's two university exam_tags -- flagging again only
+// because Mohamed may still want to confirm which figure the 10,000 target was meant
+// to track. Recommendation carried forward unchanged: classic archetypes remain
+// exhausted across virtually every domain checked so far across this and many prior
+// runs; narrow, individually-verified items are still findable but at a slowing rate,
+// and a different idea-generation approach (short reading-comprehension or
+// data-interpretation passages) likely yields faster, safer growth than continuing to
+// search for one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
