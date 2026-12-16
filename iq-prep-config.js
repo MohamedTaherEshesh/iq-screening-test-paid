@@ -77,6 +77,28 @@
 // (junior/manager/senior-manager/c-level) in question_bank are a known, already-
 // explained expansion outside this project's two university exam_tags, not a defect of
 // this task's own work; this run did not touch those rows.
+// RE-CHECK 2026-12-16 ~10:25 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,887 and
+// university-cognitive-skills 1,655 reviewed_approved rows (8 and 7 domains, each in the
+// 234-239 range, well balanced), matching the trend in prior runs' notes. Re-confirmed
+// (not a new finding, matches several prior runs' notes above and in git log) that
+// nearly all of the 'logical' domain across both exams is saturated with the same
+// surface-swapped modus-tollens/syllogism template ("If X then Y. Not Y. What follows?"
+// with only the nouns changed) and 'spatial'/'visual' has heavy repetition of the
+// paper-fold-and-punch-hole template -- these pass exact-text and idea_fingerprint
+// dedup but are low pattern diversity. Did not add to 'logical' or spatial/visual
+// paper-folding this run to avoid compounding that; instead added 2 individually
+// re-derived questions to the two lowest-count domains found this run: 1
+// university-cognitive-skills/visual (an 8x6 room, 45-degree billiard-reflection,
+// bounces-to-corner problem, verified by explicit coordinate unfolding) and 1
+// university-iq-preparation/linguistic (CACOPHONY:EUPHONY::DISCORD:HARMONY antonym
+// analogy), both checked against the bank for near-duplicates first (none found). No
+// live network request made this run (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false pending his own live round-trip verification.
+// Recommendation carried forward: before scaling 'logical' or paper-folding-style
+// spatial/visual items further, a pattern-level (not just text-level) dedup pass on
+// those domains would be worth more than raw count growth there.
+//
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
