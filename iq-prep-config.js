@@ -156,6 +156,27 @@
 // room) or accepting a much slower per-run rate, rather than continuing to reach for
 // the same classic puzzle archetypes.
 //
+// RE-CHECK 2026-12-16 ~14:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,551 reviewed_approved rows across
+// the two university exam_tags (1,892 university-iq-preparation across 8 domains,
+// 236-237 each; 1,659 university-cognitive-skills across 7 domains, 236-239 each),
+// matching the trend from the prior run's note. Re-confirmed this file, iq-prep.html
+// and iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function per the notes above; university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run. No live network request was made this run (no browser
+// available; live E2E is reserved for Mohamed), so 'enabled' stays false here pending
+// his own round-trip verification. Added exactly 2 new individually re-derived
+// questions this run, both analytical domain (the tied-lowest domain in both exam
+// tags), introducing a modality not previously present anywhere in this bank: 3x3
+// attribute-grid deduction puzzles (a car-color/drink logic puzzle for
+// university-iq-preparation, a floor/pet logic puzzle for
+// university-cognitive-skills) -- searched the bank for grid/matrix-style logic
+// puzzles first via idea_fingerprint and prompt text; none found. Each puzzle was
+// hand-traced clue-by-clue to confirm a unique solution before insertion (see each
+// row's review_notes for the full derivation). Did not touch logical or
+// spatial/visual paper-folding domains this run, per the saturation finding carried
+// forward from prior runs.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
