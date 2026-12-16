@@ -208,6 +208,40 @@
 // likely needs a different idea-generation approach (e.g. short reading-comprehension
 // or data-interpretation passages) rather than continuing to reach for the same
 // classic puzzle archetypes, which this run's search again found exhausted.
+// RE-CHECK 2026-12-16 ~18:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,558 reviewed_approved rows across
+// the two university exam_tags (1,894 university-iq-preparation across 8 domains,
+// 236-237 each; 1,664 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase MCP
+// tool this run) and with public.exam_settings (still version 2 active for both
+// exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive Skills flag)
+// remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run. No
+// live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Also re-confirmed (not new, matches prior runs' notes): question_bank's grand total
+// across ALL exam_tags is now 17,088 rows because it also serves several corporate-tier
+// exams (junior/manager/senior-manager/c-level cognitive-assessment and
+// reasoning-score) that are outside this project's two university exam_tags -- flagged
+// again here only because the gap between that figure and the 10,000-row target noted
+// for this project is large enough that Mohamed may want to confirm which figure the
+// 10,000 target was meant to track (the two university exams combined, now at 3,559/
+// 10,000 after this run's addition, or the question_bank table as a whole, already well
+// past it). Searched the bank again before adding anything (sock-drawer/pigeonhole,
+// Monty Hall, birthday paradox, Josephus, ferry-crossing, oxymoron, spoonerism,
+// contronym/auto-antonym) via ILIKE against prompt_en and pattern -- all but the
+// sock-drawer pigeonhole problem were already present (oxymoron, spoonerism and
+// contronym each had at least one existing row; Josephus and ferry-crossing already had
+// rows too). Added exactly 1 new individually re-derived question this run
+// (university-iq-preparation/logical, one of the tied-lowest domains in that exam this
+// run): a classic pigeonhole-principle sock-drawer problem (4 colors, minimum draws to
+// guarantee a matching pair = 5), re-derived by hand and confirmed as a new idea family
+// for this bank via the dedup search above. Recommendation carried forward unchanged:
+// further fast count growth now likely needs a different idea-generation approach
+// (e.g. short reading-comprehension or data-interpretation passages) rather than
+// continuing to reach for the same classic puzzle archetypes, which are now exhausted
+// across every domain checked so far in this and prior runs.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
