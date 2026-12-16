@@ -119,6 +119,43 @@
 // number), both checked against the bank's idea_fingerprint and prompt text for
 // near-duplicates first -- none found.
 //
+// RE-CHECK 2026-12-16 ~13:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,891 and
+// university-cognitive-skills 1,661 reviewed_approved rows (8 and 7 domains respectively,
+// each 236-239, still well balanced). Re-confirmed this file, iq-prep.html and
+// iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function (version 33, re-read directly via the Supabase
+// MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all confirmed present in the live source, matching prior runs' notes -- the
+// LOCAL git copy of supabase/functions/university-challenge/index.ts on this branch is
+// stale relative to what is actually deployed, which is expected/known, not a new
+// problem, since deployment here goes straight to Supabase). exam_settings unchanged
+// since 2026-12-10 for both exam_tags (still version 1 and 2 both active=true; stale
+// version-1 active flag remains a minor cleanup item for Mohamed, not a blocker). No
+// live network request made this run (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// MAIN FINDING THIS RUN: before adding new questions, searched the bank broadly across
+// numerical/analytical/creative/visual for a long list of classic item ideas (ages,
+// clocks, mixtures/alloys, dice/probability, syllogisms/modus-tollens, RAT triples,
+// paper-folding, counterfeit-coin weighing, Monty Hall, knights-knaves, graph coloring,
+// digit-reversal ages, candle-and-tack problem, Bayes/base-rate, birthday pigeonhole,
+// rectangle/square counting, water-jug pouring, timezone flight arrival, fuel/recipe
+// scaling) -- every single one was already present, most with several variants. This
+// bank (3,552 approved rows across the two university exams, 35.5% of the 10,000
+// target) has reached a point where the common/classic cognitive-item archetypes are
+// essentially exhausted in every domain checked, not just logical/spatial as flagged
+// in earlier runs' notes. Added exactly 1 new question this run rather than force
+// near-duplicate content: university-iq-preparation/numerical, a data-table reading
+// item (three drivers' daily package counts, asking which has the largest single-day
+// range) -- a format/modality not previously used anywhere in this bank (checked via
+// text search for "table below"/"following table" before inserting) and verified by
+// direct computation, not mental arithmetic (A range 12, B range 11, C range 23,
+// unique answer). Recommendation for Mohamed: further fast count growth now likely
+// needs either a different idea-generation approach (e.g. short reading-comprehension
+// or data-interpretation passages, which this run's one addition suggests still has
+// room) or accepting a much slower per-run rate, rather than continuing to reach for
+// the same classic puzzle archetypes.
+//
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
