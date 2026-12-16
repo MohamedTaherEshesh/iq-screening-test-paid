@@ -242,6 +242,35 @@
 // (e.g. short reading-comprehension or data-interpretation passages) rather than
 // continuing to reach for the same classic puzzle archetypes, which are now exhausted
 // across every domain checked so far in this and prior runs.
+//
+// RE-CHECK 2026-12-16 ~19:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,565 reviewed_approved rows across
+// the two university exam_tags (1,899 university-iq-preparation across 8 domains,
+// 237-238 each; 1,666 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase MCP
+// tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all still present) and with public.exam_settings (still version 2 active for
+// both exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive Skills
+// flag) remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run.
+// No live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for bakery/cafe/umbrella/alarm/
+// door-sensor/printer-toner/vending-machine/ferry/drone constrained-creative and
+// conditional-reasoning scenarios -- all heavily saturated (hundreds of hits across
+// several of these alone), confirming prior runs' saturation finding again. Instead
+// added exactly 4 new individually re-derived questions in topic areas confirmed unused
+// by the same ILIKE method (0 hits each before insertion): university-iq-preparation/
+// linguistic (QUIXOTIC vocabulary synonym), university-iq-preparation/creative x2 (a
+// carpool-matching-board constrained creative-problem-solving item, scenario-checked
+// for "carpool"/"dog park" -- both unused; and a mason-jar divergent-use item, checked
+// against the bank's existing cardboard-tube/egg-carton/wine-cork/umbrella divergent-use
+// items via "mason jar" ILIKE -- unused), and university-cognitive-skills/linguistic
+// (SYCOPHANT vocabulary synonym). Recommendation carried forward
+// unchanged: the classic archetypes remain exhausted; narrow, individually-verified
+// vocabulary and constrained-scenario items like this run's are still findable but at a
+// slowing rate, consistent with prior runs' notes.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
