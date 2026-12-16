@@ -99,6 +99,26 @@
 // spatial/visual items further, a pattern-level (not just text-level) dedup pass on
 // those domains would be worth more than raw count growth there.
 //
+// RE-CHECK 2026-12-16 ~11:25 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,889 and
+// university-cognitive-skills 1,657 reviewed_approved rows (counting the two rows
+// tagged with both exam_tags once per exam), all domains still balanced (234-239 each).
+// Re-confirmed this file, iq-prep.html and iq-prep-client.js are unchanged since the
+// last check and still line up with the deployed university-challenge function
+// (version 33) per the notes above. Also re-confirmed university-config.js
+// (OMSAZE_ADVANCED70_CONFIG, the Cognitive Skills flag) is enabled:true, and per its
+// own header comment this was Mohamed's own live-verified decision from 2026-11-17 --
+// not something this run changed or needs to act on. No live network request was made
+// this run for the iq-prep path (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Added 2 new individually re-derived questions this run, chosen to avoid the
+// logical/modus-tollens and spatial-visual/paper-folding template saturation flagged
+// above: 1 university-iq-preparation/analytical (a 5-seat linear-adjacency deduction
+// puzzle, solved by enumerating the remaining seats) and 1 university-cognitive-skills/
+// spatial (a stacked-staircase cube-count problem, solved via the 6th triangular
+// number), both checked against the bank's idea_fingerprint and prompt text for
+// near-duplicates first -- none found.
+//
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
