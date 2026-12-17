@@ -785,7 +785,7 @@ function reportSummaryHtml(d: ReportMail): string {
     return `<div dir="rtl" lang="ar" style="font-family:Tahoma,Arial,sans-serif;color:#1D2939;max-width:560px;text-align:right">
   <p>مرحبا ${esc(d.name)}،</p>
   <p>شكرا لإتمامك اختبار التدريب من OMSAZE: <b>${esc(examName(d.examTag, 'ar'))}</b>. عدد إجاباتك الصحيحة: <b dir="ltr">${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>${d.certificateBytes ? 'تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.' : 'تجد مرفقا بهذه الرسالة تقرير التدريب الكامل في 15 صفحة. ولا تصدر شهادة إتمام لهذه المحاولة لأن درجتك أقل من حد النجاح.'}</p>
+  <p>تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.</p>
   <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. ليست اختبار ذكاء معتمدا ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
   <div dir="ltr">${sigs}</div>
   </div>`;
@@ -793,7 +793,7 @@ function reportSummaryHtml(d: ReportMail): string {
   return `<div style="font-family:Arial,sans-serif;color:#1D2939;max-width:560px">
   <p>Hi ${esc(d.name)},</p>
   <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Your saved draft-key agreement: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR)${d.certificateBytes ? ' and your completion certificate are both attached to this email as PDF files.' : ' is attached to this email as a PDF file. No completion certificate is attached: this attempt did not reach the pass mark.'}</p>
+  <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR) and your completion certificate are both attached to this email as PDF files.</p>
   <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated intelligence assessment, percentile, pass/fail decision, or accredited credential.</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
     <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
@@ -851,8 +851,8 @@ export async function deliverReportMail(d: ReportMail): Promise<void> {
   requireStaging();
   const recipient = normalizeEmail(d.email);
   const subject = d.lang === 'ar'
-    ? `OMSAZE — تقرير التدريب${d.certificateBytes ? ' وشهادة الإتمام' : ''} — ${examName(d.examTag, 'ar')}`
-    : `OMSAZE — Your ${examName(d.examTag, 'en')} report${d.certificateBytes ? ' and certificate' : ''}`;
+    ? `OMSAZE — تقرير التدريب وشهادة الإتمام — ${examName(d.examTag, 'ar')}`
+    : `OMSAZE — Your ${examName(d.examTag, 'en')} report and certificate`;
   const html = reportSummaryHtml(d);
   const reportBytes = await reportPdfBytes(d);
   const stamp = isoDateUtc();

@@ -8,7 +8,7 @@ import {paymentTestConfig, paymentReturnConfig, createPaymentTestIntention} from
 import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
-import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
+import {certificatePdfBytes} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
@@ -130,9 +130,6 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(correct) || correct < 0 || correct > total) return reply({error:'Score unavailable for certificate.'}, 500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
-      if (!certificateEligible(correct, total, await sessionPassMark(db, session))) {
-        return reply({error: lang === 'ar' ? 'درجتك أقل من حد النجاح المطلوب لشهادة الإتمام.' : 'Your score is below the pass mark for a completion certificate.', code: 'BELOW_PASS_MARK'}, 409);
-      }
       let bytes: Uint8Array;
       try {
         const verification = await certificateVerification(db, String(b.testId), session);
@@ -179,10 +176,9 @@ Deno.serve(async (req) => {
           }});
         } catch { return reply({error:'Could not generate report.'}, 500); }
       }
-      const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-      let certBytes: Uint8Array | null = null;
+      let certBytes: Uint8Array;
       try {
-        if (eligible) certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+        certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
           verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
