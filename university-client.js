@@ -20,6 +20,7 @@ let requestedSitting = route.searchParams.get('sitting');
 let paymentLink = route.searchParams.get('pay') === '1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const client=new EmailVerificationClient(cfg,{storage:sessionStorage});
+let payPoll=null;
 let session=null,index=0,clock=null,pending=false,flags=new Set(),language=initialLanguage(),view='home',showFlaggedOnly=false;
 // OMS-MND-261126-01: the chosen language used to be lost (select always reset to English, catalog choice ignored).
 function initialLanguage(){let l=null;try{l=new URLSearchParams(location.search).get('lang')}catch{}if(l!=='ar'&&l!=='en'){try{l=sessionStorage.getItem('omsaze70-lang')||localStorage.getItem('omsaze-lang')}catch{}}return l==='ar'?'ar':'en'}
@@ -39,8 +40,6 @@ async function showSignedInCandidateNumber(){
   if(target.isConnected&&client.verified){candidateNo=response.candidate_no;target.innerHTML=candidateNumber()}
  }catch{}
 }
-const DOMAINS_AR={numerical:'الاستدلال العددي',analytical:'الاستدلال التحليلي',visual:'الاستدلال البصري',spatial:'التخيل المكاني',logical:'الاستدلال المنطقي',linguistic:'الاستدلال اللغوي',creative:'حل المشكلات الإبداعي',critical:'التفكير الناقد'};
-const DN=d=>isAr()?(DOMAINS_AR[d]||DOMAINS[d]):DOMAINS[d];
 setLanguage(language);
 function examName() { return T(catalogEntry.en, catalogEntry.ar); }
 function examDescription() {
@@ -87,13 +86,11 @@ function renderExamIntro() {
     intro.append(notice);
     return;
   }
-  const {questions, minutes, domains, perDomain} = window.OMSAZE_EXAM_SETTINGS.summarize(examSettings, APP.lang);
+  const {questions, minutes} = window.OMSAZE_EXAM_SETTINGS.summarize(examSettings, APP.lang);
   intro.insertAdjacentHTML('beforeend', `<div class="metrics">
     <div class="metric"><b>${esc(questions)}</b><span>${T('Questions','الأسئلة')}</span></div>
     <div class="metric"><b>${esc(minutes)}</b><span>${T('Minutes','الدقائق')}</span></div>
-    <div class="metric"><b>${esc(domains)}</b><span>${T('Domains','المجالات')}</span></div>
-    <div class="metric"><b>${esc(perDomain)}</b><span>${T('Questions per domain','أسئلة لكل مجال')}</span></div>
-    </div><div class="domains">${examSettings.sections.map(section => `<span>${esc(DN(section) || section)}</span>`).join('')}</div>`);
+    </div>`);
 }
 loadingSettings.then(settings => { examSettings = settings; renderExamIntro(); })
   .catch(() => { settingsUnavailable = true; renderExamIntro(); });
@@ -141,7 +138,7 @@ async function verifyCode(){const code=document.getElementById('otp').value.trim
 function logout(){pauseSitting();client.clear();session=null;candidateNo=null;clockAnchor=null;lease=null;home()}
 async function refreshSession(){const r=await fetch(cfg.apiBase.replace('/functions/v1','')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'content-type':'application/json',apikey:cfg.publishableKey},body:JSON.stringify({refresh_token:client.state.session?.refresh_token||''}),signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok||!d.access_token)throw Error('refresh failed');client.state.session={access_token:d.access_token,refresh_token:d.refresh_token||client.state.session.refresh_token,expires_at:d.expires_at};client.persist()}
 async function api(body,retried=false){if(!configured())throw Error('The revised exam is not yet enabled.');const headers={'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+(client.state.session?.access_token||'')};if(client.state.proof)headers['x-omsaze-email-proof']=client.state.proof;const r=await fetch(cfg.apiBase+'/university-challenge',{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});let d;try{d=await r.json()}catch{throw Error('Test server unavailable. Try again without leaving this page.')}if(!r.ok){if(r.status===401&&!retried&&client.state.session?.refresh_token){try{await refreshSession();return api(body,true)}catch{}}if(r.status===401||r.status===403)client.clear();throw Object.assign(Error(d.error||'Unable to save your request.'),{status:r.status,code:d.code})}return d}
-async function payApi(body,retried=false){const headers={'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+(client.state.session?.access_token||'')};const r=await fetch(cfg.apiBase+'/exam-payment',{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});let d;try{d=await r.json()}catch{throw Error('Payment service unavailable. Try again.')}if(!r.ok){if(r.status===401&&!retried&&client.state.session?.refresh_token){try{await refreshSession();return payApi(body,true)}catch{}}throw Error(d.error||'Payment request failed.')}return d}
+async function payApi(body,retried=false){const headers={'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+(client.state.session?.access_token||'')};const r=await fetch(cfg.apiBase+'/exam-payment',{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});let d;try{d=await r.json()}catch{throw Error('Payment service unavailable. Try again.')}if(!r.ok){if(r.status===401&&!retried&&client.state.session?.refresh_token){try{await refreshSession();return payApi(body,true)}catch{}}throw Object.assign(Error(d.error||'Payment request failed.'),{code:d.code})}return d}
 function validateSession(s, expectedId) {
  const count=s.policy?.questionCount;
  if(s.examTag!==examTag || !uuid.test(s.testId) || (expectedId && s.testId!==expectedId) ||
@@ -233,7 +230,7 @@ function remaining(){
 }
 function timerText(){const r=remaining();return String(Math.floor(r/60)).padStart(2,'0')+':'+String(r%60).padStart(2,'0')}
 function questionNavList(){const ids=session.questions.map((q,n)=>n).filter(n=>!showFlaggedOnly||flags.has(n));const toggle=`<button id="toggleFlagged" class="ghost" style="width:100%;margin-bottom:10px" ${flags.size===0?'disabled':''}>${showFlaggedOnly?T('Show all questions','عرض كل الأسئلة'):T('Show marked only','عرض المعلّمة فقط')} (${flags.size})</button>`;const grid=ids.length?`<div class="reviewgrid side">${ids.map(n=>`<button data-go="${n}" class="${n===index?'current':''} ${flags.has(n)?'flagged':session.answers[n]===null?'unanswered':'answered'}" aria-label="Question ${n+1}, ${session.answers[n]===null?'unanswered':'answered'}${flags.has(n)?', marked':''}${n===index?', current':''}">${n+1}</button>`).join('')}</div>`:`<p class="note" style="margin:0">${T('No questions are marked for review yet.','لا توجد أسئلة عليها علامة للمراجعة بعد.')}</p>`;return `<div class="navlegend"><span><i class="dot dot-answered"></i>${T('Answered','مجابة')}</span><span><i class="dot dot-flagged"></i>${T('Marked','عليها علامة')}</span><span><i class="dot dot-unanswered"></i>${T('Unanswered','غير مجابة')}</span></div>${toggle}${grid}`}
-function renderQuestion(){view='question';applyDir();const q=session.questions[index];APP.innerHTML=`<div class="qhead"><div><span class="eyebrow">${esc(examName())}</span><p style="margin-bottom:0">${T('Question','السؤال')} ${index+1} ${T('of','من')} ${countQuestions()} · ${esc(DN(q.domain))}</p>${candidateNumber()}${sittingIdMarkup()}</div><div><small>${T('Total time remaining','الوقت المتبقي')}</small><div class="timer" id="timer">${timerText()}</div></div></div><div class="bar"><i style="width:${(index+1)/countQuestions()*100}%"></i></div><div class="examlayout"><section class="card examq"><div class="question" dir="${session.language==='ar'?'rtl':'ltr'}">${esc(q.prompt)}</div>${q.grid?`<table aria-label="Question visual stimulus" style="font-family:monospace;text-align:center;margin:20px 0">${q.grid.map(row=>`<tr>${row.map(cell=>`<td style="text-align:center;font-size:18px">${esc(cell)}</td>`).join('')}</tr>`).join('')}</table>`:''}<div id="options">${q.options.map((o,n)=>`<button class="option ${session.answers[index]===n?'selected':''}" data-choice="${n}" ${pending?'disabled':''}><span class="letter">${'ABCD'[n]}</span><span dir="auto">${esc(o)}</span></button>`).join('')}</div><p id="message" class="success" role="status">${session.answers[index]===null?T('Not answered yet.','لم تتم الإجابة بعد.'):T('Answer saved.','تم حفظ الإجابة.')}</p><div class="nav"><button class="ghost" data-go="${index-1}" ${index===0?'disabled':''}>${T('Previous','السابق')}</button><button class="ghost" id="flag">${flags.has(index)?T('Unmark','إلغاء العلامة'):T('Mark for review','علامة للمراجعة')}</button><button data-go="${index+1}" ${index===countQuestions()-1?'disabled':''}>${T('Next','التالي')}</button></div><div class="actions"><button id="finish">${T('Finish test','إنهاء الاختبار')}</button></div></section><aside class="card examnav"><h3 class="formsection" style="margin-top:0">${T('Questions','الأسئلة')} · ${session.answers.filter(a=>a!==null).length}/${countQuestions()} ${T('answered','مجابة')}</h3>${questionNavList()}</aside></div>${foot()}`;bind()}
+function renderQuestion(){view='question';applyDir();const q=session.questions[index];APP.innerHTML=`<div class="qhead"><div><span class="eyebrow">${esc(examName())}</span><p style="margin-bottom:0">${T('Question','السؤال')} ${index+1} ${T('of','من')} ${countQuestions()}</p>${candidateNumber()}${sittingIdMarkup()}</div><div><small>${T('Total time remaining','الوقت المتبقي')}</small><div class="timer" id="timer">${timerText()}</div></div></div><div class="bar"><i style="width:${(index+1)/countQuestions()*100}%"></i></div><div class="examlayout"><section class="card examq"><div class="question" dir="${session.language==='ar'?'rtl':'ltr'}">${esc(q.prompt)}</div>${q.grid?`<table aria-label="Question visual stimulus" style="font-family:monospace;text-align:center;margin:20px 0">${q.grid.map(row=>`<tr>${row.map(cell=>`<td style="text-align:center;font-size:18px">${esc(cell)}</td>`).join('')}</tr>`).join('')}</table>`:''}<div id="options">${q.options.map((o,n)=>`<button class="option ${session.answers[index]===n?'selected':''}" data-choice="${n}" ${pending?'disabled':''}><span class="letter">${'ABCD'[n]}</span><span dir="auto">${esc(o)}</span></button>`).join('')}</div><p id="message" class="success" role="status">${session.answers[index]===null?T('Not answered yet.','لم تتم الإجابة بعد.'):T('Answer saved.','تم حفظ الإجابة.')}</p><div class="nav"><button class="ghost" data-go="${index-1}" ${index===0?'disabled':''}>${T('Previous','السابق')}</button><button class="ghost" id="flag">${flags.has(index)?T('Unmark','إلغاء العلامة'):T('Mark for review','علامة للمراجعة')}</button><button data-go="${index+1}" ${index===countQuestions()-1?'disabled':''}>${T('Next','التالي')}</button></div><div class="actions"><button id="finish">${T('Finish test','إنهاء الاختبار')}</button></div></section><aside class="card examnav"><h3 class="formsection" style="margin-top:0">${T('Questions','الأسئلة')} · ${session.answers.filter(a=>a!==null).length}/${countQuestions()} ${T('answered','مجابة')}</h3>${questionNavList()}</aside></div>${foot()}`;bind()}
 function bind(){APP.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>choose(Number(b.dataset.choice)));APP.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(!pending){index=Number(b.dataset.go);renderQuestion();saveProgress()}});document.getElementById('flag')?.addEventListener('click',()=>{flags.has(index)?flags.delete(index):flags.add(index);if(flags.size===0)showFlaggedOnly=false;renderQuestion()});document.getElementById('toggleFlagged')?.addEventListener('click',()=>{showFlaggedOnly=!showFlaggedOnly;renderQuestion()});document.getElementById('review')?.addEventListener('click',review);document.getElementById('finish')?.addEventListener('click',()=>{if(pending)return;const fd=document.getElementById('finishDialog');fd.dir=isAr()?'rtl':'ltr';fd.querySelector('h2').textContent=T('Finish your test?','هل تريد إنهاء الاختبار؟');document.getElementById('confirmFinish').textContent=T('Submit saved answers','تسليم الإجابات المحفوظة');document.getElementById('cancelFinish').textContent=T('Keep working','متابعة الحل');document.getElementById('finishText').textContent=T(`${session.answers.filter(a=>a!==null).length} of 70 answers are saved. Unanswered questions count as incorrect. You cannot change answers after submission.`,`تم حفظ ${session.answers.filter(a=>a!==null).length} من 70 إجابة. الأسئلة غير المجابة تحسب خطأ، ولا يمكن تغيير الإجابات بعد التسليم.`);document.getElementById('finishDialog').showModal()})}
 async function choose(answer){
  if(pending||remaining()===0)return;
@@ -275,8 +272,6 @@ async function finish(reason='finish'){
  }catch(e){if(e.status===409){clearInterval(clock);clockAnchor=null;}showError(e.message)}
  finally{pending=false}
 }
-// Pay-to-reveal: the server sends the score only after payment is confirmed; fetch it then.
-async function fullResult(r,testId){if(r&&!r.locked&&r.correct!==undefined)return r;try{const d=await api({action:'result',testId});candidateNo=d.candidate_no??candidateNo;return d.result||r}catch{return r}}
 async function checkPaymentAndShow(r,testId){
  let payment=null;
  try{payment=(await payApi({action:'status',recovery:true,testId})).payment}
@@ -289,11 +284,11 @@ async function checkPaymentAndShow(r,testId){
   document.getElementById('payMsg').textContent=e.message;
   return;
  }
- if(payment&&payment.state==='paid'){resultView(await fullResult(r,testId),testId,payment);return}
+ if(payment&&payment.state==='paid'){resultView(testId,payment);return}
  lockedResultView(r,testId,payment);
 }
 function lockedResultView(r,testId,payment,loadPrice=true){view='result';applyDir();
- APP.innerHTML=isAr()?`<div class="eyebrow">اكتمل التدريب</div><h1>تم استلام اختبارك ✓</h1>${candidateNumber()}<p>أجبت عن <b>${esc(answeredLabel(r))}</b> سؤالا.${r.timedOut?' انتهى الوقت الكلي، وتحسب الإجابات المحفوظة قبل نهايته.':''}</p><div class="card lockedpreview"><h2>🔒 نتيجتك جاهزة</h2><p>أكمل الدفع لترى درجتك وملفك في مجالات ${Object.keys(DOMAINS).map(DN).join('، ')}. يصلك التقرير الكامل والشهادة بالبريد الإلكتروني مباشرة بعد الدفع.</p><div class="blurred" aria-hidden="true"><div class="metrics"><div class="metric"><b>?? / ${esc(shownTotal(r) ?? '—')}</b><span>إجابات صحيحة</span></div><div class="metric"><b>??%</b><span>الدقة</span></div><div class="metric"><b>PDF</b><span>الشهادة</span></div></div></div><p class="note">هذا دفع <b>تجريبي</b>: لا تنتقل أي أموال حقيقية أثناء الاختبار.</p><p id="payMsg" role="status"></p><button id="pay" disabled>جار تحميل السعر…</button></div><button id="newAttempt" class="ghost">ابدأ محاولة جديدة</button><button id="home" class="ghost">العودة إلى الصفحة الرئيسية</button>${foot()}`:`<div class="eyebrow">PRACTICE COMPLETE</div><h1>Your exam has been received ✓</h1>${candidateNumber()}<p>You answered <b>${esc(answeredLabel(r))}</b> questions.${r.timedOut?' The total time expired; answers saved before the deadline count.':''}</p><div class="card lockedpreview"><h2>🔒 Your result is ready</h2><p>Complete payment to see your score and your profile across ${Object.values(DOMAINS).join(', ')}. Your full report and certificate are emailed to you right after payment.</p><div class="blurred" aria-hidden="true"><div class="metrics"><div class="metric"><b>?? / ${esc(shownTotal(r) ?? '—')}</b><span>correct answers</span></div><div class="metric"><b>??%</b><span>accuracy</span></div><div class="metric"><b>PDF</b><span>certificate</span></div></div></div><p class="note">This is a <b>sandbox / test-mode</b> payment: no real money moves during testing.</p><p id="payMsg" role="status"></p><button id="pay" disabled>Loading price…</button></div><button id="newAttempt" class="ghost">Start a brand-new attempt</button><button id="home" class="ghost">Return to homepage</button>${foot()}`;
+ APP.innerHTML=`<h1>${T('Your exam has been submitted','تم تسليم اختبارك')}</h1>${candidateNumber()}<div class="card"><p>${T('Complete the sandbox payment to receive your report and certificate by email.','أكمل الدفع التجريبي لتصلك رسالة تحتوي على التقرير والشهادة.')}</p><p id="payAmountNote" class="note" hidden></p><p id="payMsg" role="status"></p><button id="pay" disabled>${T('Loading price…','جارٍ تحميل السعر…')}</button></div>${'<button id="newAttempt" class="ghost">'+T('Start a brand-new attempt','ابدأ محاولة جديدة')+'</button>'}<button id="home" class="ghost">${T('Return to homepage','العودة إلى الصفحة الرئيسية')}</button>${foot()}`;
 
  document.getElementById('newAttempt').onclick=startNewAttempt;
  document.getElementById('home').onclick=()=>{clearSittingLink();sessionStorage.removeItem(requestKey);sessionStorage.removeItem(sittingKey);localStorage.removeItem(sittingKey);home()};
@@ -310,7 +305,7 @@ async function showCheckout(testId,r,payment){
  if(!btn)return;
  try{
   if(payment?.state==='paid'){
-   resultView(await fullResult(r,testId),testId,payment);return;
+   resultView(testId,payment);return;
   }
   if(payment){
    const amount=egp(payment.amount_cents);
@@ -349,7 +344,7 @@ async function payNow(testId,r,price){
  btn.disabled=true;
  try{
   const d=await payApi({action:'create',recovery:true,testId,price});
-  if(d.state==='paid'){resultView(await fullResult(r,testId),testId,{state:'paid'});return}
+  if(d.state==='paid'){resultView(testId,{state:'paid'});return}
   const url=checkoutUrl(d.checkoutUrl);
   if(url&&d.currency==='EGP'&&d.amountCents===price.quote.amountCents){goToCheckout(testId,url);return}
   await showCheckout(testId,r,(await payApi({action:'status',recovery:true,testId})).payment);
@@ -358,9 +353,32 @@ async function payNow(testId,r,price){
   if(msg.isConnected)msg.textContent=e.message;
  }
 }
-function resultView(r,testId,payment){view='result';applyDir();const paid=payment?.state==='paid';const emailed=!!payment?.report_emailed_at;APP.innerHTML=`<div class="eyebrow">${T('PRACTICE COMPLETE','اكتمل التدريب')}</div><h1>${T('Your next step starts here.','خطوتك القادمة تبدأ من هنا.')}</h1>${candidateNumber()}<p>${T('Practice results · no diagnostic estimate.','نتائج التدريب · ليست تقديرًا تشخيصيًا.')}</p><div class="metrics"><div class="metric"><b dir="ltr">${esc(r.correct)} / ${esc(shownTotal(r) ?? '—')}</b><span>${T('correct answers','إجابات صحيحة')}</span></div><div class="metric"><b dir="ltr">${esc(r.percentCorrect)}%</b><span>${T('practice accuracy','دقة التدريب')}</span></div><div class="metric"><b>${esc(r.unanswered)}</b><span>${T('unanswered','غير مجابة')}</span></div></div>${paid?`<p class="success">${T('✓ Payment confirmed (sandbox). Full report unlocked.','✓ تم تأكيد الدفع التجريبي. التقرير الكامل متاح.')}</p>`:''}<div class="card"><h2>${T('Reasoning profile','ملف الاستدلال')}</h2><table><thead><tr><th>${T('Domain','المجال')}</th><th>${T('Correct','صحيحة')}</th></tr></thead><tbody>${Object.keys(DOMAINS).map(d=>`<tr><td>${DN(d)}</td><td>${esc(r.perDomain?.[d]?.correct??0)} / 10</td></tr>`).join('')}</tbody></table><p>${r.timedOut?T('The total time expired. Only answers saved before the deadline were scored.','انتهى الوقت الكلي. صححت فقط الإجابات المحفوظة قبل نهايته.'):T('Your saved answers were submitted.','تم تسليم إجاباتك المحفوظة.')}</p></div>${paid?`<button id="viewReport" class="ghost">${T('Download report','تنزيل التقرير')}</button><button id="viewCert" class="ghost">${T('View / print certificate','عرض / طباعة الشهادة')}</button><button id="emailReport" class="ghost">${emailed?T('Resend report & certificate by email','إعادة إرسال التقرير والشهادة بالبريد'):T('Email me my report & certificate','أرسل لي التقرير والشهادة بالبريد')}</button><p class="notifyRow"><label><input type="radio" id="notifyMissing" name="reportIssue"> ${T("Didn't receive your report &amp; certificate? Click to notify the team",'لم يصلك التقرير والشهادة؟ اضغط هنا لإبلاغ الفريق')}</label></p>`:''}<button id="newAttempt" class="ghost">${T('Start a brand-new attempt','ابدأ محاولة جديدة')}</button><button id="home">${T('Return to homepage','العودة إلى الصفحة الرئيسية')}</button><p id="message" role="status"></p>${foot()}`;document.getElementById('newAttempt').onclick=startNewAttempt;document.getElementById('home').onclick=()=>{clearSittingLink();sessionStorage.removeItem(requestKey);sessionStorage.removeItem(sittingKey);localStorage.removeItem(sittingKey);home()};document.getElementById('viewReport')?.addEventListener('click',()=>openDocument(testId,'report'));document.getElementById('viewCert')?.addEventListener('click',()=>openDocument(testId,'certificate'));document.getElementById('emailReport')?.addEventListener('click',async e=>{const btn=e.target;btn.disabled=true;const original=btn.textContent;btn.textContent=T('Sending…','جار الإرسال…');try{await payApi({action:'email',testId});const msg=document.getElementById('message');if(msg){msg.className='success';msg.textContent=T('Report and certificate sent to your email.','تم إرسال التقرير والشهادة إلى بريدك الإلكتروني.')}btn.textContent=T('Resend report & certificate by email','إعادة إرسال التقرير والشهادة بالبريد')}catch(err){showError(err.message);btn.textContent=original}finally{btn.disabled=false}});if(paid&&!emailed){const k='omsaze-auto-email-'+testId;let done=null;try{done=sessionStorage.getItem(k)}catch{}if(!done){try{sessionStorage.setItem(k,'1')}catch{}document.getElementById('emailReport')?.click()}}document.getElementById('notifyMissing')?.addEventListener('change',async e=>{const input=e.target;input.disabled=true;try{await payApi({action:'notify-missing',testId});const msg=document.getElementById('message');if(msg){msg.className='success';msg.textContent=T('The team has been notified and will follow up by email.','تم إبلاغ الفريق وسيتواصل معك بالبريد الإلكتروني.')}}catch(err){showError(err.message);input.checked=false}finally{input.disabled=false}})}
-async function openDocument(testId,action){try{const headers={'content-type':'application/json',apikey:cfg.publishableKey,authorization:'Bearer '+(client.state.session?.access_token||'')};const r=await fetch(cfg.apiBase+'/exam-payment',{method:'POST',headers,body:JSON.stringify({action,testId}),signal:AbortSignal.timeout(20000)});if(!r.ok){let d;try{d=await r.json()}catch{}throw Error(d?.error||T('The selected document is not available yet.','المستند المطلوب غير متاح الآن.'))}const pdf=await r.blob();const blob=new Blob([pdf],{type:'application/pdf'});window.open(URL.createObjectURL(blob),'_blank')}catch(e){showError(e.message)}}
-document.getElementById('cancelFinish').onclick=()=>document.getElementById('finishDialog').close();document.getElementById('confirmFinish').onclick=()=>finish();
+function resultView(testId,payment){
+ view='result';applyDir();clearInterval(payPoll);
+ APP.innerHTML=`<h1>${T('Your exam has been submitted','تم تسليم اختبارك')}</h1>${candidateNumber()}<div class="card"><p>${T('Your report and certificate arrive by email within 10 minutes.','يصلك التقرير والشهادة بالبريد الإلكتروني خلال 10 دقائق.')}</p><button id="emailReport" class="ghost" ${payment?.can_resend?'':'hidden'}>${T('Resend documents by email','إعادة إرسال المستندات بالبريد')}</button><p id="message" role="status"></p></div>${'<button id="newAttempt" class="ghost">'+T('Start a brand-new attempt','ابدأ محاولة جديدة')+'</button>'}<button id="home">${T('Return to homepage','العودة إلى الصفحة الرئيسية')}</button>${foot()}`;
+ const resend=document.getElementById('emailReport');
+ let checks=0;
+ if(resend.hidden)payPoll=setInterval(async()=>{
+  if(!resend.isConnected||++checks>40){clearInterval(payPoll);return}
+  try{
+   const status=(await payApi({action:'status',recovery:true,testId})).payment;
+   if(status?.can_resend){resend.hidden=false;clearInterval(payPoll)}
+  }catch{}
+ },15000);
+ resend.onclick=async()=>{
+  resend.disabled=true;
+  try{
+   await payApi({action:'resend',testId});
+   document.getElementById('message').textContent=T('Resend requested.','تم طلب إعادة الإرسال.');
+  }catch(e){
+   showError(e.code==='RESEND_UNAVAILABLE'?T('Resend is available once every 10 minutes after delivery.','يمكن إعادة الإرسال مرة كل 10 دقائق بعد التسليم.'):e.message);
+   resend.disabled=false;
+  }
+ };
+ document.getElementById('newAttempt')?.addEventListener('click',startNewAttempt);
+ document.getElementById('home').onclick=()=>{clearSittingLink();sessionStorage.removeItem(requestKey);sessionStorage.removeItem(sittingKey);localStorage.removeItem(sittingKey);home()};
+}
+
 async function boot(){
  if(DEMO_RETURN&&client.verified&&!requestedSitting){backToDemo();return}
  const id=requestedSitting||sessionStorage.getItem(sittingKey)||localStorage.getItem(sittingKey);
