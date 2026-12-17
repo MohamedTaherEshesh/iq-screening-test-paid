@@ -53,30 +53,6 @@ function arabicDate(iso: string): string {
   return `${Number(m[3])} ${AR_MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
 }
 
-// A completion certificate is never issued for a failing score (owner, 2026-12-04). The pass mark is the
-// exam's own passing_percent from the admin exam settings; when the owner has not set one,
-// CERT_PASS_PERCENT_DEFAULT applies.
-export const CERT_PASS_PERCENT_DEFAULT = 50;
-export function certificatePassMark(passingPercent?: number | null): number {
-  const p = Number(passingPercent);
-  return passingPercent != null && Number.isFinite(p) && p > 0 && p <= 100 ? p : CERT_PASS_PERCENT_DEFAULT;
-}
-export function certificateEligible(correct: number, total: number, passingPercent?: number | null): boolean {
-  if (!Number.isInteger(correct) || !Number.isInteger(total) || total < 1 || correct < 0 || correct > total) return false;
-  return (correct / total) * 100 >= certificatePassMark(passingPercent);
-}
-
-// The pass mark of the settings version this session was issued under (never a later version).
-export async function sessionPassMark(db: any, session: { exam_tag?: string | null; settings_version?: number | null } | null): Promise<number | null> {
-  if (!session?.exam_tag) return null;
-  try {
-    let q = db.from('exam_settings').select('passing_percent').eq('exam_tag', session.exam_tag);
-    q = session.settings_version ? q.eq('version', session.settings_version) : q.order('version', { ascending: false }).limit(1);
-    const { data } = await q.maybeSingle();
-    return data?.passing_percent == null ? null : Number(data.passing_percent);
-  } catch { return null; }
-}
-
 // The Arabic name is a later column (migration 202612070001). Read it on its own so a session row written
 // before that migration, or a database that has not applied it yet, still renders the certificate.
 export async function sessionArabicName(db: any, sessionId: string): Promise<string | null> {

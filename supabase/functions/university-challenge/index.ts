@@ -52,29 +52,19 @@ function cleanOptionalText(raw: unknown, maxLen: number): string | null {
   return trimmed.length ? trimmed : null;
 }
 
-// Pay-to-reveal (owner decision 2026-11-25): the score is never sent to the browser until the
-// exam's payment is confirmed as paid. Before that, only completion facts are returned.
-async function isPaid(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string): Promise<boolean> {
-  const { data, error } = await sb.from('exam_payments').select('state')
-    .eq('test_id', testId).eq('candidate_id', candidateId).maybeSingle();
-  return !error && data?.state === 'paid';
+function lockedResult(result: Record<string, unknown>, total: number) {
+  return {locked: true, answered: total - Number(result.unanswered ?? 0), total, timedOut: Boolean(result.timedOut)};
 }
-function lockedResult(result: Record<string, any>, total: number) {
-  const unanswered = Number(result?.unanswered ?? 0);
-  return {locked: true, answered: total - unanswered, total, unanswered, timedOut: !!result?.timedOut};
-}
-async function visibleResult(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string, result: Record<string, any> | null, total: number) {
-  if (!result) return null;
-  // Owner decision 2026-12-09: the score, accuracy and domain profile are shown the moment the
-  // sitting ends. The 10 USD sandbox payment still gates the certificate and the full report.
-  return {...result, total, locked: false};
+
+function visibleResult(result: Record<string, unknown> | null, total: number) {
+  return result ? {locked: false, submitted: true, total} : null;
 }
 
 class ArabicSittingNeedsRestart extends Error {}
 
 async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Record<string, any>, language: string) {
   let lookup = sb.from('question_bank')
-    .select('legacy_id, domain, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid')
+    .select('legacy_id, correct_index, options_en, options_ar, prompt_en, prompt_ar, visual_grid')
     .in('legacy_id', existing.item_codes);
   if (language === 'ar') lookup = lookup.eq('english_only', false);
   const { data: items, error: itemsErr } = await lookup;
@@ -94,7 +84,7 @@ async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Rec
     const prompt = language === 'ar' ? it?.prompt_ar : it?.prompt_en;
     const bankOptions = language === 'ar' ? it?.options_ar : it?.options_en;
     const options = shuffled ? shuffledOptions(bankOptions, optionOrder(existing.id, code, bankOptions?.length ?? 4)) : bankOptions;
-    return {itemCode: code, domain: it?.domain, difficulty: 4, prompt, options, grid: it?.visual_grid ?? undefined};
+    return {itemCode: code, difficulty: 4, prompt, options, grid: it?.visual_grid ?? undefined};
   });
 }
 
@@ -107,7 +97,7 @@ function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:
   if (task) runtime?.waitUntil(task);
 }
 
-async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string, recovery = false) {
+async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, recovery = false) {
   const language = row.language === 'ar' ? 'ar' : 'en';
   const questions = row.submitted && recovery ? [] : await buildQuestionsFor(db, row, language);
   if (!questions) return null;
@@ -117,7 +107,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     questions, answers:row.answers, language, expiresAt:row.expires_at,
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
     submitted:row.submitted === true,
-    result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length) : null,
+    result:row.submitted ? visibleResult(row.result,row.item_codes.length) : null,
   };
 }
 
@@ -240,7 +230,7 @@ Deno.serve(async (req) => {
       // This never bypasses payment: a new session still has its own report lock.
 
       if (existing) {
-        const snapshot = await sittingView(sb, existing, candidateId, b.recovery === true);
+        const snapshot = await sittingView(sb, existing, b.recovery === true);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
         if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language},email,'recovery');
         return reply(snapshot, 200);
@@ -370,7 +360,7 @@ Deno.serve(async (req) => {
         .single();
       if (insertErr?.code === '23505' && requestId) {
         const prior = await requestedSitting();
-        const snapshot = prior && await sittingView(sb, prior, candidateId, b.recovery === true);
+        const snapshot = prior && await sittingView(sb, prior, b.recovery === true);
         if (snapshot) return reply(snapshot, 200);
       }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
@@ -378,7 +368,6 @@ Deno.serve(async (req) => {
 
       const questions = allSelected.map((q) => ({
         itemCode: q.legacy_id,
-        domain: q.domain,
         difficulty: 4,
         prompt: language === 'ar' ? q.prompt_ar : q.prompt_en,
         options: shuffledOptions(language === 'ar' ? q.options_ar : q.options_en, orders[allSelected.indexOf(q)]),
@@ -406,7 +395,7 @@ Deno.serve(async (req) => {
       const {data:row,error} = await lookup.maybeSingle();
       if (error) return reply({error:'Unable to resume this sitting'}, 503);
       if (!row) return reply({error:'This sitting is unavailable for this account and exam.'}, 404);
-      const snapshot = await sittingView(sb,row,candidateId,b.recovery === true);
+      const snapshot = await sittingView(sb, row, b.recovery === true);
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
 
@@ -430,7 +419,7 @@ Deno.serve(async (req) => {
         const {data:row} = await sb.from('university_challenge_sessions').select('language')
           .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
         if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language},email,'payment');
-        return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total)},200);
+        return reply({status:data.status,candidate_no:data.candidate_no,total:data.total,result:visibleResult(data.result,data.total)},200);
       }
       if (data.status === 'submitted') return reply({error:'This sitting has already been submitted.'},409);
       return reply({...data,saved:action === 'answer' && data.status === 'ok'},200);
@@ -460,13 +449,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'result') {
-      // Re-read the result after payment. Returns the full score only once the payment is paid.
+      // Return submission metadata. Scores are read by the document delivery path.
       const testId = b.testId;
       if (typeof testId !== 'string') return reply({error:'Invalid result request'}, 400);
       const { data: sess, error: sessErr } = await sb.from('university_challenge_sessions')
         .select('id, submitted, result, item_codes, candidate_no').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess || !sess.submitted || !sess.result) return reply({error:'Result not found'}, 404);
-      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length)}, 200);
+      return reply({candidate_no: sess.candidate_no, result: visibleResult(sess.result, sess.item_codes.length)}, 200);
     }
 
     if (action === 'finish') {
@@ -476,7 +465,7 @@ Deno.serve(async (req) => {
         .select('*').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
       if (origin === 'https://staging.omsaze.com' || sess.remaining_ms !== null) return reply({error:'Reopen this sitting and submit from the exam runner.'},409);
-      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length)}, 200);
+      if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: visibleResult(sess.result, sess.item_codes.length)}, 200);
 
       const answers: (number|null)[] = Array.isArray(sess.answers) ? sess.answers : [];
       const answerKey: number[] = sess.answer_key;
@@ -497,7 +486,7 @@ Deno.serve(async (req) => {
       const { error: updErr } = await sb.from('university_challenge_sessions')
         .update({submitted:true, result, submitted_at: new Date().toISOString()}).eq('id', testId);
       if (updErr) return reply({error:'Unable to save result'}, 503);
-      return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, result, answerKey.length)}, 200);
+      return reply({candidate_no: sess.candidate_no, result: visibleResult(result, answerKey.length)}, 200);
     }
 
     return reply({error:'Unknown action'}, 400);
