@@ -1,3 +1,4 @@
+import { resendSend } from '../../_shared/resend-report.ts';
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { Buffer } from 'node:buffer';
 import { requireStaging } from './staging-db.ts';
@@ -832,24 +833,15 @@ async function gmailSend(subject: string, html: string, recipient: string, certB
   } finally { transport.close(); }
 }
 
-async function resendSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<string | null> {
-  const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('OMSAZE_VERIFICATION_FROM');
-  if (!key || !from) throw new Error('Report sender is not configured');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': 'omsaze-report-' + idempotencyKey },
-    body: JSON.stringify({
-      from, to: [recipient], subject, html, attachments: [
-        { filename: reportFilename, content: toBase64(reportBytes) },
-        ...(certBytes ? [{ filename: certFilename, content: toBase64(certBytes) }] : []),
-      ]
-    }),
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) return null;
-  const result = await response.json();
-  return typeof result.id === 'string' ? result.id : null;
+async function resendReportAttachments(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, idempotencyKey: string): Promise<string | null> {
+  const from = Deno.env.get('OMSAZE_VERIFICATION_FROM') ?? '';
+  return resendSend({
+    from, to: [recipient], subject, html, attachments: [
+      { filename: reportFilename, content: toBase64(reportBytes) },
+      ...(certBytes ? [{ filename: certFilename, content: toBase64(certBytes) }] : []),
+    ],
+  }, idempotencyKey);
 }
-
 export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array): Promise<string> {
   requireStaging();
   const recipient = normalizeEmail(d.email);
@@ -865,7 +857,7 @@ export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array):
   if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'gmail') {
     messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
   } else if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'resend') {
-    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    messageId = await resendReportAttachments(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
   } else {
     throw new Error('Report mail provider is not configured');
   }
