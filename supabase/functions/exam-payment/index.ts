@@ -9,9 +9,8 @@ import {currentSignedPrice, verifyPriceQuote} from './_shared/usd-egp-price.ts';
 import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
-import {reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
-import {deliverPaidReport, readPaidReport, ReportUnavailable} from '../_shared/report-delivery.ts';
+import {deliverPaidReport, readPaidReport, renderStagingReport, ReportUnavailable} from '../_shared/report-delivery.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -107,7 +106,7 @@ Deno.serve(async (req) => {
         return reply({id:reserved.id,state:reserved.state,error:'This payment attempt already exists. Check its status.'},409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/?sitting=' + encodeURIComponent(b.testId));
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         const checkout = {id:reserved.id,checkoutUrl:intention.url,mode:'sandbox',amountCents:reserved.amount_cents};
@@ -147,7 +146,7 @@ Deno.serve(async (req) => {
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       if (b.action === 'email') {
         try {
-          const result = await deliverPaidReport(db, payment.id, {force: true});
+          const result = await deliverPaidReport(db, payment.id, {force: true, renderReport: renderStagingReport});
           return reply({sent: result.sent, reason: result.sent ? undefined : result.reason}, 200);
         } catch (error) {
           if (error instanceof ReportUnavailable) return reply({error: error.message}, error.status);
@@ -156,7 +155,7 @@ Deno.serve(async (req) => {
       }
       try {
         const {report} = await readPaidReport(db, String(b.testId), candidateId, email);
-        const bytes = await reportPdfBytes(report);
+        const bytes = await renderStagingReport(report);
         return new Response(new Uint8Array(bytes), {status:200, headers:{
           'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
           'cache-control':'no-store','vary':'origin',...cors,

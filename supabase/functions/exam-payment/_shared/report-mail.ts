@@ -118,12 +118,22 @@ const MARGIN = 48;
 function wrapText(text: string, maxWidth: number, size: number, f: any): string[] {
   const words = text.split(' ');
   const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const test = line ? line + ' ' + word : word;
-    if (f.widthOfTextAtSize(test, size) > maxWidth && line) { lines.push(line); line = word; } else line = test;
+  for (let start = 0; start < words.length;) {
+    let low = start + 1;
+    let high = Math.min(start + 2, words.length);
+    while (high < words.length && f.widthOfTextAtSize(words.slice(start, high).join(' '), size) <= maxWidth) {
+      low = high;
+      high = Math.min(start + 2 * (high - start), words.length);
+    }
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      const candidate = words.slice(start, middle).join(' ');
+      if (f.widthOfTextAtSize(candidate, size) <= maxWidth) low = middle;
+      else high = middle - 1;
+    }
+    lines.push(words.slice(start, low).join(' '));
+    start = low;
   }
-  if (line) lines.push(line);
   return lines;
 }
 function drawParagraph(page: any, text: string, x: number, y: number, maxWidth: number, size: number, f: any, color: any, leading: number): number {
@@ -863,9 +873,9 @@ export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array):
   const certFilename = `OMSAZE-${safe}-${stamp}-Certificate.pdf`;
   let messageId: string | null;
   if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'gmail') {
-    messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, d.runId + '-' + Date.now());
   } else if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'resend') {
-    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, recipient + '-' + Date.now());
+    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, d.runId + '-' + Date.now());
   } else {
     throw new Error('Report mail provider is not configured');
   }

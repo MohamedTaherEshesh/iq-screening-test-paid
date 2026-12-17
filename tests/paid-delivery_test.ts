@@ -36,6 +36,13 @@ Deno.test('paid callback sends once; provider failure releases the claim; 20% ce
       if (envelope.to.includes(candidate.email)) mail.push(envelope);
       return reply({id: 'synthetic-provider-message'});
     }
+    if (url.pathname === '/functions/v1/exam-report-render') {
+      assert.equal(req.headers.get('authorization'), 'Bearer fixture');
+      const port = (servers[2].addr as Deno.NetAddr).port;
+      return realFetch('http://127.0.0.1:' + port, {
+        method:'POST', headers:req.headers, body:await req.text(),
+      });
+    }
     if (url.pathname.startsWith('/auth/v1/')) return reply(candidate);
     const table = url.pathname.split('/').at(-1);
     if (table === 'record_exam_payment_event') {
@@ -69,6 +76,11 @@ Deno.test('paid callback sends once; provider failure releases the claim; 20% ce
   try {
     await import('../supabase/functions/exam-payment-webhook/index.ts');
     await import('../supabase/functions/exam-payment/index.ts');
+    await import('../supabase/functions/exam-report-render/index.ts');
+    const rendererPort = (servers[2].addr as Deno.NetAddr).port;
+    const unauthorized = await realFetch('http://127.0.0.1:' + rendererPort, {method:'POST',body:'{}'});
+    assert.equal(unauthorized.status,401);
+    await unauthorized.text();
     const obj = {id: 321, order: {id: 654}, amount_cents: 54258, currency: 'EGP', is_live: false, integration_id:123,
       pending:false, success:true, error_occured:false, is_refunded:false, is_voided:false};
     const enc = new TextEncoder();

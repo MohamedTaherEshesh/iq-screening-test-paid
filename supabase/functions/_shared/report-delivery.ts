@@ -2,7 +2,7 @@ import { deliverReportMail, computeDomainStats, reportPdfBytes, type ReportMail 
 import { certificateVerification } from '../exam-payment/_shared/certificate-verify.ts';
 import { certificatePdfBytes } from '../exam-payment/_shared/certificate.ts';
 import { notifyOwner } from '../exam-payment/_shared/owner-notify.ts';
-import { stagingDb } from '../exam-payment/_shared/staging-db.ts';
+import { requireStaging, stagingDb } from '../exam-payment/_shared/staging-db.ts';
 
 type Db = ReturnType<typeof stagingDb>;
 type SendResult = { sent: true; messageId: string } | { sent: false; reason: 'already_sent_or_not_paid' };
@@ -37,7 +37,7 @@ export async function readPaidReport(db: Db, testId: string, candidateId: string
   return {report, session, verification};
 }
 
-export async function deliverPaidReport(db: Db, paymentId: string, {force = false} = {}): Promise<SendResult> {
+export async function deliverPaidReport(db: Db, paymentId: string, {force = false, renderReport = reportPdfBytes} = {}): Promise<SendResult> {
   const noDelivery = {sent: false, reason: 'already_sent_or_not_paid'} as const;
   const {data: payment, error: lookupError} = await db.from('exam_payments')
     .select('test_id,candidate_id,report_emailed_at').eq('id', paymentId).eq('state', 'paid').maybeSingle();
@@ -58,7 +58,7 @@ export async function deliverPaidReport(db: Db, paymentId: string, {force = fals
     });
     // Render before acquiring the mail claim. An edge-runtime CPU termination during
     // rendering must not leave an unsent payment permanently marked as emailed.
-    const reportBytes = await reportPdfBytes(report);
+    const reportBytes = await renderReport(report);
     if (!isResend) {
       const now = new Date().toISOString();
       const {data: claimed, error: claimError} = await db.from('exam_payments')
@@ -89,4 +89,25 @@ export async function deliverPaidReport(db: Db, paymentId: string, {force = fals
     } catch { /* Owner notification is best effort. */ }
     throw error;
   }
+}
+
+// The webhook keeps its own CPU budget for payment and mail. A separate worker
+// shapes and draws the report while the callback awaits the PDF over HTTPS.
+export async function renderStagingReport(report: ReportMail): Promise<Uint8Array> {
+  requireStaging();
+  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!secret) throw new Error('Report renderer authentication is unavailable');
+  const origin = Deno.env.get('SUPABASE_URL')!.replace(/\/$/, '');
+  const response = await fetch(origin + '/functions/v1/exam-report-render', {
+    method: 'POST',
+    headers: {'content-type': 'application/json', authorization: 'Bearer ' + secret},
+    body: JSON.stringify(report),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok || response.headers.get('content-type') !== 'application/pdf') {
+    throw new Error('Private report renderer failed: HTTP ' + response.status);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Invalid report PDF');
+  return bytes;
 }
