@@ -11,7 +11,8 @@ import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
 import {reportPdfBytes} from './_shared/report-mail.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
-import {deliverPaidReport, readPaidReport, ReportUnavailable} from '../_shared/report-delivery.ts';
+import {readPaidReport, ReportUnavailable} from '../_shared/report-delivery.ts';
+import {callDeliveryWorker, deliverablesBucket} from '../_shared/exam-deliverables.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -122,6 +123,8 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
+      const stored = await deliveryDownload(db, b.testId, 'certificate', cors);
+      if (stored) return stored;
       const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes,settings_version,candidate_name_ar,candidate_no').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
@@ -143,17 +146,21 @@ Deno.serve(async (req) => {
 
     if (b.action === 'email' || b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      const { data: payment } = await db.from('exam_payments').select('id,state,report_emailed_at').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       if (b.action === 'email') {
+        if (payment.report_emailed_at) return reply({sent: true, alreadySent: true}, 200);
         try {
-          const result = await deliverPaidReport(db, payment.id, {force: true});
-          return reply({sent: result.sent, reason: result.sent ? undefined : result.reason}, 200);
-        } catch (error) {
-          if (error instanceof ReportUnavailable) return reply({error: error.message}, error.status);
+          const response = await callDeliveryWorker('exam-deliver', b.testId, 20000);
+          if (!response.ok) return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
+          const delivery = await response.json();
+          return reply({sent: delivery.sent === true, processing: delivery.sent !== true}, 200);
+        } catch {
           return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
         }
       }
+      const stored = await deliveryDownload(db, b.testId, 'report', cors);
+      if (stored) return stored;
       try {
         const {report} = await readPaidReport(db, String(b.testId), candidateId, email);
         const bytes = await reportPdfBytes(report);
@@ -190,3 +197,18 @@ Deno.serve(async (req) => {
     return reply({error:'Payment service unavailable'}, 503);
   }
 });
+
+async function deliveryDownload(db: ReturnType<typeof stagingDb>, sittingId: string, kind: 'report' | 'certificate', cors: HeadersInit) {
+  const row = await db.from('exam_deliverables').select('report_path,certificate_path')
+    .eq('sitting_id', sittingId).maybeSingle();
+  const path = kind === 'report' ? row.data?.report_path : row.data?.certificate_path;
+  if (!row.error && !row.data) return null; // Preserve downloads for older paid sittings.
+  const file = path ? await db.storage.from(deliverablesBucket).download(path) : null;
+  if (!file?.data || file.error) {
+    return Response.json({error: 'Your documents are being prepared.'}, {status: 503, headers: {'cache-control': 'no-store', ...cors}});
+  }
+  return new Response(file.data, {status: 200, headers: {
+    'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="mindproof-' + kind + '.pdf"',
+    'cache-control': 'no-store', 'vary': 'origin', ...cors,
+  }});
+}

@@ -38,6 +38,11 @@ export async function readPaidReport(db: Db, testId: string, candidateId: string
 }
 
 export async function deliverPaidReport(db: Db, paymentId: string, {force = false} = {}): Promise<SendResult> {
+  // The historical one-off script may run against the old schema only.
+  const outbox = await db.from('exam_deliverables').select('id').limit(0);
+  if (!outbox.error || !['PGRST205', '42P01'].includes(outbox.error.code)) {
+    throw new Error('Use the staged document delivery pipeline');
+  }
   const noDelivery = {sent: false, reason: 'already_sent_or_not_paid'} as const;
   const {data: payment, error: lookupError} = await db.from('exam_payments')
     .select('test_id,candidate_id,report_emailed_at').eq('id', paymentId).eq('state', 'paid').maybeSingle();

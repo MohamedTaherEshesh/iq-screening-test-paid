@@ -4,7 +4,7 @@
 // network fetch. The Helvetica and fallback-logo path below is only a last resort if decoding fails.
 import './proto-shim.ts'; // must load before fontkit (OMS-DEV-045)
 import fontkit from 'npm:@pdf-lib/fontkit@1.1.1';
-import { StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
+import { StandardFonts, rgb, type PDFDocument } from 'npm:pdf-lib@1.17.1';
 import { OMSAZE_LOGO_PNG_BASE64 } from './brand.ts';
 import * as A from './brand-assets.ts';
 import { SIG_AR_CERT_B64, SIG_EN_CERT_B64 } from './signature-cropped.ts';
@@ -31,8 +31,28 @@ function bytesOf(b64: string): Uint8Array | null {
   } catch { return null; }
 }
 
+// A font is created per PDF. Fontkit would otherwise shape the same line for
+// measuring, alignment and drawing. Keep the glyph run on this font only.
+const cachedFontkit: Parameters<PDFDocument["registerFontkit"]>[0] = {
+  create(bytes) {
+    const font = fontkit.create(bytes);
+    const layout = font.layout.bind(font);
+    const runs = new Map<string, ReturnType<typeof layout>>();
+    font.layout = (text, features) => {
+      if (features) return layout(text, features);
+      let run = runs.get(text);
+      if (!run) {
+        run = layout(text);
+        runs.set(text, run);
+      }
+      return run;
+    };
+    return font;
+  },
+};
+
 export async function loadBrand(pdf: any, signature: 'report-ar'|'report-en'|'certificate-ar'|'certificate-en') {
-  pdf.registerFontkit(fontkit);
+  pdf.registerFontkit(cachedFontkit);
   const reg = bytesOf(A.FONT_SOURCE_REGULAR_B64);
   const semi = bytesOf(A.FONT_SOURCE_SEMIBOLD_B64);
   const disp = bytesOf(A.FONT_MANROPE_BOLD_B64);
