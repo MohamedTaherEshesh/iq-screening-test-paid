@@ -349,6 +349,47 @@
 // and a different idea-generation approach (short reading-comprehension or
 // data-interpretation passages) likely yields faster, safer growth than continuing to
 // search for one-off puzzle variants.
+// RE-CHECK 2026-12-17 ~01:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,580 reviewed_approved rows across
+// the two university exam_tags (1,905 university-iq-preparation across 8 domains,
+// 237-239 each; 1,673 university-cognitive-skills across 7 domains, 238-240 each; both
+// counts include the two dual-tagged rows), matching the trend from the prior run's
+// note. Re-confirmed this file, iq-prep.html and iq-prep-client.js are unchanged since
+// the last check and still line up with the deployed university-challenge function
+// (re-read live via the Supabase MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy
+// branch and 'critical' domain handling all still present) and with public.exam_settings
+// (unchanged since 2026-12-10). university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched.
+// No live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank broadly again across several fresh
+// candidate ideas (perfidious, compound/simple interest, XOR/NAND/XNOR gates,
+// perspicacious, harmonic mean/average speed, correlation-causation, two-dice and
+// card-draw probability, taciturn/garrulous/obdurate) -- every one of these was already
+// present, several many times over, reconfirming prior runs' saturation finding yet
+// again. Found 3 genuinely unused ideas instead (0 ILIKE hits each before insertion)
+// and added exactly 3 new individually re-derived questions: university-iq-preparation/
+// linguistic (PUSILLANIMOUS vocabulary synonym -> "Cowardly"), university-cognitive-
+// skills/linguistic (RECALCITRANT vocabulary synonym -> "Obstinate"), and
+// university-cognitive-skills/logical (an original Simpson's-paradox data-interpretation
+// item: two call centers each resolve a higher share of both simple and complex tickets
+// than the other, yet one has a far higher overall rate, because of how differently the
+// two ticket types are weighted between them -- verified by hand-computing all four
+// subgroup rates and the two combined rates before insertion: 9/10=90.0% vs 70/80=87.5%,
+// 20/90=22.2% vs 1/5=20.0%, combined 29/100=29.0% vs 71/85=83.5%). All three placed at
+// correct_index 3, the most underrepresented answer slot in the bank at the time of
+// insertion. New totals: 3,583 reviewed_approved rows (1,906 university-iq-preparation;
+// 1,675 university-cognitive-skills), 35.8% of the 10,000-row target for the two
+// university exams combined (question_bank's grand total across ALL exam_tags, which
+// also serves several corporate-tier exams outside this project's scope, is far higher
+// still -- flagged in many prior runs' notes; Mohamed may want to confirm which figure
+// the 10,000 target was meant to track). Recommendation carried forward unchanged:
+// classic archetypes remain exhausted across virtually every domain checked across this
+// and many prior runs; narrow, individually-verified vocabulary items and novel
+// reasoning modalities (like this run's Simpson's-paradox item) are still findable but
+// at a slowing rate, and a different idea-generation approach (short
+// reading-comprehension or data-interpretation passages) likely yields faster, safer
+// growth than continuing to search for one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
