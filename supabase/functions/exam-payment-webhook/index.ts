@@ -2,7 +2,7 @@ import {requireStaging,stagingDb} from './_shared/staging-db.ts';
 import {paymentTestConfig,paymentTestOutcome} from './_shared/payment-test-contract.ts';
 import {verifyPaymobSandboxHmac} from './_shared/paymob-sandbox-webhook.ts';
 import {certificateVerification} from './_shared/certificate-verify.ts';
-import {certificatePdfBytes, certificateEligible, sessionPassMark} from './_shared/certificate.ts';
+import {certificatePdfBytes} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats} from './_shared/report-mail.ts';
 
 async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: number) {
@@ -34,11 +34,8 @@ async function sendReportIfNewlyPaid(db: ReturnType<typeof stagingDb>, orderId: 
     const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
 
     const verification = await certificateVerification(db, String(payment.test_id), session);
-    const eligible = certificateEligible(correct, total, await sessionPassMark(db, session));
-    const certBytes = eligible
-      ? await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
-          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string})
-      : null;
+    const certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+          verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
     await deliverReportMail({
       email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
       submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),

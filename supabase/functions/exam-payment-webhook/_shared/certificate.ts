@@ -1,3 +1,4 @@
+import { omsazeSealBytes } from "../../_shared/omsaze-seal.ts";
 // OMSAZE development candidate: print-ready completion record, not a validated IQ credential.
 // A4 landscape, OMSAZE identity: Next Rise logo, navy and gold, Manrope + Source Sans 3,
 // with the owner's signatures (Arabic and English). Layout follows the owner's design of 2026-12-07:
@@ -16,18 +17,6 @@ import { examName } from './exam-names.ts';
 // can be shared without reading as a real record.
 export type CertData = { name: string; candidateNo?: string | null; nameAr?: string; date: string; correct: number; total: number; pctl: number; iq: number; lang?: 'en' | 'ar'; verifyCode?: string; verifyUrl?: string; examTag?: string | null; sample?: boolean };
 
-// Arabic certificate copy. The exam is named in Arabic and the Latin exam code (MRS) is left out of the
-// sentence, because the owner's rule is that an Arabic certificate carries no Latin words; the code
-// still travels in the verification ID under the QR.
-const CERT_EXAM_AR: Record<string, string> = {
-  'university-iq-preparation': 'مؤشر الاستدلال للجامعات',
-  'university-cognitive-skills': 'التقييم المعرفي للجامعات',
-};
-// The line under the title, as in the owner's design: the assessment and its level.
-const CERT_SUBTITLE: Record<string, { en: string; ar: string }> = {
-  'university-iq-preparation': { en: 'MindProof Reasoning Score · University level', ar: 'تقييم مؤشر الاستدلال · المستوى الجامعي' },
-  'university-cognitive-skills': { en: 'Cognitive Assessment · University level', ar: 'التقييم المعرفي · المستوى الجامعي' },
-};
 const AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
 // The candidate typed the name in lower case and it printed that way, which reads as a system field
@@ -51,30 +40,6 @@ function arabicDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
   return `${Number(m[3])} ${AR_MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
-}
-
-// A completion certificate is never issued for a failing score (owner, 2026-12-04). The pass mark is the
-// exam's own passing_percent from the admin exam settings; when the owner has not set one,
-// CERT_PASS_PERCENT_DEFAULT applies.
-export const CERT_PASS_PERCENT_DEFAULT = 50;
-export function certificatePassMark(passingPercent?: number | null): number {
-  const p = Number(passingPercent);
-  return passingPercent != null && Number.isFinite(p) && p > 0 && p <= 100 ? p : CERT_PASS_PERCENT_DEFAULT;
-}
-export function certificateEligible(correct: number, total: number, passingPercent?: number | null): boolean {
-  if (!Number.isInteger(correct) || !Number.isInteger(total) || total < 1 || correct < 0 || correct > total) return false;
-  return (correct / total) * 100 >= certificatePassMark(passingPercent);
-}
-
-// The pass mark of the settings version this session was issued under (never a later version).
-export async function sessionPassMark(db: any, session: { exam_tag?: string | null; settings_version?: number | null } | null): Promise<number | null> {
-  if (!session?.exam_tag) return null;
-  try {
-    let q = db.from('exam_settings').select('passing_percent').eq('exam_tag', session.exam_tag);
-    q = session.settings_version ? q.eq('version', session.settings_version) : q.order('version', { ascending: false }).limit(1);
-    const { data } = await q.maybeSingle();
-    return data?.passing_percent == null ? null : Number(data.passing_percent);
-  } catch { return null; }
 }
 
 // The Arabic name is a later column (migration 202612070001). Read it on its own so a session row written
@@ -122,6 +87,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   const t = (en: string, arText: string) => (ar ? arText : en);
 
   const pdf = await PDFDocument.create();
+  const seal = await pdf.embedPng(omsazeSealBytes());
   pdf.setTitle(t(`Certificate of Completion - ${shownName}`, `شهادة إتمام - ${shownName}`));
   pdf.setAuthor('OMSAZE Consulting');
   const brand = await loadBrand(pdf);
@@ -178,6 +144,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   // Verification QR (OMS-MND-261126-04). Drawn on the raw page, never mirrored, so it always scans.
   // Bottom corner opposite the signature: bottom left on an Arabic page, bottom right in English.
+  rawPage.drawImage(seal, { x: (W2 - 86) / 2, y: 60, width: 86, height: 86 });
   const qsize = 78;
   const qx = ar ? inset + 34 : W2 - inset - 34 - qsize;
   const qy = 96;
@@ -204,8 +171,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   // Title and the assessment line
   centerText(t('Certificate of Completion', 'شهادة إتمام'), 468, 34, B.displayX, OMS.NAVY);
-  const sub = CERT_SUBTITLE[d.examTag ?? ''] ?? { en: examName(d.examTag, 'en'), ar: 'التقييم المعرفي · المستوى الجامعي' };
-  centerText(ar ? sub.ar : sub.en, 440, 12.5, B.font, OMS.MUTED);
+  centerText(examName(d.examTag, ar ? 'ar' : 'en'), 440, 12.5, B.font, OMS.MUTED);
 
   // Company line, name, rule
   centerText(t('OMSAZE certifies that', 'تشهد OMSAZE للتقنية الرقمية بأن'), 400, 13, B.font, OMS.INK);
@@ -215,7 +181,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   page.drawLine({ start: { x: (W2 - ruleW) / 2, y: 344 }, end: { x: (W2 + ruleW) / 2, y: 344 }, thickness: 1, color: OMS.GOLD });
 
   // The three sentence lines, one idea per line as in the owner's design.
-  centerText(t(`has completed ${examName(d.examTag, 'en')}`, `قد أتم تقييم ${(d.examTag && CERT_EXAM_AR[d.examTag]) || 'التقييم المعرفي'}`), 306, 13, B.font, OMS.INK);
+  centerText(t(`has completed ${examName(d.examTag, 'en')}`, `قد أتم تقييم ${examName(d.examTag, 'ar')}`), 306, 13, B.font, OMS.INK);
   centerText(t(`on ${date}`, `بتاريخ ${arabicDate(date)}`), 284, 13, B.font, OMS.INK);
   centerText(t(`answering ${C} of ${N} questions correctly`, `بإجابة صحيحة على ${arabicQuestions(C)} من أصل ${arabicQuestions(N)}`), 262, 13, B.font, OMS.INK);
 
