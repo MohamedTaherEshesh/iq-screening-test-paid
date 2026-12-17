@@ -1,0 +1,428 @@
+// Public, isolated STAGING configuration (omsaze-staging / cbklbucvidcutshhmwjy). No production credentials.
+// Shares the same proven exam engine (university-client.js) as University Cognitive
+// Skills, pointed at the separate 'university-iq-preparation' question bank via examTag.
+//
+// Disabled 2026-12-10 by the automated hourly QA run: the shared university-challenge
+// edge function at that time had a single hardcoded policy (DOMAINS = the 7
+// cognitive-skills domains, PER_DOMAIN = 10, questionCount = 70) that was NOT aware
+// of examTag, which would have silently dropped the 'critical' domain for
+// university-iq-preparation and served 70 questions instead of the intended structure.
+//
+// UPDATE 2026-12-15 (hourly QA run, data/code-level check only, no live request made):
+// the live deployed university-challenge function (version 33 as read via the Supabase
+// MCP tool) has moved far ahead of this git branch and now supports a settingsPolicy
+// path: when the request flags settingsPolicy=true, it calls the exam_settings_current
+// RPC and validates cfg.domains against [...DOMAINS, 'critical'], so 'critical' IS
+// accepted there (not silently dropped), and question_count/duration_seconds come from
+// the public.exam_settings table instead of the hardcoded constants. Querying
+// public.exam_settings directly shows an ACTIVE row for university-iq-preparation
+// (version 2, question_count=80, duration_seconds=4200 [70 min], domains includes 'critical',
+// changed_by 'owner (WhatsApp 2026-12-10 20:20 +03)') -- i.e. Mohamed appears to have
+// already configured the correct per-exam policy server-side, separately from this
+// front-end flag and from this git branch. This front-end code (iq-prep.html /
+// iq-prep-client.js) has NOT been confirmed to send settingsPolicy=true or to otherwise
+// match the deployed contract, and no live request was made this run (no browser
+// available, and live E2E is reserved for Mohamed per standing instructions) -- so this
+// is a code/data-level finding only, not a verified working round trip.
+// FOLLOW-UP (same run): checked iq-prep-client.js directly -- its 'start' request
+// already sends examTag:'university-iq-preparation' AND settingsPolicy:true, matching
+// the deployed contract above, and the deployed settingsOrigin check accepts any known
+// staging/site origin (not just a hardcoded one), so staging.omsaze.com should qualify.
+// So at the code level, front end and backend now appear to line up for this exam.
+// Still do not flip 'enabled' to true based on this note alone: none of this was
+// exercised with an actual network request this run (no browser available, and live
+// E2E is reserved for Mohamed per standing instructions), so there could still be a
+// mismatch this static read cannot catch (e.g. CORS, an auth/email-verification gate,
+// a response-shape assumption in iq-prep-client.js). Mohamed verifying one live round
+// trip himself is the one remaining step before this can be enabled, the same
+// discipline used for university-challenge's own flag.
+//
+// RE-CHECK 2026-12-15 16:xx UTC (later hourly run, data/code-level only): re-read the
+// live university-challenge source (version 33) directly. Confirms the settingsPolicy
+// branch validates cfg.domains against [...DOMAINS,'critical'] exactly as described
+// above, and 'university-iq-preparation' is in its KNOWN_EXAM_TAGS list (the function
+// also now serves several corporate-tier exam tags unrelated to this project's scope --
+// junior/manager/senior-manager/c-level -- which is why question_bank now holds many
+// more rows than just the two university exams; not a data anomaly). Corrected a
+// transcription error from the previous run's note above: exam_settings' active
+// (version 2) row for university-iq-preparation has duration_seconds=4200 (70 minutes),
+// not 6300 -- this already matches the 4200s/70min comment in iq-prep-client.js itself.
+// Still no live network request made this run (same standing constraint). No code
+// changed; this is a documentation correction only.
+//
+// RE-CHECK 2026-12-16 ~01:30 UTC (hourly QA run, data/code-level only): re-read
+// public.exam_settings for both university exam_tags again -- unchanged since
+// 2026-12-10 (still version 2 active for both: university-iq-preparation
+// question_count=80/duration=4200s/domains incl. 'critical'; university-cognitive-skills
+// question_count=60/duration=6300s). No drift between this file, iq-prep-client.js,
+// and the deployed function since the last check. Noted separately (not fixed this
+// run, no code change needed for it): exam_settings has BOTH version 1 and version 2
+// marked active=true for each university exam_tag -- the deployed function appears to
+// select the latest version correctly regardless, but the stale active=true flags on
+// the version-1 rows are a minor cleanup item for Mohamed, not a blocker. Still no live
+// network request made this run (no browser available; live E2E is reserved for
+// Mohamed). 'enabled' stays false pending his own live round-trip verification.
+//
+// RE-CHECK 2026-12-16 ~04:25 UTC (hourly QA run, data/code-level only): re-confirmed
+// iq-prep.html / iq-prep-client.js / this config file all already exist on this branch
+// and are unchanged since the last check; serving-path code appears to still line up
+// with the deployed university-challenge function per the notes above. No live network
+// request made this run (no browser available; live E2E is reserved for Mohamed), so
+// 'enabled' stays false. This run's main focus was question_bank growth: added 4 new,
+// individually re-derived questions (2 university-iq-preparation: visual/triangular-
+// number-count, creative/RAT cottage-swiss-cake; 2 university-cognitive-skills:
+// visual/icosahedron-edge-count via Euler's formula, creative/RAT pine-crab-sauce),
+// after checking idea_fingerprint for duplicates against the existing bank -- none
+// found. Also re-confirmed (do not re-flag as new each run): the corporate-tier rows
+// (junior/manager/senior-manager/c-level) in question_bank are a known, already-
+// explained expansion outside this project's two university exam_tags, not a defect of
+// this task's own work; this run did not touch those rows.
+// RE-CHECK 2026-12-16 ~10:25 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,887 and
+// university-cognitive-skills 1,655 reviewed_approved rows (8 and 7 domains, each in the
+// 234-239 range, well balanced), matching the trend in prior runs' notes. Re-confirmed
+// (not a new finding, matches several prior runs' notes above and in git log) that
+// nearly all of the 'logical' domain across both exams is saturated with the same
+// surface-swapped modus-tollens/syllogism template ("If X then Y. Not Y. What follows?"
+// with only the nouns changed) and 'spatial'/'visual' has heavy repetition of the
+// paper-fold-and-punch-hole template -- these pass exact-text and idea_fingerprint
+// dedup but are low pattern diversity. Did not add to 'logical' or spatial/visual
+// paper-folding this run to avoid compounding that; instead added 2 individually
+// re-derived questions to the two lowest-count domains found this run: 1
+// university-cognitive-skills/visual (an 8x6 room, 45-degree billiard-reflection,
+// bounces-to-corner problem, verified by explicit coordinate unfolding) and 1
+// university-iq-preparation/linguistic (CACOPHONY:EUPHONY::DISCORD:HARMONY antonym
+// analogy), both checked against the bank for near-duplicates first (none found). No
+// live network request made this run (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false pending his own live round-trip verification.
+// Recommendation carried forward: before scaling 'logical' or paper-folding-style
+// spatial/visual items further, a pattern-level (not just text-level) dedup pass on
+// those domains would be worth more than raw count growth there.
+//
+// RE-CHECK 2026-12-16 ~11:25 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,889 and
+// university-cognitive-skills 1,657 reviewed_approved rows (counting the two rows
+// tagged with both exam_tags once per exam), all domains still balanced (234-239 each).
+// Re-confirmed this file, iq-prep.html and iq-prep-client.js are unchanged since the
+// last check and still line up with the deployed university-challenge function
+// (version 33) per the notes above. Also re-confirmed university-config.js
+// (OMSAZE_ADVANCED70_CONFIG, the Cognitive Skills flag) is enabled:true, and per its
+// own header comment this was Mohamed's own live-verified decision from 2026-11-17 --
+// not something this run changed or needs to act on. No live network request was made
+// this run for the iq-prep path (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Added 2 new individually re-derived questions this run, chosen to avoid the
+// logical/modus-tollens and spatial-visual/paper-folding template saturation flagged
+// above: 1 university-iq-preparation/analytical (a 5-seat linear-adjacency deduction
+// puzzle, solved by enumerating the remaining seats) and 1 university-cognitive-skills/
+// spatial (a stacked-staircase cube-count problem, solved via the 6th triangular
+// number), both checked against the bank's idea_fingerprint and prompt text for
+// near-duplicates first -- none found.
+//
+// RE-CHECK 2026-12-16 ~13:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- university-iq-preparation 1,891 and
+// university-cognitive-skills 1,661 reviewed_approved rows (8 and 7 domains respectively,
+// each 236-239, still well balanced). Re-confirmed this file, iq-prep.html and
+// iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function (version 33, re-read directly via the Supabase
+// MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all confirmed present in the live source, matching prior runs' notes -- the
+// LOCAL git copy of supabase/functions/university-challenge/index.ts on this branch is
+// stale relative to what is actually deployed, which is expected/known, not a new
+// problem, since deployment here goes straight to Supabase). exam_settings unchanged
+// since 2026-12-10 for both exam_tags (still version 1 and 2 both active=true; stale
+// version-1 active flag remains a minor cleanup item for Mohamed, not a blocker). No
+// live network request made this run (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// MAIN FINDING THIS RUN: before adding new questions, searched the bank broadly across
+// numerical/analytical/creative/visual for a long list of classic item ideas (ages,
+// clocks, mixtures/alloys, dice/probability, syllogisms/modus-tollens, RAT triples,
+// paper-folding, counterfeit-coin weighing, Monty Hall, knights-knaves, graph coloring,
+// digit-reversal ages, candle-and-tack problem, Bayes/base-rate, birthday pigeonhole,
+// rectangle/square counting, water-jug pouring, timezone flight arrival, fuel/recipe
+// scaling) -- every single one was already present, most with several variants. This
+// bank (3,552 approved rows across the two university exams, 35.5% of the 10,000
+// target) has reached a point where the common/classic cognitive-item archetypes are
+// essentially exhausted in every domain checked, not just logical/spatial as flagged
+// in earlier runs' notes. Added exactly 1 new question this run rather than force
+// near-duplicate content: university-iq-preparation/numerical, a data-table reading
+// item (three drivers' daily package counts, asking which has the largest single-day
+// range) -- a format/modality not previously used anywhere in this bank (checked via
+// text search for "table below"/"following table" before inserting) and verified by
+// direct computation, not mental arithmetic (A range 12, B range 11, C range 23,
+// unique answer). Recommendation for Mohamed: further fast count growth now likely
+// needs either a different idea-generation approach (e.g. short reading-comprehension
+// or data-interpretation passages, which this run's one addition suggests still has
+// room) or accepting a much slower per-run rate, rather than continuing to reach for
+// the same classic puzzle archetypes.
+//
+// RE-CHECK 2026-12-16 ~14:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,551 reviewed_approved rows across
+// the two university exam_tags (1,892 university-iq-preparation across 8 domains,
+// 236-237 each; 1,659 university-cognitive-skills across 7 domains, 236-239 each),
+// matching the trend from the prior run's note. Re-confirmed this file, iq-prep.html
+// and iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function per the notes above; university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run. No live network request was made this run (no browser
+// available; live E2E is reserved for Mohamed), so 'enabled' stays false here pending
+// his own round-trip verification. Added exactly 2 new individually re-derived
+// questions this run, both analytical domain (the tied-lowest domain in both exam
+// tags), introducing a modality not previously present anywhere in this bank: 3x3
+// attribute-grid deduction puzzles (a car-color/drink logic puzzle for
+// university-iq-preparation, a floor/pet logic puzzle for
+// university-cognitive-skills) -- searched the bank for grid/matrix-style logic
+// puzzles first via idea_fingerprint and prompt text; none found. Each puzzle was
+// hand-traced clue-by-clue to confirm a unique solution before insertion (see each
+// row's review_notes for the full derivation). Did not touch logical or
+// spatial/visual paper-folding domains this run, per the saturation finding carried
+// forward from prior runs.
+//
+// RE-CHECK 2026-12-16 ~16:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,554 reviewed_approved rows across
+// the two university exam_tags (1,893 university-iq-preparation across 8 domains,
+// 236-237 each; 1,661 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase
+// MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all still present) and with public.exam_settings (still version 2 active
+// for both exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive
+// Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged
+// this run. No live network request was made this run (no browser available; live
+// E2E is reserved for Mohamed), so 'enabled' stays false here pending his own
+// round-trip verification. Searched the bank broadly again before adding anything
+// (clock-hand angles, chessboard knight/color-parity, magic squares, pentomino/
+// tetromino tiling, a wide range of idioms/eggcorns/malapropisms/spoonerisms/
+// homophones/oxymorons/synecdoche, vaccine-refrigeration and furniture-moving and
+// recycling-behavior creative scenarios, meeting-schedule memo puzzles, anagrams,
+// Fermi-estimation) -- every one was already present, several many times over,
+// confirming prior runs' saturation finding is not improving domain by domain. Added
+// exactly 1 new individually re-derived question this run (university-iq-preparation/
+// spatial, the tied-lowest-count domain in that exam this run): a rhombic-dodecahedron
+// Euler's-formula edge-count question (V=14, F=12, E=V+F-2=24) -- a specific solid not
+// previously used anywhere in this bank (checked via text search before inserting),
+// unlike octahedron/icosahedron/dodecahedron/cuboctahedron/snub-cube/several prisms-
+// and-pyramids/truncated-cube, which are all already used multiple times for this same
+// archetype. Recommendation carried forward unchanged: further fast count growth now
+// likely needs a different idea-generation approach (e.g. short reading-comprehension
+// or data-interpretation passages) rather than continuing to reach for the same
+// classic puzzle archetypes, which this run's search again found exhausted.
+// RE-CHECK 2026-12-16 ~18:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,558 reviewed_approved rows across
+// the two university exam_tags (1,894 university-iq-preparation across 8 domains,
+// 236-237 each; 1,664 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase MCP
+// tool this run) and with public.exam_settings (still version 2 active for both
+// exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive Skills flag)
+// remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run. No
+// live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Also re-confirmed (not new, matches prior runs' notes): question_bank's grand total
+// across ALL exam_tags is now 17,088 rows because it also serves several corporate-tier
+// exams (junior/manager/senior-manager/c-level cognitive-assessment and
+// reasoning-score) that are outside this project's two university exam_tags -- flagged
+// again here only because the gap between that figure and the 10,000-row target noted
+// for this project is large enough that Mohamed may want to confirm which figure the
+// 10,000 target was meant to track (the two university exams combined, now at 3,559/
+// 10,000 after this run's addition, or the question_bank table as a whole, already well
+// past it). Searched the bank again before adding anything (sock-drawer/pigeonhole,
+// Monty Hall, birthday paradox, Josephus, ferry-crossing, oxymoron, spoonerism,
+// contronym/auto-antonym) via ILIKE against prompt_en and pattern -- all but the
+// sock-drawer pigeonhole problem were already present (oxymoron, spoonerism and
+// contronym each had at least one existing row; Josephus and ferry-crossing already had
+// rows too). Added exactly 1 new individually re-derived question this run
+// (university-iq-preparation/logical, one of the tied-lowest domains in that exam this
+// run): a classic pigeonhole-principle sock-drawer problem (4 colors, minimum draws to
+// guarantee a matching pair = 5), re-derived by hand and confirmed as a new idea family
+// for this bank via the dedup search above. Recommendation carried forward unchanged:
+// further fast count growth now likely needs a different idea-generation approach
+// (e.g. short reading-comprehension or data-interpretation passages) rather than
+// continuing to reach for the same classic puzzle archetypes, which are now exhausted
+// across every domain checked so far in this and prior runs.
+//
+// RE-CHECK 2026-12-16 ~19:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,565 reviewed_approved rows across
+// the two university exam_tags (1,899 university-iq-preparation across 8 domains,
+// 237-238 each; 1,666 university-cognitive-skills across 7 domains, 237-239 each; both
+// counts include the two rows tagged with both exam_tags). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged since the last check and still line
+// up with the deployed university-challenge function (re-read live via the Supabase MCP
+// tool this run: KNOWN_EXAM_TAGS, the settingsPolicy branch and 'critical' domain
+// handling all still present) and with public.exam_settings (still version 2 active for
+// both exam_tags, unchanged since 2026-12-10). university-config.js (Cognitive Skills
+// flag) remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run.
+// No live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for bakery/cafe/umbrella/alarm/
+// door-sensor/printer-toner/vending-machine/ferry/drone constrained-creative and
+// conditional-reasoning scenarios -- all heavily saturated (hundreds of hits across
+// several of these alone), confirming prior runs' saturation finding again. Instead
+// added exactly 4 new individually re-derived questions in topic areas confirmed unused
+// by the same ILIKE method (0 hits each before insertion): university-iq-preparation/
+// linguistic (QUIXOTIC vocabulary synonym), university-iq-preparation/creative x2 (a
+// carpool-matching-board constrained creative-problem-solving item, scenario-checked
+// for "carpool"/"dog park" -- both unused; and a mason-jar divergent-use item, checked
+// against the bank's existing cardboard-tube/egg-carton/wine-cork/umbrella divergent-use
+// items via "mason jar" ILIKE -- unused), and university-cognitive-skills/linguistic
+// (SYCOPHANT vocabulary synonym). Recommendation carried forward
+// unchanged: the classic archetypes remain exhausted; narrow, individually-verified
+// vocabulary and constrained-scenario items like this run's are still findable but at a
+// slowing rate, consistent with prior runs' notes.
+// RE-CHECK 2026-12-16 ~20:3x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,565 reviewed_approved rows across
+// the two university exam_tags, unchanged since the prior run an hour ago (no other
+// run had touched the bank in between). Re-confirmed this file, iq-prep.html and
+// iq-prep-client.js are unchanged since the last check and still line up with the
+// deployed university-challenge function and public.exam_settings (both unchanged).
+// university-config.js (Cognitive Skills flag) remains enabled:true per Mohamed's own
+// 2026-11-17 decision, unchanged this run. No live network request was made this run
+// (no browser available; live E2E is reserved for Mohamed), so 'enabled' stays false
+// here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for several fresh candidate ideas:
+// CRT-style remainder problems, "double minus N" numeric sequences, knight/knave
+// truth-teller puzzles, cube-painting spatial problems, and race-ordering analytical
+// puzzles -- all confirmed heavily saturated (dozens of near-identical rows each
+// across both university exam tags and several corporate-tier tags), reconfirming
+// prior runs' saturation finding. Found two genuinely unused ideas instead and added
+// exactly 2 new individually re-derived questions: university-cognitive-skills/logical
+// (a blue-badge/Chess-Club categorical-syllogism chain -- "Chess Club", "Lecture Hall",
+// "blue badge" all 0 ILIKE hits beforehand) and university-iq-preparation/numerical
+// (an Arabica/Robusta percentage-by-weight coffee blend -- "Arabica"/"Robusta" both 0
+// ILIKE hits beforehand; distinct from the bank's existing acid-dilution and
+// price-per-kg coffee-blend mixture items, which use different setups). Both placed at
+// correct_index 3, the most underrepresented answer slot in each exam. New totals:
+// 3,567 reviewed_approved rows (1,899 university-iq-preparation; 1,666
+// university-cognitive-skills; both include the two dual-tagged rows). Recommendation
+// carried forward unchanged: classic archetypes remain exhausted across virtually every
+// domain; narrow, individually-verified items are still findable but at a slowing rate,
+// and a different idea-generation approach (short reading-comprehension or
+// data-interpretation passages) likely yields faster, safer growth than continuing to
+// search for one-off puzzle variants.
+// RE-CHECK 2026-12-16 ~21:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,567 reviewed_approved rows across
+// the two university exam_tags (1,899 university-iq-preparation; 1,666
+// university-cognitive-skills; both include the two dual-tagged rows), matching the
+// prior run's note exactly (no other run touched the bank in between). Re-confirmed
+// this file, iq-prep.html and iq-prep-client.js are unchanged since the last check and
+// still line up with the deployed university-challenge function and public.exam_settings
+// (both unchanged, re-read live via the Supabase MCP tool this run). university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run; confirmed again via git log that this is a real, intentional
+// decision (not a rogue flip) and that university_challenge_sessions has 99 real rows
+// spanning Nov 17-Dec 15, consistent with genuine live usage since. No live network
+// request was made this run (no browser available; live E2E is reserved for Mohamed),
+// so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank for fresh candidate ideas across
+// several classic archetypes not yet re-checked this week (handshake/combinatorics
+// with named people, argument-weakening critical-reasoning items, cube space-diagonal,
+// ladder-against-wall, pizza arc-length, cube-painting variants, Venn-diagram overlap,
+// flagpole-shadow similar-triangles, flower-pot and leather-belt divergent-use, map-scale
+// distance, odd-sock divergent-use, clock-hand-angle) -- all of these were confirmed
+// heavily saturated (dozens of near-identical rows each), reconfirming prior runs'
+// saturation finding yet again. Found several genuinely unused ideas instead and added
+// exactly 6 new individually re-derived questions, 3 per exam_tag, each dedup-checked
+// via ILIKE against the full bank before insertion (0 hits each): university-iq-
+// preparation/analytical (a fixed-room-order adjacency deduction puzzle: Atrium/
+// Belfry/Cellar/Dome), university-iq-preparation/critical (an argument-weakening item
+// about a city's bicycle-registration tripling turning out to be a tax-amnesty
+// artifact), university-iq-preparation/spatial (a swimming-pool-plus-walkway
+// outer-rectangle-area problem), university-cognitive-skills/visual (a "multiply by 2,
+// then subtract 3" recursive numeric sequence), university-cognitive-skills/creative
+// (a divergent-use item for a stack of old newspapers, repurposed as compost "brown"
+// material), and university-cognitive-skills/spatial (a trapezoid-area problem for a
+// park). Answer-index placement was biased toward the most underrepresented slots
+// (0 and 3) across both exams combined, per the correct_index distribution read before
+// inserting. New totals: 3,573 reviewed_approved rows (1,902 university-iq-preparation;
+// 1,669 university-cognitive-skills; both include the two dual-tagged rows), 35.7% of
+// the 10,000 target for the two university exams combined. Also re-confirmed (not new,
+// matches many prior runs' notes): question_bank's grand total across ALL exam_tags is
+// now 17,100 rows because it also serves several corporate-tier exams
+// (junior/manager/senior-manager/c-level cognitive-assessment and reasoning-score)
+// that are outside this project's two university exam_tags -- flagging again only
+// because Mohamed may still want to confirm which figure the 10,000 target was meant
+// to track. Recommendation carried forward unchanged: classic archetypes remain
+// exhausted across virtually every domain checked so far across this and many prior
+// runs; narrow, individually-verified items are still findable but at a slowing rate,
+// and a different idea-generation approach (short reading-comprehension or
+// data-interpretation passages) likely yields faster, safer growth than continuing to
+// search for one-off puzzle variants.
+// RE-CHECK 2026-12-17 ~01:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,580 reviewed_approved rows across
+// the two university exam_tags (1,905 university-iq-preparation across 8 domains,
+// 237-239 each; 1,673 university-cognitive-skills across 7 domains, 238-240 each; both
+// counts include the two dual-tagged rows), matching the trend from the prior run's
+// note. Re-confirmed this file, iq-prep.html and iq-prep-client.js are unchanged since
+// the last check and still line up with the deployed university-challenge function
+// (re-read live via the Supabase MCP tool this run: KNOWN_EXAM_TAGS, the settingsPolicy
+// branch and 'critical' domain handling all still present) and with public.exam_settings
+// (unchanged since 2026-12-10). university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched.
+// No live network request was made this run (no browser available; live E2E is reserved
+// for Mohamed), so 'enabled' stays false here pending his own round-trip verification.
+// Before adding anything, ILIKE-searched the bank broadly again across several fresh
+// candidate ideas (perfidious, compound/simple interest, XOR/NAND/XNOR gates,
+// perspicacious, harmonic mean/average speed, correlation-causation, two-dice and
+// card-draw probability, taciturn/garrulous/obdurate) -- every one of these was already
+// present, several many times over, reconfirming prior runs' saturation finding yet
+// again. Found 3 genuinely unused ideas instead (0 ILIKE hits each before insertion)
+// and added exactly 3 new individually re-derived questions: university-iq-preparation/
+// linguistic (PUSILLANIMOUS vocabulary synonym -> "Cowardly"), university-cognitive-
+// skills/linguistic (RECALCITRANT vocabulary synonym -> "Obstinate"), and
+// university-cognitive-skills/logical (an original Simpson's-paradox data-interpretation
+// item: two call centers each resolve a higher share of both simple and complex tickets
+// than the other, yet one has a far higher overall rate, because of how differently the
+// two ticket types are weighted between them -- verified by hand-computing all four
+// subgroup rates and the two combined rates before insertion: 9/10=90.0% vs 70/80=87.5%,
+// 20/90=22.2% vs 1/5=20.0%, combined 29/100=29.0% vs 71/85=83.5%). All three placed at
+// correct_index 3, the most underrepresented answer slot in the bank at the time of
+// insertion. New totals: 3,583 reviewed_approved rows (1,906 university-iq-preparation;
+// 1,675 university-cognitive-skills), 35.8% of the 10,000-row target for the two
+// university exams combined (question_bank's grand total across ALL exam_tags, which
+// also serves several corporate-tier exams outside this project's scope, is far higher
+// still -- flagged in many prior runs' notes; Mohamed may want to confirm which figure
+// the 10,000 target was meant to track). Recommendation carried forward unchanged:
+// classic archetypes remain exhausted across virtually every domain checked across this
+// and many prior runs; narrow, individually-verified vocabulary items and novel
+// reasoning modalities (like this run's Simpson's-paradox item) are still findable but
+// at a slowing rate, and a different idea-generation approach (short
+// reading-comprehension or data-interpretation passages) likely yields faster, safer
+// growth than continuing to search for one-off puzzle variants.
+//
+// RE-CHECK 2026-12-17 ~02:2x UTC (hourly QA run, data/code-level only): re-read
+// public.exam_settings/university-challenge live source and both config flags fresh --
+// unchanged since the last run (university-challenge still version 33, exam_settings
+// still version 2 active for both exam_tags, university-config.js Cognitive Skills flag
+// still enabled:true per Mohamed's 2026-11-17 decision). No live network request made
+// this run (no browser available; live E2E reserved for Mohamed). 'enabled' stays false
+// here pending his own round-trip verification. Before adding anything, ILIKE-searched
+// several fresh candidate ideas (Catalan-number polygon triangulation, Euler's totient
+// function, a Josephus-problem survivor puzzle, a counterfeit-coin/balance-scale
+// variant, a CAT->DOG word-ladder, a gloves-pigeonhole variant, several RAT word triples)
+// and found the Josephus (7 people, every-2nd-eliminated), the word-ladder, the
+// gloves/socks pigeonhole, and every balance-scale/counterfeit-coin framing already
+// present (several near-duplicates each), reconfirming the ongoing saturation finding.
+// Found 3 genuinely unused ideas instead (0 ILIKE hits each before insertion) and added
+// exactly 3 new individually re-derived questions: university-iq-preparation/numerical
+// (Catalan-number polygon-triangulation sequence -> decagon = 1,430 ways, re-derived via
+// C(16,8)/9 = 1430 and cross-checked against the standard Catalan sequence),
+// university-cognitive-skills/numerical (Euler's totient function phi(36) = 12,
+// re-derived both via the product formula and via direct inclusion-exclusion counting),
+// and university-iq-preparation/creative (a new Remote-Associates-Test word triple:
+// TRAP/SCREEN/GARAGE -> DOOR, verified each distractor forms no standard compound with
+// any of the three stems). All three placed at correct_index 3, the most underrepresented
+// answer slot in their respective domains at the time of insertion. New totals: 3,586
+// reviewed_approved rows (1,908 university-iq-preparation; 1,676
+// university-cognitive-skills; 2 dual-tagged), 35.9% of the 10,000-row target for the
+// two university exams combined. Recommendation carried forward unchanged: classic
+// archetypes (including several whole families checked and rejected this run) remain
+// exhausted; growth per run is slowing, and a reading-comprehension/data-interpretation
+// passage format likely yields faster, safer growth than more one-off puzzle variants.
+window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
+  enabled: false,
+  apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
+  publishableKey: "sb_publishable_Xg48L8YEyp6wLSgDo4_7ww_ljIgB3H_",
+  examTag: "university-iq-preparation"
+});
