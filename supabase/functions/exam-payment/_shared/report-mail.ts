@@ -821,7 +821,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string): Promise<string | null> {
+async function gmailSend(subject: string, html: string, recipient: string, certBytes: Uint8Array | null | undefined, reportBytes: Uint8Array, reportFilename: string, certFilename: string, messageIdSeed: string, beforeSend?: () => Promise<void>): Promise<string | null> {
   const user = normalizeEmail(Deno.env.get('OMSAZE_GMAIL_SENDER'));
   if (user !== 'mohamedtahereshesh@gmail.com') throw new Error('Staging Gmail sender mismatch');
   const pass = (Deno.env.get('OMSAZE_GMAIL_APP_PASSWORD') ?? '').replace(/\s/g, '');
@@ -829,6 +829,7 @@ async function gmailSend(subject: string, html: string, recipient: string, certB
   const nodemailer = (await import('npm:nodemailer@10.5.0')).default;
   const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000, tls: { minVersion: 'TLSv1.2', rejectUnauthorized: true } });
   try {
+    await beforeSend?.();
     const result = await transport.sendMail({
       from: { name: 'OMSAZE', address: user }, to: recipient, subject, html,
       attachments: [
@@ -860,22 +861,22 @@ async function resendSend(subject: string, html: string, recipient: string, cert
   return typeof result.id === 'string' ? result.id : null;
 }
 
-export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array): Promise<string> {
+export async function deliverReportMail(d: ReportMail, reportBytes: Uint8Array, delivery?: {key: string; beforeSmtpSend: () => Promise<void>}): Promise<string> {
   requireStaging();
   const recipient = normalizeEmail(d.email);
   const subject = d.lang === 'ar'
     ? `OMSAZE — تقرير التدريب${d.certificateBytes ? ' وشهادة الإتمام' : ''} — ${examName(d.examTag, 'ar')}`
     : `OMSAZE — Your ${examName(d.examTag, 'en')} report${d.certificateBytes ? ' and certificate' : ''}`;
   const html = reportSummaryHtml(d);
-  const stamp = isoDateUtc();
+  const stamp = delivery ? isoDateUtc(new Date(d.submittedAt)) : isoDateUtc();
   const safe = safeFileName(d.name);
   const reportFilename = `OMSAZE-${safe}-${stamp}-Report.pdf`;
   const certFilename = `OMSAZE-${safe}-${stamp}-Certificate.pdf`;
   let messageId: string | null;
   if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'gmail') {
-    messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, d.runId + '-' + Date.now());
+    messageId = await gmailSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, delivery?.key ?? d.runId + '-' + Date.now(), delivery?.beforeSmtpSend);
   } else if (Deno.env.get('OMSAZE_VERIFICATION_PROVIDER') === 'resend') {
-    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, d.runId + '-' + Date.now());
+    messageId = await resendSend(subject, html, recipient, d.certificateBytes, reportBytes, reportFilename, certFilename, delivery?.key ?? d.runId + '-' + Date.now());
   } else {
     throw new Error('Report mail provider is not configured');
   }

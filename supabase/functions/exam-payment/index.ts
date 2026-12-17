@@ -10,7 +10,7 @@ import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
-import {deliverPaidReport, readPaidReport, renderStagingReport, ReportUnavailable} from '../_shared/report-delivery.ts';
+import {readPaidReport, renderStagingReport, ReportUnavailable} from '../_shared/report-delivery.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -69,16 +69,20 @@ Deno.serve(async (req) => {
 
     if (b.action === 'status') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      if (!recoveryCheckout) {
-        const {data,error} = await db.from('exam_payments')
-          .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
-          .eq('test_id',b.testId).eq('candidate_id',candidateId).maybeSingle();
-        return error ? reply({error:'Could not read payment status'},503) : reply({payment:data??null},200);
-      }
-      const {data,error} = await payableRow(b.testId);
+      const {data,error} = recoveryCheckout ? await payableRow(b.testId) : await db.from('exam_payments')
+        .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
+        .eq('test_id',b.testId).eq('candidate_id',candidateId).maybeSingle();
       if (error) return reply({error:'Could not read payment status'},503);
-      const payment = data ? {...data,currency:'EGP',
-        checkout_url:['ready','pending'].includes(data.state) ? data.checkout_url : null} : null;
+      if (!data) return reply({payment:null},200);
+      let canResend = false;
+      if (data.state === 'paid' && data.report_emailed_at) {
+        const {data: delivery, error: deliveryError} = await db.from('exam_deliverables')
+          .select('status').eq('payment_id',data.id).maybeSingle();
+        if (deliveryError) return reply({error:'Could not read delivery status'},503);
+        canResend = delivery?.status === 'sent';
+      }
+      const payment = {...data, can_resend:canResend, ...(recoveryCheckout ? {currency:'EGP',
+        checkout_url:['ready','pending'].includes(data.state) && 'checkout_url' in data ? data.checkout_url : null} : {})};
       return reply({payment},200);
     }
 
@@ -140,18 +144,22 @@ Deno.serve(async (req) => {
       return new Response(new Uint8Array(bytes), {status:200, headers:{'content-type':'application/pdf','content-disposition':`attachment; filename="${filename.replace(/"/g,'')}"`,'cache-control':'no-store','vary':'origin',...cors}});
     }
 
-    if (b.action === 'email' || b.action === 'report') {
+    if (b.action === 'email' || b.action === 'resend' || b.action === 'report') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       if (b.action === 'email') {
-        try {
-          const result = await deliverPaidReport(db, payment.id, {force: true, renderReport: renderStagingReport});
-          return reply({sent: result.sent, reason: result.sent ? undefined : result.reason}, 200);
-        } catch (error) {
-          if (error instanceof ReportUnavailable) return reply({error: error.message}, error.status);
-          return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
-        }
+        // Older clients called this automatically on page load.
+        return reply({error:'Use the resend button on the current exam page.'},409);
+      }
+      if (b.action === 'resend') {
+        const {data: queued, error} = await db.rpc('queue_exam_resend', {
+          p_sitting: b.testId, p_candidate: candidateId,
+        });
+        if (error) return reply({error:'Could not queue the resend right now.'}, 503);
+        return queued
+          ? reply({queued:true}, 202)
+          : reply({queued:false,code:'RESEND_UNAVAILABLE',error:'Resend is available after delivery, once every 10 minutes.'}, 409);
       }
       try {
         const {report} = await readPaidReport(db, String(b.testId), candidateId, email);

@@ -91,8 +91,7 @@ export async function deliverPaidReport(db: Db, paymentId: string, {force = fals
   }
 }
 
-// The webhook keeps its own CPU budget for payment and mail. A separate worker
-// shapes and draws the report while the callback awaits the PDF over HTTPS.
+// Isolate PDF generation from the background worker that constructs the certificate.
 export async function renderStagingReport(report: ReportMail): Promise<Uint8Array> {
   requireStaging();
   const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
