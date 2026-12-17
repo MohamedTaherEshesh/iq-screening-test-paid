@@ -390,6 +390,36 @@
 // at a slowing rate, and a different idea-generation approach (short
 // reading-comprehension or data-interpretation passages) likely yields faster, safer
 // growth than continuing to search for one-off puzzle variants.
+//
+// RE-CHECK 2026-12-17 ~02:2x UTC (hourly QA run, data/code-level only): re-read
+// public.exam_settings/university-challenge live source and both config flags fresh --
+// unchanged since the last run (university-challenge still version 33, exam_settings
+// still version 2 active for both exam_tags, university-config.js Cognitive Skills flag
+// still enabled:true per Mohamed's 2026-11-17 decision). No live network request made
+// this run (no browser available; live E2E reserved for Mohamed). 'enabled' stays false
+// here pending his own round-trip verification. Before adding anything, ILIKE-searched
+// several fresh candidate ideas (Catalan-number polygon triangulation, Euler's totient
+// function, a Josephus-problem survivor puzzle, a counterfeit-coin/balance-scale
+// variant, a CAT->DOG word-ladder, a gloves-pigeonhole variant, several RAT word triples)
+// and found the Josephus (7 people, every-2nd-eliminated), the word-ladder, the
+// gloves/socks pigeonhole, and every balance-scale/counterfeit-coin framing already
+// present (several near-duplicates each), reconfirming the ongoing saturation finding.
+// Found 3 genuinely unused ideas instead (0 ILIKE hits each before insertion) and added
+// exactly 3 new individually re-derived questions: university-iq-preparation/numerical
+// (Catalan-number polygon-triangulation sequence -> decagon = 1,430 ways, re-derived via
+// C(16,8)/9 = 1430 and cross-checked against the standard Catalan sequence),
+// university-cognitive-skills/numerical (Euler's totient function phi(36) = 12,
+// re-derived both via the product formula and via direct inclusion-exclusion counting),
+// and university-iq-preparation/creative (a new Remote-Associates-Test word triple:
+// TRAP/SCREEN/GARAGE -> DOOR, verified each distractor forms no standard compound with
+// any of the three stems). All three placed at correct_index 3, the most underrepresented
+// answer slot in their respective domains at the time of insertion. New totals: 3,586
+// reviewed_approved rows (1,908 university-iq-preparation; 1,676
+// university-cognitive-skills; 2 dual-tagged), 35.9% of the 10,000-row target for the
+// two university exams combined. Recommendation carried forward unchanged: classic
+// archetypes (including several whole families checked and rejected this run) remain
+// exhausted; growth per run is slowing, and a reading-comprehension/data-interpretation
+// passage format likely yields faster, safer growth than more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
