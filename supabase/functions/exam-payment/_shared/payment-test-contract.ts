@@ -1,3 +1,4 @@
+import {resolveFunctionProject} from '../../_shared/function-project.ts';
 import {requireStaging} from './staging-db.ts';
 import {DEV_ASSESSMENT_ORIGIN, isKnownStagingOrigin} from './staging-origins.ts';
 
@@ -14,7 +15,8 @@ export function paymentReturnConfig(config:ReturnType<typeof paymentTestConfig>,
 
 export async function createPaymentTestIntention(id:string,email:string,config:ReturnType<typeof paymentTestConfig>,amountCents:number,fetcher:typeof fetch=fetch,webhookFn:string='paymob-test-webhook',returnPath:string='/paymob-test/'){
  if(!config.enabled||!config.configured||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>100000000)throw Error('Paymob test is not configured');
- const response=await (fetcher??fetch)('https://accept.paymob.com/v1/intention/',{method:'POST',headers:{Authorization:'Token '+config.secret,'content-type':'application/json'},body:JSON.stringify({amount:amountCents,currency:'EGP',payment_methods:[config.integration],items:[{name:'OMSAZE USD10 converted to EGP — SANDBOX test',amount:amountCents,quantity:1}],billing_data:{first_name:'OMSAZE',last_name:'Sandbox',email,phone_number:'+201000000000',country:'EG',city:'Cairo',street:'NA',building:'NA',floor:'NA',apartment:'NA',state:'NA',postal_code:'NA'},special_reference:id,expiration:1800,notification_url:'https://cbklbucvidcutshhmwjy.supabase.co/functions/v1/'+webhookFn,redirection_url:config.origin+returnPath}),signal:AbortSignal.timeout(15000)});
+ const {url: supabaseUrl}=resolveFunctionProject();
+ const response=await (fetcher??fetch)('https://accept.paymob.com/v1/intention/',{method:'POST',headers:{Authorization:'Token '+config.secret,'content-type':'application/json'},body:JSON.stringify({amount:amountCents,currency:'EGP',payment_methods:[config.integration],items:[{name:'OMSAZE USD10 converted to EGP — SANDBOX test',amount:amountCents,quantity:1}],billing_data:{first_name:'OMSAZE',last_name:'Sandbox',email,phone_number:'+201000000000',country:'EG',city:'Cairo',street:'NA',building:'NA',floor:'NA',apartment:'NA',state:'NA',postal_code:'NA'},special_reference:id,expiration:1800,notification_url:supabaseUrl+'/functions/v1/'+webhookFn,redirection_url:config.origin+returnPath}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Paymob test intention was rejected');
  const data=await response.json();
  if(!Number.isSafeInteger(data.intention_order_id)||data.intention_order_id<=0||typeof data.client_secret!=='string'||!/^(?:[a-z]{3}_)?csk_test_[A-Za-z0-9_-]+$/.test(data.client_secret)||!Array.isArray(data.payment_methods)||!data.payment_methods.some((m:Record<string,unknown>)=>Number(m.integration_id)===config.integration&&m.live===false))throw Error('Paymob did not confirm a TEST integration');

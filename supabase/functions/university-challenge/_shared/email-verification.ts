@@ -1,3 +1,5 @@
+import {resolveFunctionProject} from '../../_shared/function-project.ts';
+
 /** Staging email ownership verification. Never treats browser flags as proof. */
 export const EMAIL_VERIFICATION_POLICY = Object.freeze({
   acknowledgementVersion: 'omsaze-practice-v1', codeSeconds: 300,
@@ -14,17 +16,18 @@ export function requireVerificationSecret(secret: unknown): string {
   if (typeof secret !== 'string' || secret.length < 40) throw new Error('Verification secret unavailable');
   return secret;
 }
-/** A staging-only, domain-separated subkey avoids copying root secrets into chat. */
+/** Derive a project-specific email verification subkey from the configured hook secret. */
 export async function resolveVerificationSecret():Promise<string>{
  const configured=Deno.env.get('OMSAZE_EMAIL_VERIFICATION_SECRET');
  if(configured)return requireVerificationSecret(configured);
- if(Deno.env.get('SUPABASE_URL')!=='https://cbklbucvidcutshhmwjy.supabase.co'||Deno.env.get('OMSAZE_ENVIRONMENT')!=='staging'||Deno.env.get('OMSAZE_EMAIL_VERIFICATION_KEY_MODE')!=='hook-hkdf-v1')throw Error('Verification secret unavailable');
+ if(Deno.env.get('OMSAZE_EMAIL_VERIFICATION_KEY_MODE')!=='hook-hkdf-v1')throw Error('Verification secret unavailable');
+ const {projectRef}=resolveFunctionProject();
  const encoded=(Deno.env.get('OMSAZE_EMAIL_HOOK_SECRET')??'').replace(/^v1,whsec_/,'');
  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))throw Error('Hook key unavailable');
  const root=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
  if(root.length<32)throw Error('Hook key unavailable');
  const key=await crypto.subtle.importKey('raw',root,'HKDF',false,['deriveBits']);
- const derived=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode('cbklbucvidcutshhmwjy'),info:new TextEncoder().encode('omsaze/email-verification/subkey/v1')},key,256);
+ const derived=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode(projectRef),info:new TextEncoder().encode('omsaze/email-verification/subkey/v1')},key,256);
  return [...new Uint8Array(derived)].map(n=>n.toString(16).padStart(2,'0')).join('');
 }
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);

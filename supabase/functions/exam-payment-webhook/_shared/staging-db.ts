@@ -1,17 +1,17 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
-const STAGING_URL = "https://cbklbucvidcutshhmwjy.supabase.co";
+import { resolveFunctionProject } from "../../_shared/function-project.ts";
+
 export function requireStaging(): void {
-  const url = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
-  if (url !== STAGING_URL || Deno.env.get("OMSAZE_ENVIRONMENT") !== "staging") {
-    throw new Error("OMSAZE staging guard: refusing operation outside isolated staging project");
-  }
+  resolveFunctionProject();
 }
+
 export function stagingDb() {
-  requireStaging();
+  const { url } = resolveFunctionProject();
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceKey) throw new Error("Missing staging service-role secret");
-  return createClient(STAGING_URL, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  return createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 }
+
 export function timingSafeEqual(a: string, b: string): boolean {
   if (!a || a.length !== b.length) return false;
   const x = new TextEncoder().encode(a);
