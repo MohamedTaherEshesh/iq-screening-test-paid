@@ -1,12 +1,13 @@
 import {resolveFunctionProject} from '../../_shared/function-project.ts';
 import {requireStaging} from './staging-db.ts';
-import {isKnownStagingOrigin} from './staging-origins.ts';
+import {DEV_ASSESSMENT_ORIGIN, isKnownStagingOrigin} from './staging-origins.ts';
 
 export function paymentTestConfig(){
  requireStaging();
  const secret=Deno.env.get('PAYMOB_SANDBOX_SECRET_KEY')??'',publicKey=Deno.env.get('PAYMOB_SANDBOX_PUBLIC_KEY')??'',integration=Number(Deno.env.get('PAYMOB_SANDBOX_INTEGRATION_ID'));
  const hmac=Deno.env.get('PAYMOB_SANDBOX_HMAC_SECRET')??'',origin=Deno.env.get('OMSAZE_EMAIL_VERIFICATION_ORIGIN')??'';
- const configured=/^(?:[a-z]{3}_)?sk_test_[A-Za-z0-9_-]+$/.test(secret)&&/^(?:[a-z]{3}_)?pk_test_[A-Za-z0-9_-]+$/.test(publicKey)&&Number.isSafeInteger(integration)&&integration>0&&hmac.length>=16&&isKnownStagingOrigin(origin);
+ const allowedOrigin=Deno.env.get('OMSAZE_ENVIRONMENT')==='dev'?origin===DEV_ASSESSMENT_ORIGIN:isKnownStagingOrigin(origin);
+ const configured=/^(?:[a-z]{3}_)?sk_test_[A-Za-z0-9_-]+$/.test(secret)&&/^(?:[a-z]{3}_)?pk_test_[A-Za-z0-9_-]+$/.test(publicKey)&&Number.isSafeInteger(integration)&&integration>0&&hmac.length>=16&&allowedOrigin;
  return{enabled:Deno.env.get('OMSAZE_PAYMENTS_MODE')==='sandbox'&&Deno.env.get('OMSAZE_PAYMOB_TEST_ENABLED')==='true',configured,secret,publicKey,integration,hmac,origin};
 }
 export async function createPaymentTestIntention(id:string,email:string,config:ReturnType<typeof paymentTestConfig>,amountCents:number,fetcher:typeof fetch=fetch,webhookFn:string='paymob-test-webhook',returnPath:string='/paymob-test/'){
