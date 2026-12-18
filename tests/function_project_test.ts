@@ -7,8 +7,8 @@ import { resolveFunctionProject } from "../supabase/functions/_shared/function-p
 import { resolveVerificationSecret as assessmentSecret } from "../supabase/functions/university-challenge/_shared/email-verification.ts";
 import { resolveVerificationSecret as paymentSecret } from "../supabase/functions/exam-payment/_shared/email-verification.ts";
 import { resolveVerificationSecret as webhookSecret } from "../supabase/functions/exam-payment-webhook/_shared/email-verification.ts";
-import { createPaymentTestIntention } from "../supabase/functions/exam-payment/_shared/payment-test-contract.ts";
-import { createPaymentTestIntention as webhookIntention } from "../supabase/functions/exam-payment-webhook/_shared/payment-test-contract.ts";
+import { createPaymentTestIntention, paymentTestConfig as checkoutConfig } from "../supabase/functions/exam-payment/_shared/payment-test-contract.ts";
+import { createPaymentTestIntention as webhookIntention, paymentTestConfig as webhookConfig } from "../supabase/functions/exam-payment-webhook/_shared/payment-test-contract.ts";
 
 const existingProject = "cbklbucvidcutshhmwjy";
 const devProject = "rluubfkzsjglbjalogar";
@@ -79,6 +79,32 @@ Deno.test("checkout keeps the provider contract and sends the webhook to its own
       const result = await create("test-order", "synthetic@example.invalid", config, 5000,
         fetcher, "exam-payment-webhook", "/payment-return/");
       assert.equal(result.orderId, 11);
+    }
+  }
+});
+
+Deno.test("only isolated DEV enables the exact DEV verification origin for sandbox payments", () => {
+  Deno.env.set("PAYMOB_SANDBOX_SECRET_KEY", "sk_test_fixture");
+  Deno.env.set("PAYMOB_SANDBOX_PUBLIC_KEY", "pk_test_fixture");
+  Deno.env.set("PAYMOB_SANDBOX_INTEGRATION_ID", "123");
+  Deno.env.set("PAYMOB_SANDBOX_HMAC_SECRET", "synthetic-hmac-fixture");
+  Deno.env.set("OMSAZE_PAYMENTS_MODE", "sandbox");
+  Deno.env.set("OMSAZE_PAYMOB_TEST_ENABLED", "true");
+  for (const { mode, ref, origin, expected } of [
+    { mode: "dev", ref: devProject, origin: "https://dev.omsaze.com", expected: true },
+    { mode: "dev", ref: devProject, origin: "https://dev.omsaze.com.example.invalid", expected: false },
+    { mode: "dev", ref: devProject, origin: "https://staging.omsaze.com", expected: false },
+    { mode: "staging", ref: existingProject, origin: "https://staging.omsaze.com", expected: true },
+    { mode: "production", ref: existingProject, origin: "https://staging.omsaze.com", expected: true },
+    { mode: "production", ref: existingProject, origin: "https://dev.omsaze.com", expected: false },
+  ]) {
+    Deno.env.set("OMSAZE_ENVIRONMENT", mode);
+    Deno.env.set("SUPABASE_URL", supabaseUrl(ref));
+    Deno.env.set("DENO_DEPLOYMENT_ID", ref + "_fixture_1");
+    Deno.env.set("OMSAZE_EMAIL_VERIFICATION_ORIGIN", origin);
+    for (const config of [checkoutConfig, webhookConfig]) {
+      assert.equal(config().enabled, true);
+      assert.equal(config().configured, expected, mode + ": " + origin);
     }
   }
 });
