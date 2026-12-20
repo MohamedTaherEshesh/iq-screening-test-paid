@@ -1,5 +1,5 @@
 import { omsazeSealBytes } from "../../_shared/omsaze-seal.ts";
-import { PDFDocument, StandardFonts, drawObject, popGraphicsState, pushGraphicsState, rgb, scale, translate } from 'npm:pdf-lib@1.17.1';
+import { PDFDocument, StandardFonts, type PDFPage, drawObject, popGraphicsState, pushGraphicsState, rgb, scale, translate } from 'npm:pdf-lib@1.17.1';
 import { Buffer } from 'node:buffer';
 import { requireStaging } from './staging-db.ts';
 import { normalizeEmail } from './email-verification.ts';
@@ -819,7 +819,7 @@ export async function assembleReport(d: ReportMail, sections: ReportSection[]): 
   const { font, bold } = fonts;
   const seal = embedReportSeal(pdf);
   const contents = sections.flatMap(section => section.contents);
-  const pages = [];
+  const pages: { page: PDFPage; key: string }[] = [];
   for (const section of sections) {
     const source = await PDFDocument.load(section.bytes);
     if (source.getPageCount() !== section.keys.length) throw new Error('Report section page count mismatch');
