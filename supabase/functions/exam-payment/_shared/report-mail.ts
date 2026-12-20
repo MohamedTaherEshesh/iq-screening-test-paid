@@ -1,6 +1,7 @@
 import { omsazeSealBytes } from "../../_shared/omsaze-seal.ts";
 import { PDFDocument, StandardFonts, type PDFPage, drawObject, popGraphicsState, pushGraphicsState, rgb, scale, translate } from 'npm:pdf-lib@1.17.1';
 import { Buffer } from 'node:buffer';
+import { documentOrigin } from './certificate-verify.ts';
 import { requireStaging } from './staging-db.ts';
 import { normalizeEmail } from './email-verification.ts';
 import { safeFileName, isoDateUtc, winAnsiSafe } from './brand.ts';
@@ -60,8 +61,8 @@ function band(correct: number, attempted: number, total: number, ar = false) {
   const t = (en: string, a: string) => (ar ? a : en);
   if (attempted === 0) return { label: t('No response evidence', 'لا توجد إجابات مسجلة'), color: rgb(0.8, 0.82, 0.84), text: rgb(0.4, 0.44, 0.48), takeaway: t('No attempts recorded here yet -- reviewed items in this domain would give this report something to read.', 'لم تسجل محاولات في هذا المجال بعد، وحل أسئلة فيه سيعطي التقرير ما يقرؤه.') };
   const pct = total > 0 ? (correct / total) * 100 : 0;
-  if (pct >= 75) return { label: t('Higher key agreement', 'تطابق مرتفع'), color: rgb(0, 0.651, 0.651), text: rgb(0.055, 0.5, 0.455), takeaway: t('Already a strength in this sample -- occasional review keeps it sharp.', 'نقطة قوة في هذه العينة، والمراجعة من وقت لآخر تحافظ عليها.') };
-  if (pct >= 40) return { label: t('Mixed key agreement', 'تطابق متوسط'), color: rgb(0.78, 0.54, 0.09), text: rgb(0.706, 0.325, 0.035), takeaway: t('On track -- a few more reviewed items here would sharpen this further.', 'على الطريق الصحيح، وبعض الأسئلة الإضافية هنا ستحسنه أكثر.') };
+  if (pct >= 75) return { label: t('Higher percentage correct', 'نسبة إجابات صحيحة مرتفعة'), color: rgb(0, 0.651, 0.651), text: rgb(0.055, 0.5, 0.455), takeaway: t('Already a strength in this sample -- occasional review keeps it sharp.', 'نقطة قوة في هذه العينة، والمراجعة من وقت لآخر تحافظ عليها.') };
+  if (pct >= 40) return { label: t('Moderate percentage correct', 'نسبة إجابات صحيحة متوسطة'), color: rgb(0.78, 0.54, 0.09), text: rgb(0.706, 0.325, 0.035), takeaway: t('On track -- a few more reviewed items here would sharpen this further.', 'على الطريق الصحيح، وبعض الأسئلة الإضافية هنا ستحسنه أكثر.') };
   return { label: t('Review recommended', 'يوصى بالمراجعة'), color: rgb(0.753, 0.314, 0.302), text: rgb(0.706, 0.137, 0.094), takeaway: t('Priority for focused review -- revisit the method itself, not just more attempts.', 'أولوية للمراجعة المركزة: راجع طريقة الحل نفسها، وليس فقط عدد المحاولات.') };
 }
 
@@ -244,9 +245,9 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
 
     const cardW = (PAGE_W - 2 * MARGIN - 3 * 10) / 4, cardH = 58;
     const cards: [string, string, string][] = [
-      [t('DRAFT-KEY MATCHES', 'الإجابات الصحيحة'), `${C}/${N}`, t(`${pct1(C, N)}% of this sample`, `نسبة ${pct1(C, N)}% من العينة`)],
+      [t('CORRECT ANSWERS', 'الإجابات الصحيحة'), `${C}/${N}`, t(`${pct1(C, N)}% of this sample`, `نسبة ${pct1(C, N)}% من العينة`)],
       [t('ATTEMPTED', 'الأسئلة المجابة'), `${A}/${N}`, t(`${pct1(A, N)}% response coverage`, `تغطية ${pct1(A, N)}% من الأسئلة`)],
-      [t('PROPOSED DOMAINS', 'المجالات'), `${nD}`, t('Small samples; not normed', 'عينات صغيرة غير معيارية')],
+      [t('SKILL AREAS', 'المجالات'), `${nD}`, t('Practice results by area', 'نتائج التدريب حسب المجال')],
       [t('CONSISTENCY', 'الاتساق'), consistency, t(`${stdevPct.toFixed(1)}pt spread`, `تفاوت ${stdevPct.toFixed(1)} نقطة`)],
     ];
     cards.forEach((c, i) => {
@@ -267,7 +268,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     if (wNon > 0) { page.drawRectangle({ x: bx, y: y - barH, width: wNon, height: barH, color: CORAL }); bx += wNon; }
     if (wSkip > 0) { page.drawRectangle({ x: bx, y: y - barH, width: wSkip, height: barH, color: rgb(0.8, 0.82, 0.84) }); }
     y -= barH + 14;
-    const legend: [string, any][] = [[t(`${C} key matches`, `صحيحة ${C}`), TEAL], [t(`${W} non-matches`, `غير صحيحة ${W}`), CORAL], [t(`${S} skipped`, `متروكة ${S}`), rgb(0.8, 0.82, 0.84)]];
+    const legend: [string, any][] = [[t(`${C} correct`, `صحيحة ${C}`), TEAL], [t(`${W} incorrect`, `غير صحيحة ${W}`), CORAL], [t(`${S} skipped`, `متروكة ${S}`), rgb(0.8, 0.82, 0.84)]];
     let lx = MARGIN;
     legend.forEach(([t, col]) => {
       page.drawRectangle({ x: lx, y: y - 7, width: 8, height: 8, color: col });
@@ -282,30 +283,30 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     if (A === 0) {
       insight1 = t('Answered-item performance cannot be described: no saved selections were recorded in this run. Attempting reviewed items across domains would give this report something to describe.', 'لا يمكن وصف الأداء لأنه لم تسجل أي إجابات محفوظة في هذه المحاولة. حل أسئلة في مختلف المجالات سيعطي هذا التقرير ما يصفه.');
     } else if (C === N) {
-      insight1 = t('All saved selections matched the stored draft keys in this sample. Use the practice plan for maintenance and transfer -- no lower-agreement domain was found in this run.', 'جميع الإجابات المحفوظة صحيحة في هذه العينة. استخدم خطة التدريب للمحافظة على المستوى، فلم يظهر مجال أضعف في هذه المحاولة.');
+      insight1 = t('You answered every question correctly. Use the practice plan to maintain your skills and apply them to new questions.', 'جميع الإجابات المحفوظة صحيحة في هذه العينة. استخدم خطة التدريب للمحافظة على المستوى، فلم يظهر مجال أضعف في هذه المحاولة.');
     } else {
       const first = top3[0];
-      insight1 = t(`Start with ${DL[first.domain] ?? first.domain}: ${first.correct}/${first.total} draft-key matches were recorded. This is the first review priority under the report rules, not a diagnosis or a stable weakness.`, `ابدأ بمجال ${DL[first.domain] ?? first.domain}: سجلت فيه ${first.correct} إجابة صحيحة من ${first.total}. هذه أول أولوية للمراجعة حسب قواعد التقرير، وليست تشخيصا ولا نقطة ضعف ثابتة.`);
+      insight1 = t(`Start with ${DL[first.domain] ?? first.domain}: ${first.correct}/${first.total} answers were correct. Start your review here based on this attempt.`, `ابدأ بمجال ${DL[first.domain] ?? first.domain}: سجلت فيه ${first.correct} إجابة صحيحة من ${first.total}. هذه أول أولوية للمراجعة حسب قواعد التقرير، وليست تشخيصا ولا نقطة ضعف ثابتة.`);
     }
     y = drawParagraph(page, insight1, MARGIN, y, PAGE_W - 2 * MARGIN, 10, font, BODY, 13) - 8;
 
     if (strongest && top3.length && strongest.domain !== top3[0].domain && A > 0 && C !== N) {
-      const insight2 = t(`Your strongest result in this sample was ${DL[strongest.domain] ?? strongest.domain}: ${strongest.correct}/${strongest.total} matches (${pct1(strongest.correct, strongest.total)}%). Carrying that method into weaker domains is one way to use this run.`, `أقوى نتيجة لك في هذه العينة كانت في مجال ${DL[strongest.domain] ?? strongest.domain}: ${strongest.correct} صحيحة من ${strongest.total}، بنسبة ${pct1(strongest.correct, strongest.total)}%. نقل طريقة تفكيرك فيه إلى المجالات الأضعف طريقة جيدة للاستفادة من هذه المحاولة.`);
+      const insight2 = t(`Your strongest result in this sample was ${DL[strongest.domain] ?? strongest.domain}: ${strongest.correct}/${strongest.total} correct (${pct1(strongest.correct, strongest.total)}%). Carrying that method into weaker domains is one way to use this run.`, `أقوى نتيجة لك في هذه العينة كانت في مجال ${DL[strongest.domain] ?? strongest.domain}: ${strongest.correct} صحيحة من ${strongest.total}، بنسبة ${pct1(strongest.correct, strongest.total)}%. نقل طريقة تفكيرك فيه إلى المجالات الأضعف طريقة جيدة للاستفادة من هذه المحاولة.`);
       y = drawParagraph(page, insight2, MARGIN, y, PAGE_W - 2 * MARGIN, 10, font, BODY, 13) - 8;
     }
     if (minDomain && maxDomain && minDomain.domain !== maxDomain.domain) {
-      const insight3 = t(`Agreement rates ranged from ${pct1(minDomain.correct, minDomain.total)}% (${DL[minDomain.domain] ?? minDomain.domain}) to ${pct1(maxDomain.correct, maxDomain.total)}% (${DL[maxDomain.domain] ?? maxDomain.domain}) across domains in this sample.`, `تراوحت نسب الإجابات الصحيحة بين ${pct1(minDomain.correct, minDomain.total)}% في ${DL[minDomain.domain] ?? minDomain.domain} و ${pct1(maxDomain.correct, maxDomain.total)}% في ${DL[maxDomain.domain] ?? maxDomain.domain}.`);
+      const insight3 = t(`Percentages correct ranged from ${pct1(minDomain.correct, minDomain.total)}% (${DL[minDomain.domain] ?? minDomain.domain}) to ${pct1(maxDomain.correct, maxDomain.total)}% (${DL[maxDomain.domain] ?? maxDomain.domain}) across domains in this sample.`, `تراوحت نسب الإجابات الصحيحة بين ${pct1(minDomain.correct, minDomain.total)}% في ${DL[minDomain.domain] ?? minDomain.domain} و ${pct1(maxDomain.correct, maxDomain.total)}% في ${DL[maxDomain.domain] ?? maxDomain.domain}.`);
       y = drawParagraph(page, insight3, MARGIN, y, PAGE_W - 2 * MARGIN, 10, font, BODY, 13) - 8;
     }
     if (W > 0 || S > 0) {
-      const insight4 = t(`This run recorded ${W} non-matching answer${W === 1 ? '' : 's'} and ${S} skipped question${S === 1 ? '' : 's'}. A higher share of skips over non-matches often points to timing or an unfamiliar format; a higher share of non-matches often points to the reasoning method itself.`, `سجلت هذه المحاولة عدد ${W} من الإجابات غير الصحيحة و ${S} من الأسئلة المتروكة. كثرة الأسئلة المتروكة تشير غالبا إلى ضيق الوقت أو شكل سؤال غير مألوف، وكثرة الإجابات غير الصحيحة تشير غالبا إلى طريقة التفكير نفسها.`);
+      const insight4 = t(`This run recorded ${W} incorrect answer${W === 1 ? '' : 's'} and ${S} skipped question${S === 1 ? '' : 's'}. A higher share of skipped questions may point to timing or an unfamiliar format; more incorrect answers may suggest that the reasoning method needs practice.`, `سجلت هذه المحاولة عدد ${W} من الإجابات غير الصحيحة و ${S} من الأسئلة المتروكة. كثرة الأسئلة المتروكة تشير غالبا إلى ضيق الوقت أو شكل سؤال غير مألوف، وكثرة الإجابات غير الصحيحة تشير غالبا إلى طريقة التفكير نفسها.`);
       y = drawParagraph(page, insight4, MARGIN, y, PAGE_W - 2 * MARGIN, 10, font, BODY, 13) - 10;
     }
 
     const boxH = 50;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: PAGE_W - 2 * MARGIN, height: boxH, color: rgb(0.933, 0.949, 0.949) });
     page.drawText(t('READ THE PROFILE IN CONTEXT', 'اقرأ النتائج في سياقها'), { x: MARGIN + 16, y: y - 18, size: 8, font: bold, color: NAVY });
-    drawParagraph(page, t('This is a technical practice run with unapproved English draft questions. Raw key agreement is not an intelligence test score, percentile, pass/fail decision or validated measure of ability.', 'هذه محاولة تدريب تقنية بأسئلة تجريبية. عدد الإجابات الصحيحة ليس درجة ذكاء ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
+    drawParagraph(page, t('These practice results can guide your review. They do not provide an intelligence score, percentile, pass/fail decision or validated measure of ability.', 'تساعدك نتائج التدريب على اختيار ما تراجعه. ولا تقدم درجة ذكاء أو ترتيبا مئينيا أو قرار نجاح أو رسوب أو مقياسا معتمدا للقدرات.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.5, font, rgb(0.278, 0.325, 0.4), 11.5);
     footer(page);
   }
 
@@ -316,7 +317,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     let y = PAGE_H - 110;
     page.drawText(t('Your domain performance map', 'خريطة أدائك في المجالات'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
     y -= 26;
-    y = drawParagraph(page, t('Each spoke is one proposed domain; distance from the center is the share of draft-key matches recorded in that domain. The shape is a quick visual read, not a scored profile.', 'كل محور يمثل مجالا واحدا، والمسافة من المركز هي نسبة الإجابات الصحيحة في ذلك المجال. الشكل قراءة بصرية سريعة وليس ملفا مقيسا بدرجات.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 10;
+    y = drawParagraph(page, t('Each spoke represents one skill area. Points farther from the center show a higher percentage of correct answers.', 'كل محور يمثل مجالا واحدا، والمسافة من المركز هي نسبة الإجابات الصحيحة في ذلك المجال. الشكل قراءة بصرية سريعة وليس ملفا مقيسا بدرجات.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 10;
 
     if (nD >= 3) {
       const cx = PAGE_W / 2, cy = y - 190, maxR = 150;
@@ -342,7 +343,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
       y = cy - maxR - 46;
     } else {
       y -= 40;
-      page.drawText(t('Not enough proposed domains were recorded in this run to draw a performance map.', 'لم تسجل مجالات كافية في هذه المحاولة لرسم خريطة الأداء.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
+      page.drawText(t('This attempt covered too few skill areas to draw a performance map.', 'لم تسجل مجالات كافية في هذه المحاولة لرسم خريطة الأداء.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
       y -= 30;
     }
 
@@ -359,7 +360,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     let y = PAGE_H - 110;
     page.drawText(t('Your domain breakdown', 'تفاصيل أدائك في كل مجال'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
     y -= 26;
-    y = drawParagraph(page, t('Bars show draft-key matches divided by all questions assigned to each proposed domain, with a one-line read on what the band suggests for that domain specifically.', 'يوضح كل شريط نسبة الإجابات الصحيحة من كل أسئلة المجال، مع سطر واحد يشرح ما تعنيه هذه النسبة لذلك المجال.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 14;
+    y = drawParagraph(page, t('Each bar shows the percentage of all questions you answered correctly in that skill area. The note suggests what to review.', 'يوضح كل شريط نسبة الإجابات الصحيحة من كل أسئلة المجال، مع سطر واحد يشرح ما تعنيه هذه النسبة لذلك المجال.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 14;
 
     domains.forEach((s) => {
       const b = band(s.correct, s.attempted, s.total, ar);
@@ -393,7 +394,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     let y = PAGE_H - 110;
     page.drawText(t('Turn results into practice', 'حول النتائج إلى تدريب'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
     y -= 26;
-    y = drawParagraph(page, t('Priorities are ordered by lowest exact domain key-agreement rate. Ties use the higher skipped share, then alphabetical domain ID.', 'رتبت الأولويات من أقل نسبة إجابات صحيحة في المجال، وعند التساوي حسب نسبة الأسئلة المتروكة الأعلى.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 18;
+    y = drawParagraph(page, t('Start with the skill areas where you answered the fewest questions correctly as a percentage. If two percentages are equal, start with the area where you skipped more questions.', 'رتبت الأولويات من أقل نسبة إجابات صحيحة في المجال، وعند التساوي حسب نسبة الأسئلة المتروكة الأعلى.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 18;
 
     if (A === 0 || C === N) {
       page.drawText(t('No domain-level practice priorities apply to this run -- see the note on the profile page.', 'لا توجد أولويات تدريب على مستوى المجالات لهذه المحاولة، راجع الملاحظة في صفحة الملف التدريبي.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
@@ -407,7 +408,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
         page.drawText(String(i + 1).padStart(2, '0'), { x: MARGIN + 18, y: y - 28, size: 18, font: bold, color: CORAL });
         const tx = MARGIN + 58;
         page.drawText(DL[s.domain] ?? s.domain, { x: tx, y: y - 16, size: 12, font: bold, color: NAVY });
-        page.drawText(t(`${s.correct}/${s.total} matches | ${w} non-matches | ${s.skipped} skipped`, `صحيحة ${s.correct}/${s.total} | غير صحيحة ${w} | متروكة ${s.skipped}`), { x: tx, y: y - 29, size: 8, font, color: MUTED });
+        page.drawText(t(`${s.correct}/${s.total} correct | ${w} incorrect | ${s.skipped} skipped`, `صحيحة ${s.correct}/${s.total} | غير صحيحة ${w} | متروكة ${s.skipped}`), { x: tx, y: y - 29, size: 8, font, color: MUTED });
         drawParagraph(page, DT[s.domain] ?? t("Review this domain's items with a qualified reviewer.", 'راجع أسئلة هذا المجال مع مراجع مؤهل.'), tx, y - 42, PAGE_W - 2 * MARGIN - 70, 8.5, font, BODY, 11);
         page.drawText(t('Checkpoint: solve 3 reviewed parallel items and explain the reasoning.', 'نقطة تحقق: حل 3 أسئلة مشابهة واشرح طريقة تفكيرك.'), { x: tx, y: y - 64, size: 7.5, font, color: MUTED });
         y -= cardH + 10;
@@ -418,12 +419,12 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     const boxH = 102;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: PAGE_W - 2 * MARGIN, height: boxH, color: rgb(0.933, 0.949, 0.949) });
     page.drawText(t('HOW THIS REPORT IS BUILT', 'كيف أعد هذا التقرير'), { x: MARGIN + 16, y: y - 18, size: 8, font: bold, color: NAVY });
-    drawParagraph(page, t('Domains are proposed, unvalidated groupings, not clinically normed subscales. Scoring counts exact matches against a draft answer key only -- there is no partial credit or time weighting. Priorities are ranked by lowest domain match rate, tie-broken by skip share, then domain ID. Color bands (teal / amber / coral / gray) describe the recorded rate only and carry no pass or fail meaning. This document and its data are generated per run and are not stored as a scored profile beyond this report.', 'المجالات تقسيمات مقترحة غير معتمدة، وليست مقاييس فرعية معيارية. يحسب التقييم الإجابات المطابقة لمفتاح الإجابة فقط، دون درجات جزئية أو وزن للوقت. ترتب الأولويات من أقل نسبة صحيحة في المجال، وعند التساوي حسب نسبة الأسئلة المتروكة. ألوان الأشرطة تصف النسبة المسجلة فقط ولا تعني نجاحا أو رسوبا. ينشأ هذا التقرير لكل محاولة ولا يحفظ كملف درجات بعده.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.3, font, rgb(0.278, 0.325, 0.4), 11.5);
+    drawParagraph(page, t('Each question counts equally, and partial answers receive no credit. The percentages include skipped questions. Review starts with the skill areas with the lowest percentages correct. The colors describe this attempt and do not indicate a pass or fail.', 'لكل سؤال الوزن نفسه، ولا توجد درجات جزئية. تشمل النسب الأسئلة المتروكة. ابدأ بمراجعة المجالات ذات النسب الأقل من الإجابات الصحيحة. تصف الألوان أداءك في هذه المحاولة ولا تشير إلى نجاح أو رسوب.'), MARGIN + 16, y - 32, PAGE_W - 2 * MARGIN - 32, 8.3, font, rgb(0.278, 0.325, 0.4), 11.5);
     y -= boxH + 14;
 
     page.drawText(t('How to use your next attempt', 'كيف تستفيد من محاولتك القادمة'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
     y -= 18;
-    drawParagraph(page, t('Review the method first. Use new, reviewed questions rather than memorizing the same draft items. This run contains no response-time evidence, calibrated norms or validated intelligence estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
+    drawParagraph(page, t('Review the method first. Practise with new questions and explain how you reached each answer. This run contains no response-time evidence, calibrated norms or validated intelligence estimate.', 'راجع طريقة الحل أولا. تدرب على أسئلة جديدة بدلا من حفظ الأسئلة نفسها. لا تتضمن هذه المحاولة قياسا لزمن الإجابة ولا معايير مقننة ولا تقديرا معتمدا لنسبة الذكاء.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, BODY, 13);
     footer(page);
   }
 
@@ -694,7 +695,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
       [t('Guessing noise', 'تأثير التخمين'), lv(A > 0 && acc < 0.35, A > 0 && acc < 0.5), t(`${pct1(C, A)}% of answered items were correct. Results close to chance are hard to read.`, `نسبة الصحيح من المجاب ${pct1(C, A)}%. النتائج القريبة من الصدفة صعبة التفسير.`)],
       [t('Small samples per domain', 'عينات صغيرة في كل مجال'), lv(minTotal < 5, minTotal < 10), t(`The smallest domain has ${minTotal} questions. One answer can move a small domain a lot.`, `أصغر مجال فيه ${minTotal} أسئلة. إجابة واحدة قد تغير نسبة المجال الصغير كثيرا.`)],
       [t('Uneven profile', 'تفاوت الملف'), lv(stdevPct >= 24, stdevPct >= 12), t(`Spread between domains is ${stdevPct.toFixed(1)} points. Confirm big gaps with a second attempt.`, `التفاوت بين المجالات ${stdevPct.toFixed(1)} نقطة. أكد الفجوات الكبيرة بمحاولة ثانية.`)],
-      [t('Draft question bank', 'بنك أسئلة تجريبي'), 2, t('Questions are not yet reviewed or normed. Treat every number as practice feedback only.', 'الأسئلة لم تراجع أو تقنن بعد. اعتبر كل رقم ملاحظة تدريب فقط.')],
+      [t('Scope of the results', 'حدود النتائج'), 2, t('Use these practice results to guide your next steps.', 'استخدم نتائج التدريب لاختيار خطواتك التالية.')],
       [t('Language and format', 'اللغة وشكل السؤال'), 1, t('Some language items stay in English. Reading speed and the device used may affect results.', 'بعض أسئلة اللغة تبقى بالإنجليزية. سرعة القراءة والجهاز المستخدم قد يؤثران في النتائج.')],
     ];
     const LV = [[t('Low', 'منخفض'), TEAL], [t('Medium', 'متوسط'), AMBER], [t('High', 'مرتفع'), CORAL]] as [string, any][];
@@ -764,7 +765,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
-    const sig1 = ar ? B.signatureAr : B.signatureEn;
+    const sig1 = ar ? B.signatureArCert : B.signatureEnCert;
     if (sig1) { const dm = fit(sig1, 150, 50); page.drawImage(sig1, { x: MARGIN, y: sigY + 28, width: dm.width, height: dm.height }); }
     page.drawLine({ start: { x: MARGIN, y: sigY + 26 }, end: { x: MARGIN + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
     page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
@@ -862,8 +863,8 @@ export async function reportPdfBytes(d: ReportMail): Promise<Uint8Array> {
 function reportSummaryHtml(d: ReportMail): string {
   const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   const sigs = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
+    <td style="padding-right:24px;vertical-align:bottom"><img src="${documentOrigin()}/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
+    <td style="vertical-align:bottom"><img src="${documentOrigin()}/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
   </tr></table>`;
   if (d.lang === 'ar') {
     return `<div dir="rtl" lang="ar" style="font-family:Tahoma,Arial,sans-serif;color:#1D2939;max-width:560px;text-align:right">
@@ -876,12 +877,12 @@ function reportSummaryHtml(d: ReportMail): string {
   }
   return `<div style="font-family:Arial,sans-serif;color:#1D2939;max-width:560px">
   <p>Hi ${esc(d.name)},</p>
-  <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Your saved draft-key agreement: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
+  <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Correct answers: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
   <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR) and your completion certificate are both attached to this email as PDF files.</p>
-  <p style="color:#667085;font-size:12px">This is a technical practice run with an unapproved draft question bank. It is not a validated intelligence assessment, percentile, pass/fail decision, or accredited credential.</p>
+  <p style="color:#667085;font-size:12px">These practice results are for learning and do not provide a validated intelligence score, percentile, pass/fail decision or accredited credential.</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
-    <td style="padding-right:24px;vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
-    <td style="vertical-align:bottom"><img src="https://staging.omsaze.com/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
+    <td style="padding-right:24px;vertical-align:bottom"><img src="${documentOrigin()}/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
+    <td style="vertical-align:bottom"><img src="${documentOrigin()}/assets/signature-ar.png" alt="محمد طاهر عشعش" width="120" style="display:block;max-width:120px;height:auto"></td>
   </tr></table>
   </div>`;
 }
