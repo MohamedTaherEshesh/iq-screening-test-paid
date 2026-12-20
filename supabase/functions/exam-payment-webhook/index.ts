@@ -1,3 +1,4 @@
+import { dispatchPaidReport } from '../_shared/report-worker-request.ts';
 import {requireStaging,stagingDb} from './_shared/staging-db.ts';
 import {paymentTestConfig,paymentTestOutcome} from './_shared/payment-test-contract.ts';
 import {verifyPaymobSandboxHmac} from './_shared/paymob-sandbox-webhook.ts';
@@ -62,7 +63,16 @@ Deno.serve(async req=>{
   const {data:state,error}=await db.rpc('record_exam_payment_event',{p_txn:event.transaction,p_order:event.order,p_integration:config.integration,p_amount:event.amount,p_currency:'EGP',p_outcome:event.outcome});
   if(error)return reply({error:'Could not record callback'},503);
   if(state==='invalid'||state==='conflict')return reply({error:'Conflicting callback'},409);
-  if(state==='paid') await sendReportIfNewlyPaid(db, event.order);
+  if(state==='paid') {
+   if (Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev') {
+    const { data: payment, error: lookupError } = await db.from('exam_payments')
+      .select('id,report_emailed_at').eq('paymob_order_id', event.order).maybeSingle();
+    if (lookupError || !payment) return reply({error:'Could not queue paid report'},503);
+    if (!payment.report_emailed_at) await dispatchPaidReport(payment.id);
+   } else {
+    await sendReportIfNewlyPaid(db, event.order);
+   }
+  }
   return reply({ok:true,state});
  }catch{return reply({error:'Callback unavailable'},503)}
 });

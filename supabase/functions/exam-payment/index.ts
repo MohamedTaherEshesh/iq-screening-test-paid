@@ -1,3 +1,4 @@
+import { renderPaidCertificate, renderPaidReport } from '../_shared/report-worker-client.ts';
 // Real pay-to-unlock gate for a finished exam session, using Paymob SANDBOX
 // (test-mode) keys only -- no real money moves. Separate from paymob-test,
 // which stays a standalone plumbing exercise that never unlocks anything.
@@ -141,6 +142,9 @@ Deno.serve(async (req) => {
     }
 
     if (b.action === 'email' || b.action === 'report') {
+      const dev = Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev';
+      const render = dev ? renderPaidReport : reportPdfBytes;
+      const renderCertificate = dev ? renderPaidCertificate : certificatePdfBytes;
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
@@ -169,7 +173,7 @@ Deno.serve(async (req) => {
       };
       if (b.action === 'report') {
         try {
-          const bytes = await reportPdfBytes(report);
+          const bytes = await render(report);
           return new Response(new Uint8Array(bytes), {status:200, headers:{
             'content-type':'application/pdf','content-disposition':'attachment; filename="mindproof-report.pdf"',
             'cache-control':'no-store','vary':'origin',...cors,
@@ -178,11 +182,11 @@ Deno.serve(async (req) => {
       }
       let certBytes: Uint8Array;
       try {
-        certBytes = await certificatePdfBytes({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
+        certBytes = await renderCertificate({name, candidateNo: session.candidate_no, nameAr: session.candidate_name_ar ?? undefined, date: verification.date, correct, total, pctl: 0, iq: 0, lang,
           verifyCode: verification.code, verifyUrl: verification.url, examTag: session.exam_tag as string});
       } catch { return reply({error:'Could not generate certificate.'}, 500); }
       try {
-        await deliverReportMail({...report, certificateBytes: certBytes});
+        await deliverReportMail({...report, certificateBytes: certBytes}, render);
       } catch (e) {
         console.error('report email failed', e instanceof Error ? e.message : 'unknown');
         return reply({error:'Could not send the email right now. Try again shortly.'}, 503);
