@@ -2,11 +2,11 @@ import { resolveFunctionProject } from './function-project.ts';
 
 export async function invokeWorker(slug: string, payload: unknown, timeout = 25_000): Promise<Response> {
   const { url } = resolveFunctionProject();
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!serviceKey) throw new Error('Report worker service credential unavailable');
+  const workerSecret = Deno.env.get('OMSAZE_REPORT_WORKER_SECRET');
+  if (!workerSecret) throw new Error('Report worker service credential unavailable');
   const response = await fetch(`${url}/functions/v1/${slug}`, {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + serviceKey, 'content-type': 'application/json' },
+    headers: { 'x-omsaze-report-worker': workerSecret, 'content-type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(timeout),
   });
