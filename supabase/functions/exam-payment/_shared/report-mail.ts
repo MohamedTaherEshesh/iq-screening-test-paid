@@ -771,8 +771,6 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     page.drawText(t(SIGNER.name, 'محمد طاهر عشعش'), { x: MARGIN, y: sigY + 12, size: 10, font: bold, color: NAVY });
     page.drawText(t(SIGNER.title, SIGNER.titleAr), { x: MARGIN, y: sigY, size: 8.5, font, color: MUTED });
     page.drawLine({ start: { x: rightX, y: sigY + 26 }, end: { x: rightX + sigBlockW, y: sigY + 26 }, thickness: 0.7, color: NAVY });
-    page.drawText('OMSAZE', { x: rightX, y: sigY + 12, size: 10, font: bold, color: NAVY });
-    page.drawText('Digital Labs', { x: rightX, y: sigY, size: 8.5, font, color: MUTED });
     footer(page);
   }
 
@@ -843,6 +841,15 @@ export async function assembleReport(d: ReportMail, sections: ReportSection[]): 
     if (key !== 'cover') drawFooter(page, `${i + 1} / ${pages.length}`);
     const image = raw.node.newXObject('Seal', seal);
     raw.pushOperators(pushGraphicsState(), translate((PAGE_W - 40) / 2, 11), scale(40, 40), drawObject(image), popGraphicsState());
+    if (key === 'verify') {
+      const sealSize = 76;
+      const signatureBlockCenter = MARGIN + 105;
+      const center = ar ? signatureBlockCenter : PAGE_W - signatureBlockCenter;
+      raw.pushOperators(
+        pushGraphicsState(), translate(center - sealSize / 2, MARGIN + 86),
+        scale(sealSize, sealSize), drawObject(image), popGraphicsState(),
+      );
+    }
     if (key === 'contents') {
       for (const row of contents) {
         const pageIndex = pages.findIndex(entry => entry.key === row.key);
