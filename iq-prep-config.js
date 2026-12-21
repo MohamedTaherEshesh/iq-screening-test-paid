@@ -420,6 +420,62 @@
 // archetypes (including several whole families checked and rejected this run) remain
 // exhausted; growth per run is slowing, and a reading-comprehension/data-interpretation
 // passage format likely yields faster, safer growth than more one-off puzzle variants.
+//
+// RE-CHECK 2026-12-21 ~04:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts before adding anything -- 3,621 reviewed_approved rows across the
+// two university exam_tags (1,932 university-iq-preparation across 8 domains, 241-242
+// each; 1,691 university-cognitive-skills across 7 domains, 241-242 each; both include
+// the 2 dual-tagged rows), a larger jump since the last comment left in this file
+// (2026-12-17 ~02:2x UTC, 3,586) because several intervening hourly runs evidently added
+// rows without appending a note here -- the git log for this branch shows many
+// "hourly QA" commits in between describing those additions; nothing here contradicts
+// them, this is just this run's own fresh read. Re-confirmed this file, iq-prep.html and
+// iq-prep-client.js are unchanged and still line up with the deployed university-challenge
+// function (re-read live via the Supabase MCP tool this run: version 33, KNOWN_EXAM_TAGS,
+// settingsPolicy branch and 'critical' domain handling all still present) and with
+// public.exam_settings (still version 1 and version 2 both active=true for each exam_tag,
+// unchanged since 2026-12-10; the stale version-1 active flags remain a minor cleanup item
+// for Mohamed, not a blocker). university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched. No
+// live network request was made this run (no browser available; live E2E is reserved for
+// Mohamed), so 'enabled' stays false here pending his own round-trip verification -- at
+// the code/config level the iq-prep serving path (this file, iq-prep.html,
+// iq-prep-client.js) appears complete and consistent with the deployed backend, so the
+// one remaining step for this path is unchanged: Mohamed's own live round trip.
+// Before adding anything, ILIKE-searched prompt_en AND options_en/review_notes (several
+// prior runs only checked prompt_en, which missed fallacy-name content that only appears
+// in the options) for sunk cost (69 hits), anchoring (61 hits), survivorship bias (74
+// hits), false dilemma/dichotomy (53 hits) and slippery slope (123 hits) -- all confirmed
+// heavily saturated as distractor-fallacy-name content across many existing items, so none
+// of these were reused as a new item's correct answer. Also checked a critical-path-style
+// multi-stage scheduling idea and found 1 existing near-identical item (4-stage
+// parallel-dependency factory process), so did not reuse that framing either. Found 3
+// genuinely unused ideas instead (0 ILIKE hits each across prompt_en/options_en/
+// review_notes before insertion) and added exactly 3 new individually re-derived
+// questions: university-iq-preparation/critical (an availability-heuristic item: a
+// traveler judging flight risk from vivid plane-crash news coverage rather than unchanged
+// statistics, verified by elimination against sunk-cost/survivorship-bias/false-dilemma
+// distractors), university-iq-preparation/linguistic (a chiasmus recognition item, the
+// bank's third rhetorical-device item alongside existing zeugma and litotes items,
+// verified by checking the ABBA word-order structure against each option by hand; used a
+// common idiomatic proverb rather than any attributable copyrighted quotation), and
+// university-cognitive-skills/analytical (a break-even-point cost-analysis item: a bakery
+// with $1,200 fixed costs, $3/cake variable cost, $11/cake price, verified by solving
+// 1200/(11-3)=150 and cross-checking that revenue and total cost are both exactly $1,650
+// at 150 cakes). All three placed at the correct_index found most underrepresented in
+// their respective exam/domain at the time of insertion. New totals: 3,624
+// reviewed_approved rows (1,934 university-iq-preparation; 1,692
+// university-cognitive-skills; 2 dual-tagged), 36.2% of the 10,000-row target for the two
+// university exams combined (question_bank's grand total across ALL exam_tags is far
+// higher still because it also serves several corporate-tier exams outside this project's
+// two university exam_tags -- flagged in many prior runs' notes; Mohamed may want to
+// confirm which figure the 10,000 target was meant to track). Recommendation carried
+// forward unchanged: classic archetypes remain exhausted across virtually every domain
+// checked across this and many prior runs; narrow, individually-verified items (vocabulary,
+// rhetorical devices, named cognitive biases/fallacies not yet used, and novel cost/
+// scheduling framings) are still findable but at a slowing rate, and a reading-
+// comprehension/data-interpretation passage format likely yields faster, safer growth than
+// more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
