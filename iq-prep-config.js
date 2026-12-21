@@ -897,6 +897,76 @@
 // archetypes remain exhausted across virtually every domain and template tried across this
 // and many prior runs; a reading-comprehension/data-interpretation passage format remains the
 // most promising angle for faster, safer growth than further one-off puzzle variants.
+// RE-CHECK 2026-12-21 23:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,679 reviewed_approved rows across
+// the two university exam_tags (1,962 university-iq-preparation across 8 domains, all 245
+// except linguistic/numerical 246; 1,715 university-cognitive-skills across 7 domains, all
+// 245 except spatial/visual 244; 2 dual-tagged), matching the ~22:2x UTC run's note exactly.
+// Re-read the deployed university-challenge edge function source fresh via the Supabase MCP
+// tool this run (not trusted from any prior note, searched the raw source text directly for
+// each token): KNOWN_EXAM_TAGS present (includes 'university-iq-preparation'), resolveExamTag()
+// present, the settingsPolicy branch present and still validates cfg.domains against
+// [...DOMAINS,'critical'] via exam_settings_current -- all confirmed unchanged, still version
+// 33. Re-read public.exam_settings fresh: version 2 remains the newest/active row for both
+// exam_tags (university-iq-preparation: question_count=80, duration_seconds=4200;
+// university-cognitive-skills: question_count=60, duration_seconds=6300), but version 1 is
+// still also marked active=true for both -- same stale-flag cleanup item noted by many prior
+// runs, not a blocker (the function selects by RPC, not by this flag alone). Re-read
+// iq-prep-client.js directly: its start() request still sends
+// examTag:'university-iq-preparation' and settingsPolicy:true, matching the deployed
+// contract. university-config.js (Cognitive Skills flag, OMSAZE_ADVANCED70_CONFIG with no
+// examTag field) remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this
+// run; not touched. This file's OMSAZE_ADVANCED70_CONFIG (examTag:'university-iq-preparation')
+// remains enabled:false, unchanged, since no live network/browser round trip was made or
+// available this run (no browser tool in this session; live E2E remains reserved for Mohamed
+// per standing instruction) -- the iq-prep serving path remains code/config-complete and
+// consistent with the deployed backend; the one remaining step is unchanged: Mohamed's own
+// live round trip.
+// NEW THIS RUN (minor, non-blocking): noticed both university-config.js and this file declare
+// the same global variable name, window.OMSAZE_ADVANCED70_CONFIG, for what are really two
+// different exams' flags (this file's copy carries an extra examTag field to distinguish
+// itself). Checked which HTML pages load which script (grep across all *.html on this branch):
+// iq-prep.html loads only this file; university.html and paymob-sandbox.html load only
+// university-config.js; no page currently loads both scripts together, so there is no live
+// collision today. Flagged here as a naming cleanup suggestion for Mohamed (e.g. rename this
+// file's export to OMSAZE_IQPREP_CONFIG) rather than changed now, since renaming it would
+// require also updating every reader of window.OMSAZE_ADVANCED70_CONFIG in this file's own
+// serving path and that is a code change beyond this run's read-mostly scope; not urgent.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas (painted-cube variants -- 83 hits, heavily saturated; a tetartoid solid --
+// 0 hits but judged too obscure/non-standard for a cognitive-skills item and skipped on
+// quality grounds rather than inserted just for novelty; triangular-number sums -- 6 hits;
+// OBSTREPEROUS/INSOLENT synonyms -- 1 hit each already, skipped to avoid a near-duplicate;
+// reflection/line-of-symmetry items -- 9 hits; map-scale distance -- 4 hits; tangram -- 2
+// hits; domino/chessboard tiling -- 16 hits; star-polygon/pentagram points -- 4 hits;
+// L-tromino dissection -- 4 hits; circular/round-table seating -- 5 hits) -- most already
+// present. Found 3 genuinely unused ideas instead (0 ILIKE hits each across
+// prompt_en/options_en bank-wide before insertion) and added exactly 3 new individually
+// re-derived questions: university-cognitive-skills/spatial (a rhombus-tile floor-covering
+// area problem -- a 12m x 8m floor tiled with rhombus tiles of diagonals 40cm/60cm needs
+// exactly 800 tiles; re-derived via floor area 960,000 cm^2 / tile area (40*60)/2=1,200 cm^2
+// = 800, an exact integer confirming the chosen numbers), university-iq-preparation/logical
+// (a Konigsberg-bridges Euler-path item -- four districts with 3/3/3/5 bridges each, re-derived
+// via Euler's theorem: 4 vertices of odd degree means no Eulerian path exists, since the
+// theorem requires exactly 0 or 2), and university-cognitive-skills/linguistic (INDEFATIGABLE
+// vocabulary synonym -> "Tireless", each distractor individually checked against the
+// dictionary definition to confirm no overlap). All three placed at the correct_index found
+// least-used in their respective exam/domain cell at the time of insertion
+// (cognitive-skills/spatial index 1 at 56 vs 58/74/56; iq-preparation/logical index 2 at 55
+// vs 59/74/58; cognitive-skills/linguistic index 2 at 56 vs 60/71/59). New totals: 3,682
+// reviewed_approved rows for the two university exams combined (1,963 university-iq-
+// preparation; 1,717 university-cognitive-skills; 2 dual-tagged), 36.8% of the combined
+// 10,000-row target (question_bank's grand total across ALL exam_tags is far higher still --
+// ~17,209 rows as read this run -- because it also serves several corporate-tier exam_tags
+// (c-level-*, senior-manager-*, manager-*, junior-*) entirely outside this project's two
+// university exam_tags; flagged again this run per many prior runs' notes -- Mohamed may
+// still want to confirm which figure the 10,000 target was meant to track). Recommendation
+// carried forward unchanged: classic puzzle archetypes remain largely exhausted across most
+// domains checked across many prior runs; narrow, individually-verified vocabulary and
+// named-concept items (this run's Konigsberg-bridges graph-theory item is a new modality for
+// the bank) remain findable but at a slowing rate. No production, main-branch, or
+// live-Paymob access this run; no destructive actions taken; no live browser/E2E testing
+// attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
