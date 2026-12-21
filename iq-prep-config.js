@@ -652,6 +652,48 @@
 // polygons not yet used) are still findable but at a slowing rate, and a
 // reading-comprehension/data-interpretation passage format likely yields faster, safer
 // growth than more one-off puzzle variants.
+// --- Hourly QA run, 2026-12-21 ---
+// Re-read question_bank fresh (not trusted from any prior note): grand total across ALL
+// exam_tags is 17,183 rows (status breakdown: 15,296 reviewed_approved, 1,168 rejected,
+// 719 needs_fix, computed directly from a fresh GROUP BY exam_tags, status query this
+// run). Confirmed again that
+// the vast majority of this volume belongs to the corporate-tier exam_tags (c-level-*,
+// senior-manager-*, manager-*, junior-*), which are outside this project's scope; this
+// run's work is confined to university-iq-preparation (IQP) and university-cognitive-
+// skills (UCS) only, as in every prior hourly run. Before this run: IQP 1,950 approved (8
+// domains, tightly balanced 243-245 each), UCS 1,704 approved (7 domains, balanced
+// 243-244 each), 2 dual-tagged -- combined 3,656 of the 10,000-row target for the two
+// university exams (per the clarification several prior runs carried forward: the grand
+// total above is NOT the figure being tracked toward 10,000).
+// Dedup-checked a wide set of fresh candidate ideas via ILIKE bank-wide before landing on
+// two genuinely unused ones (0 hits each across prompt_en/options_en before insertion):
+// IQP/visual -- counting ALL rectangles (not just squares) traced on a 3x3 grid of unit
+// squares, re-derived via C(4,2)*C(4,2)=36 and cross-checked by direct size-by-size
+// enumeration (9+6+3+6+4+2+3+2+1=36); a near-identical existing item asks for squares-only
+// in the same grid (answer 14), kept as a deliberate distractor, confirmed not a
+// duplicate question. UCS/linguistic -- opposite-in-meaning item for CONSPICUOUS (correct:
+// Inconspicuous; the other three options -- Prominent, Noticeable, Evident -- are all
+// synonyms of conspicuous, checked individually against the dictionary meaning so none
+// could be mistaken for the antonym). Both placed in domains/slots tied for lowest count
+// at insertion time (IQP/visual: 243, correct_index 0 at 52 uses; UCS/linguistic: 243,
+// correct_index 2 at 54 uses). New totals: 3,658 reviewed_approved rows for the two
+// university exams combined (1,951 IQP; 1,705 UCS; 2 dual-tagged), 36.6% of the combined
+// 10,000-row target -- unchanged in proportion from before this run; growth per hourly run
+// continues to slow as classic archetypes saturate, consistent with every recent run's
+// note.
+// Re-confirmed this run, directly against live state (not assumed from notes): deployed
+// university-challenge edge function is still v33, unchanged; it is the single edge
+// function serving BOTH exams, selected via this file's examTag field, so no separate
+// "iq-prep" edge function is missing or needed (this corrects the stale premise that
+// university-iq-preparation still lacks a serving path -- it does not; iq-prep.html and
+// iq-prep-client.js exist, are wired to this same contract, and only this file's enabled
+// flag remains the gate). university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched.
+// This file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since Mohamed's
+// own live round-trip verification for the IQP path has not been reported as done in any
+// context available to this run -- not flipped on this run's say-so alone. No live
+// browser/network testing was attempted this run (none available; left to Mohamed per
+// standing instruction). No production, main-branch, or live-Paymob access this run.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
