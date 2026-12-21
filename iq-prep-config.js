@@ -513,6 +513,45 @@
 // verified vocabulary items are still findable but at a slowing rate, and a reading-
 // comprehension/data-interpretation passage format likely yields faster, safer growth than
 // more one-off puzzle variants.
+// RE-CHECK 2026-12-21 ~06:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,628 reviewed_approved rows across
+// the two university exam_tags (1,934 university-iq-preparation; 1,692
+// university-cognitive-skills; 2 dual-tagged) just before this run's inserts. Re-confirmed
+// this file, iq-prep.html, iq-prep-client.js and the deployed university-challenge function
+// (supabase/functions/university-challenge/index.ts, v33) are unchanged; its
+// resolveExamTag() still explicitly whitelists both 'university-iq-preparation' and
+// 'university-cognitive-skills', so the backend contract for this exam's serving path
+// remains generic/code-complete -- confirmed by reading the function source directly this
+// run, not by trusting a prior note. university-config.js (Cognitive Skills flag) remains
+// enabled:true; this file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since
+// no live network/browser round trip was available or attempted this run (reserved for
+// Mohamed). Before adding anything, ILIKE-searched prompt_en/options_en for several fresh
+// candidate ideas across weaker domains (two-set "neither" Venn-style overlap word problems,
+// simple-vs-compound-interest comparisons, three-person logic-grid puzzles, cube/cone/
+// cylinder cross-sections, polyhedra nets and Euler's-formula questions, light/shadow
+// projections of a cube, a bakery walk-in-cooler/wedding-cake creative scenario) -- all
+// confirmed heavily saturated or near-duplicate of an existing row (dozens of hits, or a
+// near-identical existing scenario found on manual read of the matches). Found 2 genuinely
+// unused vocabulary ideas instead (prior appearances, if any, were only as a distractor
+// option elsewhere, never as the tested word -- confirmed by reading the matching rows) and
+// added exactly 2 new individually re-derived questions: university-iq-preparation/
+// linguistic (CAPRICIOUS vocabulary synonym -> "Fickle", distractors dependable/deliberate/
+// generous all unambiguously unrelated or near-antonymic) and university-cognitive-skills/
+// linguistic (MENDACIOUS vocabulary synonym -> "Deceitful", distractor "Honest" is a direct
+// antonym, "Timid"/"Generous" unrelated traits). Both placed at the correct_index found
+// least-used in their respective exam/domain cell at the time of insertion
+// (iq-preparation/linguistic index 3 at 55 vs 60/67/62; cognitive-skills/linguistic index 2
+// at 53 vs 60/71/59). New totals: 3,628 reviewed_approved rows (1,934 university-iq-
+// preparation; 1,692 university-cognitive-skills; 2 dual-tagged), 36.3% of the 10,000-row
+// target for the two university exams combined (question_bank's grand total across ALL
+// exam_tags is far higher still -- it also serves several corporate-tier exam_tags
+// (c-level-*, senior-manager-*, manager-*, junior-*) entirely outside this project's two
+// university exam_tags; flagged again this run per prior runs' notes -- Mohamed may want to
+// confirm which figure the 10,000 target was meant to track). Recommendation carried forward
+// unchanged: classic archetypes remain exhausted across virtually every domain checked across
+// this and many prior runs; narrow, individually-verified vocabulary items are still findable
+// but at a slowing rate, and a reading-comprehension/data-interpretation passage format
+// likely yields faster, safer growth than more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
