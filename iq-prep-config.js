@@ -552,6 +552,50 @@
 // this and many prior runs; narrow, individually-verified vocabulary items are still findable
 // but at a slowing rate, and a reading-comprehension/data-interpretation passage format
 // likely yields faster, safer growth than more one-off puzzle variants.
+// RE-CHECK 2026-12-21 ~13:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,652 reviewed_approved rows across
+// the two university exam_tags (1,946 university-iq-preparation across 8 domains, all 243
+// except linguistic 245 and logical 244; 1,702 university-cognitive-skills across 7
+// domains, all 243 except spatial 244; both totals include the 2 dual-tagged rows).
+// Re-confirmed this file, iq-prep.html, iq-prep-client.js and the deployed
+// university-challenge function (re-read live via the Supabase MCP tool this run) are
+// unchanged and still line up as described in prior notes above. university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run; not touched. No live network/browser round trip was made this run
+// (no browser available; live E2E is reserved for Mohamed), so 'enabled' stays false here
+// pending his own round-trip verification -- the iq-prep serving path remains
+// code/config-complete and consistent with the deployed backend; the one remaining step
+// is unchanged. Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for
+// several fresh candidate ideas (post hoc ergo propter hoc, look-and-say sequence,
+// truncated octahedron, geometric mean, obsequious, nonagon, hendecagon, affirming the
+// consequent, appeal to authority, false equivalence, moving the goalposts, no true
+// scotsman, regression to the mean, Texas sharpshooter fallacy, LCM) -- all of these had
+// at least 1 existing hit (several heavily saturated, e.g. nonagon x12, appeal to
+// authority x41, affirming the consequent x24), reconfirming prior runs' saturation
+// finding. Found 2 genuinely unused ideas instead (0 ILIKE hits each across
+// prompt_en/options_en bank-wide before insertion) and added exactly 2 new individually
+// re-derived questions: university-iq-preparation/linguistic (VOCIFEROUS vocabulary
+// synonym -> "Loud and vehemently insistent", distractor "Reserved and quiet" is a
+// near-antonym, "Meticulous and careful"/"Generous and kind" are unrelated personality
+// traits) and university-cognitive-skills/spatial (a regular hexadecagon
+// interior-angle-measure question -> 157.5 degrees, re-derived via (16-2)*180/16=157.5
+// and cross-checked against the general per-angle formula; distractors 150/155/160 are
+// plausible round numbers that do not satisfy the formula -- confirmed the bank had no
+// existing hexadecagon item, only nonagon and hendecagon ones for other polygon counts).
+// Both placed at the correct_index found least-used in their respective exam/domain cell
+// at the time of insertion (iq-preparation/linguistic index 3 at 56 vs 60/67/62;
+// cognitive-skills/spatial index 3 at 55 vs 58/56/74). New totals: 3,654
+// reviewed_approved rows (1,947 university-iq-preparation; 1,703
+// university-cognitive-skills; 2 dual-tagged), 36.5% of the 10,000-row target for the two
+// university exams combined (question_bank's grand total across ALL exam_tags is far
+// higher still because it also serves several corporate-tier exams outside this project's
+// two university exam_tags -- flagged in many prior runs' notes; Mohamed may want to
+// confirm which figure the 10,000 target was meant to track). Recommendation carried
+// forward unchanged: classic archetypes remain exhausted across virtually every domain
+// checked across this and many prior runs; narrow, individually-verified vocabulary and
+// named-polygon items are still findable but at a slowing rate, and a
+// reading-comprehension/data-interpretation passage format likely yields faster, safer
+// growth than more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
