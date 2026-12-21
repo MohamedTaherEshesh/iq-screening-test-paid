@@ -12,8 +12,14 @@ Deno.serve(async req => {
     if (raw.length > 512) return workerReply({ error: 'Request too large' }, 413);
     const { paymentId, includePdfs } = JSON.parse(raw);
     if (!isUuid(paymentId)) return workerReply({ error: 'Invalid payment reference' }, 400);
-    const sent = await deliverPaidReport(stagingDb(), paymentId);
-    return workerReply({ sent });
+    const outcome = await deliverPaidReport(stagingDb(), paymentId, includePdfs === true);
+    if (typeof outcome === 'boolean') return workerReply({ sent: outcome });
+    return workerReply({
+      sent: true,
+      subject: outcome.subject,
+      report: { filename: outcome.reportFilename, content: Buffer.from(outcome.reportBytes).toString('base64') },
+      certificate: { filename: outcome.certFilename, content: Buffer.from(outcome.certBytes).toString('base64') },
+    });
   } catch (error) {
     console.error('Paid report delivery failed', error instanceof Error ? error.message : 'unknown');
     return workerReply({ error: 'Paid report delivery unavailable' }, 503);
