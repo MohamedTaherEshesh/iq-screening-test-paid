@@ -852,6 +852,51 @@
 // run today) and narrow, specific vocabulary/named-concept items remain the most productive
 // angles; plain numeric/geometric puzzle templates are now very hard to vary without
 // duplicating existing content.
+// RE-CHECK 2026-12-21 ~22:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,677 reviewed_approved rows across
+// the two university exam_tags (1,962 university-iq-preparation across 8 domains, all 245
+// except linguistic/numerical 246; 1,713 university-cognitive-skills across 7 domains, all
+// 245 except spatial/visual 244; both totals include the 2 dual-tagged rows). Re-read this
+// file, iq-prep.html, iq-prep-client.js and the deployed university-challenge function fresh
+// (not trusted from any prior note): all unchanged -- resolveExamTag() still whitelists both
+// university exam tags, the settingsPolicy branch still validates domains against
+// [...DOMAINS,'critical'], iq-prep-client.js's start() request still sends
+// examTag:'university-iq-preparation' and settingsPolicy:true. university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run; not touched. This file's OMSAZE_IQPREP_CONFIG.enabled remains false,
+// unchanged, since no live network/browser round trip was made or available this run (no
+// browser tool in this session; live E2E remains reserved for Mohamed per standing
+// instruction) -- the iq-prep serving path remains code/config-complete and consistent with
+// the deployed backend; the one remaining step is unchanged: Mohamed's own live round trip.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas (successive-percentage discounts, modus tollens day-of-week, octadecagon
+// interior angle, VINDICTIVE synonym, cipher letter-shift ciphers, named-person attribute
+// elimination with pets, box/room space-diagonal, tea/coffee Venn overlap, bicycle
+// inner-tube/rubber-band/ceramic-mug divergent-use, marble ratio problems, ladder-against-
+// wall Pythagorean triples, regular-octahedron edge count, herbal-tea/cold-recovery
+// causation, circular reasoning, appeal-to-authority, equivocation, appeal-to-tradition) --
+// the large majority were already present, several heavily saturated (ladder-against-wall
+// alone had 9+ near-identical existing rows found across both exam tags; tea/coffee Venn,
+// bike-inner-tube reuse, rubber-band reuse, ceramic-mug reuse, cone slant-height/total-
+// surface-area, hexadecagon, octahedron-edge-count, equivocation and appeal-to-tradition
+// critical-reasoning items were each found to already exist near-verbatim), reconfirming the
+// saturation finding from every recent note above. Found exactly 2 genuinely unused ideas (0
+// ILIKE hits each across prompt_en/options_en bank-wide before insertion) and added exactly 2
+// new individually re-derived questions, both to university-cognitive-skills (the
+// lower-count exam, to narrow its gap with university-iq-preparation): visual (a
+// backward-shift-5 letter cipher decoding "YJS" to "TEN", re-derived letter-by-letter and
+// cross-checked by re-encoding forward) and analytical (a 4-friend pet-ownership elimination
+// puzzle -- Nour/Tamer/Salma/Khaled with parrot/turtle/hamster/snake -- re-derived by direct
+// elimination, confirming Nour's pet is uniquely forced to "parrot" even though Salma's and
+// Khaled's exact pets are left underdetermined by the stated clues). Both placed at
+// correct_index 3, the lowest-used slot in their respective exam/domain cell at insertion
+// time (cognitive-skills/visual: 45 vs 60/69/70; cognitive-skills/analytical: 54 vs
+// 59/62/70). New totals: 3,679 reviewed_approved rows for the two university exams combined
+// (1,962 university-iq-preparation; 1,715 university-cognitive-skills; 2 dual-tagged), 36.8%
+// of the combined 10,000-row target. Recommendation carried forward unchanged: classic
+// archetypes remain exhausted across virtually every domain and template tried across this
+// and many prior runs; a reading-comprehension/data-interpretation passage format remains the
+// most promising angle for faster, safer growth than further one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
