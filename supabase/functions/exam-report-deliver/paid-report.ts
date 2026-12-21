@@ -1,3 +1,4 @@
+import {mayUseDevBatchUnlock} from '../_shared/dev-batch-unlock.ts';
 import { stagingDb } from '../exam-payment/_shared/staging-db.ts';
 import { certificateVerification } from '../exam-payment/_shared/certificate-verify.ts';
 import { deliverReportMail, computeDomainStats } from '../exam-payment/_shared/report-mail.ts';
@@ -5,15 +6,16 @@ import { renderPaidCertificate, renderPaidReport } from '../_shared/report-worke
 
 export async function deliverPaidReport(db: ReturnType<typeof stagingDb>, paymentId: string): Promise<boolean> {
   const { data: payment, error: paymentError } = await db.from('exam_payments')
-    .select('id,state,test_id,candidate_id,report_emailed_at')
+    .select('id,state,test_id,candidate_id,report_emailed_at,transaction_id')
     .eq('id', paymentId).maybeSingle();
   if (paymentError) throw new Error('Paid payment query failed');
-  if (!payment || payment.state !== 'paid' || payment.report_emailed_at) return false;
+  if (!payment || payment.report_emailed_at) return false;
 
   const { data: { user }, error: userErr } = await db.auth.admin.getUserById(payment.candidate_id);
   if (userErr) throw new Error('Candidate lookup failed');
   if (!user?.email || !user.email_confirmed_at) return false;
   const email = user.email.toLowerCase();
+  if (payment.state !== 'paid' && !mayUseDevBatchUnlock(email, payment.test_id, payment)) return false;
 
   const { data: session, error: sessionError } = await db.from('university_challenge_sessions')
     .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
