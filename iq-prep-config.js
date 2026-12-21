@@ -736,6 +736,46 @@
 // unchanged in proportion from before this run; growth per hourly run continues to slow as
 // classic archetypes saturate, consistent with every recent run's note. No production,
 // main-branch, or live-Paymob access this run; no destructive actions taken.
+//
+// RE-CHECK 2026-12-21 18:23 UTC (hourly QA run, data/code-level only): re-read live via
+// the Supabase MCP tool rather than trusting the prior note -- deployed university-challenge
+// function still version 33, unchanged. public.exam_settings not re-touched this run.
+// university-config.js (Cognitive Skills flag) remains enabled:true per Mohamed's own
+// 2026-11-17 decision, unchanged this run; not touched. This file's
+// OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since no live network/browser
+// round trip was made or reported this run (no browser available; live E2E remains
+// reserved for Mohamed per standing instruction). iq-prep.html and iq-prep-client.js
+// unchanged; the serving path remains code/config-complete per every prior run's note.
+// Also noticed (not new, confirms prior runs' notes): this same question_bank table also
+// serves several corporate-tier exam_tags (junior/manager/senior-manager/c-level
+// cognitive-assessment and reasoning-score) entirely outside this task's scope -- those
+// rows are NOT counted in the 10,000-row target below, which applies only to the two
+// university exam_tags.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas across the two lowest-count cognitive-skills domains (analytical and
+// creative, both at 243): a 45-degree billiard-reflection "unfolding method" problem (a
+// similar 8x6-room item already exists in the bank, so chose different dimensions, 10x15,
+// giving a different bounce count so it is not a reskin), a runner-finishing-order logic
+// puzzle (heavily saturated, many near-identical variants found -- skipped), a three-person
+// logic grid (heavily saturated, 15+ near-identical variants found -- skipped), a
+// French/German two-set Venn "how many study neither" problem (heavily saturated, 20+
+// near-identical variants found -- skipped), a numeric sequence 3/8/15/24/35 (exact
+// duplicate already present, multiple times -- skipped), and a knights/knaves truth-teller
+// puzzle (heavily saturated, 10+ near-identical variants found -- skipped). Landed on two
+// fresh ideas with 0 bank-wide ILIKE hits: university-cognitive-skills/analytical (the
+// 10x15 billiard-reflection problem -- re-derived via the unfolding method: gcd(10,15)=5,
+// lcm=30, giving 2 vertical-wall bounces + 1 horizontal-wall bounce = 3 total bounces before
+// the ball first reaches a corner; sanity-checked the method against a square room, which
+// correctly gives 0 bounces) and university-cognitive-skills/creative (a new RAT item:
+// BOOK placed before CASE/MARK/WORM forms BOOKCASE/BOOKMARK/BOOKWORM, all standard
+// dictionary compounds; each distractor -- NOTE, HAND, TEXT -- individually checked and
+// confirmed to fail for at least one of the three stems). Both placed in the
+// domain/correct_index cell found least-used at the time of insertion (cognitive-skills/
+// analytical index 2 at 69; cognitive-skills/creative index 2 at 63). New totals: 3,663
+// reviewed_approved rows for the two university exams combined (1,955 IQP; 1,710 UCS; 2
+// dual-tagged), 36.6% of the combined 10,000-row target; cognitive-skills domains are now
+// fully balanced at 244 each across all 7 domains. No production, main-branch, or
+// live-Paymob access this run; no destructive actions taken.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
