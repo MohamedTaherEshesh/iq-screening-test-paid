@@ -596,6 +596,62 @@
 // named-polygon items are still findable but at a slowing rate, and a
 // reading-comprehension/data-interpretation passage format likely yields faster, safer
 // growth than more one-off puzzle variants.
+// RE-CHECK 2026-12-21 ~15:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,654 reviewed_approved rows across
+// the two university exam_tags (1,947 university-iq-preparation across 8 domains, all 243
+// except linguistic 245 and logical 244; 1,703 university-cognitive-skills across 7
+// domains, all 243 except numerical/spatial 244; both totals include the 2 dual-tagged
+// rows), matching the prior run's note from ~13:23 UTC. Re-read the deployed
+// university-challenge function source fresh via the Supabase MCP tool this run (not
+// trusting prior notes alone): confirmed KNOWN_EXAM_TAGS includes both university exam
+// tags, resolveExamTag() whitelists 'university-iq-preparation', and the settingsPolicy
+// branch validates cfg.domains against [...DOMAINS,'critical'] -- all unchanged from prior
+// notes. Also re-read iq-prep-client.js directly this run: its start() request sends
+// examTag:'university-iq-preparation' and settingsPolicy:true, matching the deployed
+// contract. public.exam_settings unchanged since 2026-12-10 (version 2 active for both
+// exam_tags; version-1 rows still also marked active=true, a minor stale-flag cleanup item
+// for Mohamed, not a blocker). university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched. No
+// live network/browser round trip was made this run (no browser available; live E2E is
+// reserved for Mohamed), so 'enabled' stays false here pending his own round-trip
+// verification -- the iq-prep serving path remains code/config-complete and consistent
+// with the deployed backend; the one remaining step is unchanged: Mohamed's own live round
+// trip. Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several
+// fresh candidate ideas (gambler's fallacy, halo effect, normalcy bias, base rate neglect,
+// bandwagon effect, malapropism, pangram, palindrome, heptagon, tridecagon, dodecahedron
+// vertex count, amortization, relay race, round robin, shoelace/binder-clip divergent use,
+// tournament bracket, illusory correlation, clustering illusion, icosagon, round/circular
+// table seating) -- most already had existing hits (several heavily saturated, e.g. relay
+// race x30, heptagon x15, base rate x16), but found 3 genuinely unused ideas (0 ILIKE hits
+// each across prompt_en/options_en bank-wide before insertion) and added exactly 3 new
+// individually re-derived questions: university-iq-preparation/critical (a normalcy-bias
+// item: coastal residents skip evacuating a Category 4 hurricane warning after years of
+// minor-damage warnings, verified by elimination against sunk-cost/survivorship-bias/
+// false-dilemma distractors, none of which fit the scenario), university-iq-preparation/
+// spatial (a regular pentadecagon interior-angle question -> 156 degrees, re-derived via
+// (15-2)*180/15=156 and cross-checked via the exterior-angle method 180-360/15=156; the
+// bank already had nonagon/hendecagon/hexadecagon interior-angle items per prior notes but
+// none for a 15-gon), and university-cognitive-skills/logical (a clustering-illusion item:
+// a basketball "hot hand" streak that season-long data shows is within normal chance
+// variation, verified by elimination against confirmation-bias/base-rate-neglect/anchoring
+// distractors, none of which fit the described mechanism as precisely as clustering
+// illusion / the hot-hand fallacy). All three placed in domains tied for the lowest count
+// in their respective exam at the time of insertion (iq-preparation: critical and spatial
+// were tied-lowest at 243 alongside analytical/creative/visual; cognitive-skills: logical
+// was tied-lowest at 243 alongside analytical/creative/linguistic/visual). New totals:
+// 3,657 reviewed_approved rows (1,949 university-iq-preparation; 1,704
+// university-cognitive-skills; 2 dual-tagged), 36.6% of the 10,000-row target for the two
+// university exams combined (question_bank's grand total across ALL exam_tags is far
+// higher still -- 17,180 rows as read fresh this run -- because it also serves several
+// corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*) entirely
+// outside this project's two university exam_tags; flagged again this run per many prior
+// runs' notes -- Mohamed may want to confirm which figure the 10,000 target was meant to
+// track). Recommendation carried forward unchanged: classic archetypes remain exhausted
+// across virtually every domain checked across this and many prior runs; narrow,
+// individually-verified items (named cognitive biases/illusions and specific named
+// polygons not yet used) are still findable but at a slowing rate, and a
+// reading-comprehension/data-interpretation passage format likely yields faster, safer
+// growth than more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
