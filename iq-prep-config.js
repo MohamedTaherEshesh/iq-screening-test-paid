@@ -776,6 +776,45 @@
 // dual-tagged), 36.6% of the combined 10,000-row target; cognitive-skills domains are now
 // fully balanced at 244 each across all 7 domains. No production, main-branch, or
 // live-Paymob access this run; no destructive actions taken.
+// RE-CHECK 2026-12-21 ~19:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,663 reviewed_approved rows across
+// the two university exam_tags (1,953 university-iq-preparation across 8 domains, all 244
+// except linguistic/numerical 245; 1,708 university-cognitive-skills across 7 domains, all
+// 244; 2 dual-tagged), matching the prior run's note from ~18:23 UTC exactly. Re-read the
+// deployed university-challenge edge function fresh via the Supabase MCP tool this run (not
+// trusting any prior note): still version 33, unchanged; it remains the single edge function
+// serving BOTH university exam tags via this file's examTag field, so no separate "iq-prep"
+// function is missing or needed. Re-confirmed iq-prep.html and iq-prep-client.js are
+// unchanged. university-config.js (Cognitive Skills flag) remains enabled:true per Mohamed's
+// own 2026-11-17 decision, unchanged this run; not touched. This file's
+// OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since no live network/browser
+// round trip was made or reported this run (no browser available; live E2E remains reserved
+// for Mohamed per standing instruction).
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas (rainfall table, weighted average, Pascal's triangle, digit sum -- all
+// already present, 2 hits each) and two genuinely unused ones (0 hits each): a USD/EUR
+// round-trip currency-conversion problem, and a two-city, five-day temperature
+// data-table-interpretation problem (a new reading format for this bank, following up on
+// prior runs' recommendation that non-puzzle formats have more room). Added exactly 2 new
+// individually re-derived questions: university-iq-preparation/numerical ($500 USD -> EUR at
+// 0.92, back to USD at 1.05; verified 500x0.92=460, 460x1.05=483, cross-checked via the
+// combined multiplier 0.92x1.05=0.966) and university-cognitive-skills/numerical (a Mon-Fri
+// two-city temperature table; verified per-day differences 3/2/4/0/4, so exactly 3 days meet
+// the ">=3 degrees" threshold, re-checked by re-subtracting each pair a second time). Both
+// placed at correct_index 3, the least-used answer slot in their respective exam/domain cell
+// at the time of insertion (iq-preparation/numerical: 56 vs 61/64/63;
+// cognitive-skills/numerical: 57 vs 69/60/58). New totals: 3,665 reviewed_approved rows for
+// the two university exams combined (1,954 university-iq-preparation; 1,709
+// university-cognitive-skills; 2 dual-tagged), 36.65% of the combined 10,000-row target
+// (question_bank's grand total across ALL exam_tags is far higher still -- it also serves
+// several corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*)
+// entirely outside this project's two university exam_tags; flagged again this run per many
+// prior runs' notes -- Mohamed may still want to confirm which figure the 10,000 target was
+// meant to track). Recommendation carried forward: classic puzzle archetypes remain
+// exhausted across virtually every domain checked across many prior runs; the
+// data-table/reading-comprehension format tried this run found two fresh, genuinely unused
+// ideas on the first attempt, so pursuing more items in that format next run looks promising.
+// No production, main-branch, or live-Paymob access this run; no destructive actions taken.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
