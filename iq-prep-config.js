@@ -815,6 +815,43 @@
 // data-table/reading-comprehension format tried this run found two fresh, genuinely unused
 // ideas on the first attempt, so pursuing more items in that format next run looks promising.
 // No production, main-branch, or live-Paymob access this run; no destructive actions taken.
+// RE-CHECK 2026-12-21 20:23 UTC (hourly QA run, data/code-level only): re-read live via the
+// Supabase MCP tool this run (not trusted from any prior note) -- deployed
+// university-challenge function still version 33 (id 1795fd4f-..., updated_at unchanged since
+// the 18:23 UTC check), unchanged. university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched. This
+// file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since no live
+// network/browser round trip was made or reported this run (no browser available; live E2E
+// remains reserved for Mohamed per standing instruction) -- the iq-prep serving path (this
+// file, iq-prep.html, iq-prep-client.js) remains code/config-complete and consistent with the
+// deployed backend; the one remaining step is unchanged: Mohamed's own live round trip.
+// This run's primary focus was question_bank growth (see question_bank review_notes /
+// email for detail): after extensive ILIKE dedup checking (both prompt_en and options_en)
+// across roughly 20 candidate ideas, found the classic-archetype saturation flagged in every
+// recent note above has deepened further -- nearly every template tried this run (seating/
+// language-assignment puzzles, pipe-and-tank work-rate, clock-hand angles, hiker/Pythagorean
+// displacement, verbal antonyms for several common words, polyhedron edge/vertex counts,
+// marbles/cards probability, simple interest) turned out to already have one or more
+// near-identical existing rows, confirming this is not a one-off finding. Added exactly 9
+// new individually re-derived questions this run, one per domain needed to keep both exams'
+// domains balanced, after each passed a 0-hit bank-wide ILIKE check: university-iq-preparation
+// (creative: SIDE+WALK/BAR/STEP RAT triple; critical: a recycling-program weaken-the-argument
+// item; logical: a Saturday/hiking modus-tollens item; visual: a non-square-rectangle
+// axis-of-symmetry count; numerical: a coffee-bean alligation/mixture problem; linguistic: a
+// FEATHER:BIRD::SCALE:FISH analogy) and university-cognitive-skills (analytical: a Sam/Tara
+// age word problem; creative: a SPOT/FLASH/HIGH+LIGHT RAT triple; logical: an invented-term
+// Zeltans/Quorvs/Bramlins syllogism, distinct from the bank's existing Vendalies/Trimoths one).
+// Did not add to iq-preparation/analytical, iq-preparation/spatial, cognitive-skills/
+// numerical, cognitive-skills/visual, or cognitive-skills/spatial this run: multiple
+// good-faith attempts per domain (box-weight deduction, cylinder volume, dodecahedron edges,
+// simple interest, cuboid space diagonal, hexagon triangulation, card/deck probability, and
+// others) were each checked and found to already exist near-verbatim elsewhere in the bank;
+// rather than insert a reskinned duplicate, those slots were left for a future run with a
+// fresher idea-generation angle. Recommendation carried forward and reinforced: the
+// reading-comprehension/data-interpretation passage format (tried successfully in an earlier
+// run today) and narrow, specific vocabulary/named-concept items remain the most productive
+// angles; plain numeric/geometric puzzle templates are now very hard to vary without
+// duplicating existing content.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
