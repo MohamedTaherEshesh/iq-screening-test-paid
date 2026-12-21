@@ -1,3 +1,4 @@
+import {mayUseDevBatchUnlock} from '../_shared/dev-batch-unlock.ts';
 import { renderPaidCertificate, renderPaidReport } from '../_shared/report-worker-client.ts';
 // Real pay-to-unlock gate for a finished exam session, using Paymob SANDBOX
 // (test-mode) keys only -- no real money moves. Separate from paymob-test,
@@ -120,8 +121,8 @@ Deno.serve(async (req) => {
 
     if (b.action === 'certificate') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
+      const { data: payment } = await db.from('exam_payments').select('state,transaction_id').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (!payment || (payment.state !== 'paid' && !mayUseDevBatchUnlock(email, String(b.testId), payment))) return reply({error:'Payment has not been confirmed yet. The certificate is not available.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions').select('candidate_name,result,submitted,language,submitted_at,started_at,exam_tag,answer_key,item_codes,settings_version,candidate_name_ar,candidate_no').eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
@@ -146,8 +147,8 @@ Deno.serve(async (req) => {
       const render = dev ? renderPaidReport : reportPdfBytes;
       const renderCertificate = dev ? renderPaidCertificate : certificatePdfBytes;
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
-      const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
-      if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
+      const { data: payment } = await db.from('exam_payments').select('id,state,transaction_id').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+      if (!payment || (payment.state !== 'paid' && !mayUseDevBatchUnlock(email, String(b.testId), payment))) return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
         .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
         .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
