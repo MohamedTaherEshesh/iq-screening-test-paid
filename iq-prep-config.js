@@ -694,6 +694,48 @@
 // context available to this run -- not flipped on this run's say-so alone. No live
 // browser/network testing was attempted this run (none available; left to Mohamed per
 // standing instruction). No production, main-branch, or live-Paymob access this run.
+// RE-CHECK 2026-12-21 ~17:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,658 reviewed_approved rows across
+// the two university exam_tags (1,951 university-iq-preparation across 8 domains, all 243
+// except critical/logical/numerical/spatial/visual 244 and linguistic 245; 1,705
+// university-cognitive-skills across 7 domains, all 243 except linguistic/logical/
+// numerical/spatial/visual 244; 2 dual-tagged), matching the prior run's note from ~16:27
+// UTC exactly. Re-read the deployed university-challenge edge function fresh via the
+// Supabase MCP tool this run (not trusted from any prior note): still version 33,
+// unchanged file contents (requireVerifiedSession/requireVerifiedEmailStart email gate,
+// isKnownStagingOrigin whitelisting staging.omsaze.com, verifyChallengeTestToken,
+// options-shuffle logic all still present as described in prior runs' notes); it remains
+// the single edge function serving BOTH exam tags via this file's examTag field, so no
+// separate "iq-prep" function is missing. university-config.js (Cognitive Skills flag)
+// remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not
+// touched. This file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since no
+// live network/browser round trip was made or reported this run (no browser available;
+// live E2E remains reserved for Mohamed per standing instruction).
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas (a nonsense-term categorical syllogism using invented words so no
+// real-world shortcut is possible, regular-polygon axis-of-symmetry counts other than the
+// hexadecagon/pentadecagon already used, and several fresh remote-associates-test word
+// triples) -- the invented-term syllogism format and the NIGHT/RAIN/WATER->FALL triple had
+// 0 hits; a regular octagon's axis-of-symmetry count also had 0 hits (the bank's existing
+// polygon items test interior angles or vertex/edge counts, not symmetry axes). Added
+// exactly 3 new individually re-derived questions: university-iq-preparation/analytical (a
+// categorical syllogism with invented nonsense terms -- Vendalies/Trimoths/Caldrex/
+// Plurbins -- so no real-world knowledge could shortcut the logic; re-derived via set
+// logic that "some Plurbins are not Vendalies" is the only option forced by the three
+// premises, re-checked that the "No Plurbins are Trimoths" distractor over-generalizes and
+// does not actually follow), university-cognitive-skills/visual (a regular octagon
+// axis-of-symmetry count -> 8, re-derived from the general n-gon rule and cross-checked
+// against the 4-vertex-axes + 4-edge-axes decomposition), and university-iq-preparation/
+// creative (a new RAT word triple: NIGHT/RAIN/WATER -> FALL, each distractor -- RISE,
+// STORM, DROP -- individually checked against standard dictionary compounds and confirmed
+// to fail for at least one of the three stems). All three placed in the domain/correct_index
+// cell found least-used at the time of insertion (iq-preparation/analytical index 0 at 53;
+// cognitive-skills/visual index 3 at 44; iq-preparation/creative index 3 at 57). New
+// totals: 3,661 reviewed_approved rows for the two university exams combined (1,953 IQP;
+// 1,706 UCS; 2 dual-tagged), 36.6% of the combined 10,000-row target -- essentially
+// unchanged in proportion from before this run; growth per hourly run continues to slow as
+// classic archetypes saturate, consistent with every recent run's note. No production,
+// main-branch, or live-Paymob access this run; no destructive actions taken.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
