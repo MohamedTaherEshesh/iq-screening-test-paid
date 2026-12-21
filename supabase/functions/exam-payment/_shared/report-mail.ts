@@ -939,7 +939,7 @@ async function resendSend(subject: string, html: string, recipient: string, cert
   return response.ok;
 }
 
-export async function deliverReportMail(d: ReportMail, render: ReportRenderer = reportPdfBytes, deliveryId?: string): Promise<void> {
+export async function deliverReportMail(d: ReportMail, render: ReportRenderer = reportPdfBytes, deliveryId?: string) {
   requireStaging();
   const recipient = normalizeEmail(d.email);
   const subject = d.lang === 'ar'
@@ -960,6 +960,7 @@ export async function deliverReportMail(d: ReportMail, render: ReportRenderer = 
     throw new Error('Report mail provider is not configured');
   }
   if (!sent) throw new Error('Report email was not accepted by the mail provider');
+  return { subject, reportFilename, certFilename, reportBytes };
 }
 
 // Test hook (OMS-DEV-063): renders the report PDF without sending mail.

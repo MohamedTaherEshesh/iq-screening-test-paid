@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { authorizeReportWorker, workerReply } from '../_shared/report-worker-auth.ts';
 import { isUuid } from '../exam-payment/_shared/email-verification.ts';
 import { stagingDb } from '../exam-payment/_shared/staging-db.ts';
@@ -9,7 +10,7 @@ Deno.serve(async req => {
     if (auth !== 200) return workerReply({ error: 'Worker request denied' }, auth);
     const raw = await req.text();
     if (raw.length > 512) return workerReply({ error: 'Request too large' }, 413);
-    const { paymentId } = JSON.parse(raw);
+    const { paymentId, includePdfs } = JSON.parse(raw);
     if (!isUuid(paymentId)) return workerReply({ error: 'Invalid payment reference' }, 400);
     const sent = await deliverPaidReport(stagingDb(), paymentId);
     return workerReply({ sent });
