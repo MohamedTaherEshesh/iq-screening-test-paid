@@ -476,6 +476,43 @@
 // scheduling framings) are still findable but at a slowing rate, and a reading-
 // comprehension/data-interpretation passage format likely yields faster, safer growth than
 // more one-off puzzle variants.
+// RE-CHECK 2026-12-21 ~05:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,624 reviewed_approved rows across
+// the two university exam_tags (1,934 university-iq-preparation; 1,692
+// university-cognitive-skills; 2 dual-tagged), matching the prior run's note from about an
+// hour earlier exactly (no other run touched the bank in between). Re-confirmed this file,
+// iq-prep.html and iq-prep-client.js are unchanged and still line up with the deployed
+// university-challenge function and public.exam_settings (both unchanged since the last
+// check). university-config.js (Cognitive Skills flag) remains enabled:true per Mohamed's
+// own 2026-11-17 decision, unchanged this run; not touched. No live network request was
+// made this run (no browser available; live E2E is reserved for Mohamed), so 'enabled'
+// stays false here pending his own round-trip verification -- the iq-prep serving path
+// (this file, iq-prep.html, iq-prep-client.js) remains code/config-complete and consistent
+// with the deployed backend; the one remaining step is unchanged: Mohamed's own live round
+// trip. Before adding anything, ILIKE-searched prompt_en AND options_en for several fresh
+// candidate ideas (hasty generalization, ad hominem, circular reasoning, red herring, cube
+// nets, geometric sequences, clock-hand angles, confirmation bias, pipe/work-rate,
+// disjunctive syllogism, mirror-image, upstream/downstream current problems) -- all
+// confirmed heavily saturated (dozens to hundreds of hits each). Found 2 genuinely unused
+// vocabulary ideas instead (0 ILIKE hits each across prompt_en/options_en bank-wide before
+// insertion) and added exactly 2 new individually re-derived questions: university-iq-
+// preparation/linguistic (PETULANT vocabulary synonym -> "Peevish", distractors generous/
+// serene/meticulous all unambiguously unrelated) and university-cognitive-skills/linguistic
+// (OFFICIOUS vocabulary synonym -> "Meddlesome", deliberately avoided "helpful" as a
+// distractor to prevent ambiguity with officious's over-helpful connotation). Both placed
+// at the correct_index found least-used in their respective exam/domain cell at the time of
+// insertion (iq-preparation/linguistic index 3 at 54 vs 60/66/62; cognitive-skills/
+// linguistic index 2 at 52 vs 60/70/59). New totals: 3,626 reviewed_approved rows (1,935
+// university-iq-preparation; 1,693 university-cognitive-skills; 2 dual-tagged), 36.3% of the
+// 10,000-row target for the two university exams combined (question_bank's grand total
+// across ALL exam_tags is far higher still because it also serves several corporate-tier
+// exams outside this project's two university exam_tags -- flagged in many prior runs'
+// notes; Mohamed may want to confirm which figure the 10,000 target was meant to track).
+// Recommendation carried forward unchanged: classic archetypes remain exhausted across
+// virtually every domain checked across this and many prior runs; narrow, individually-
+// verified vocabulary items are still findable but at a slowing rate, and a reading-
+// comprehension/data-interpretation passage format likely yields faster, safer growth than
+// more one-off puzzle variants.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
