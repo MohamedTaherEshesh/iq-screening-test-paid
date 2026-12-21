@@ -1,3 +1,4 @@
+import {resolveFunctionProject} from '../_shared/function-project.ts';
 import {requireVerifiedEmailStart, requireVerifiedSession, EmailVerificationRequired} from './_shared/verified-email-gate.ts';
 import {requireStaging, stagingDb} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
@@ -253,6 +254,12 @@ Deno.serve(async (req) => {
       const candidateCountry = cleanOptionalText(b.candidateCountry, 64);
       const candidateCity = cleanOptionalText(b.candidateCity, 80);
 
+      const repeatRequests = Deno.env.get('OMSAZE_DEV_BATCH_REPEAT_REQUESTS')?.split(',') ?? [];
+      const allowBatchRepeat = Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev' &&
+        resolveFunctionProject().projectRef === 'rluubfkzsjglbjalogar' &&
+        origin === 'https://dev.omsaze.com' &&
+        !!emailVerificationId && !!email && email === Deno.env.get('OMSAZE_EMAIL_TEST_RECIPIENT') &&
+        candidateName.startsWith('OMSAZE DEV Batch B ') && !!requestId && repeatRequests.includes(requestId);
       const promptCol = language === 'ar' ? 'prompt_ar' : 'prompt_en';
       // OMS-MND-261126-03: questions this candidate already received in ANY earlier exam (IQ Preparation or
       // Cognitive Skills, finished or not), and questions with the same idea fingerprint,
@@ -320,6 +327,9 @@ Deno.serve(async (req) => {
         // Owner rule 2026-11-26: no repeats at all. If a section holds fewer unseen questions than
         // the paper needs, no new exam is issued (the page already says so) instead of repeating.
         const unseen = unseenPool[domain];
+        if (allowBatchRepeat && unseen.length < required) {
+          unseen.push(...shuffle(approvedPool[domain].filter(wasSeen)).slice(0, required - unseen.length));
+        }
         if (unseen.length < required) {
           return reply({error: language === 'ar'
             ? 'لا توجد أسئلة جديدة كافية لك الآن. ستتوفر امتحانات جديدة مع إضافة أسئلة جديدة إلى البنك.'
