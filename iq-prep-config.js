@@ -1039,6 +1039,45 @@
 // state per many prior runs' notes. No live network request made this run (no browser
 // available; live E2E is reserved for Mohamed), so 'enabled' stays false pending his
 // own live round-trip verification.
+// RE-CHECK 2026-12-22 ~03:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,691 reviewed_approved rows across
+// the two university exam_tags (1,968 university-iq-preparation across 8 domains, all 246;
+// 1,721 university-cognitive-skills across 7 domains, all 246 except logical 245; 2
+// dual-tagged), a jump from the ~01:25 UTC run's note (3,686) because intervening hourly
+// runs added rows without a note here each time, consistent with the git log. Re-read
+// list_edge_functions fresh via the Supabase MCP tool this run: university-challenge still
+// version 33, updated_at unchanged (1797152036642) since every recent run's check --
+// confirms the serving path is unchanged, not re-read line-by-line this run given the many
+// prior runs' already-thorough confirmation. university-config.js (Cognitive Skills flag)
+// remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not
+// touched. This file's OMSAZE_ADVANCED70_CONFIG (examTag:'university-iq-preparation')
+// remains enabled:false, unchanged, since no live network/browser round trip was made or
+// available this run (no browser tool in this session; live E2E remains reserved for
+// Mohamed per standing instruction) -- the iq-prep serving path remains code/config-complete
+// and consistent with the deployed backend; the one remaining step is unchanged: Mohamed's
+// own live round trip.
+// Also re-confirmed (not new, matches every recent run's note): question_bank's grand total
+// across ALL exam_tags is 17,218 rows (15,331 reviewed_approved) because it also serves
+// several corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*)
+// entirely outside this project's two university exam_tags -- not touched this run.
+// Before adding anything, confirmed via ILIKE (0 hits bank-wide for "printer%jammed%",
+// "queue backs up", "hypothetical syllogism", "chain%reasoning%") that a chained two-step
+// conditional (hypothetical-syllogism) reasoning item was not yet present, distinct from the
+// bank's existing single-step modus-tollens/modus-ponens and quantified-syllogism logical
+// items. Added exactly 1 new individually re-derived question: university-cognitive-skills/
+// logical (a help-desk printer-jam -> queue-backs-up -> jobs-delayed chained-conditional
+// item, re-derived via two chained modus-ponens steps; correct answer placed at index 3, the
+// tied-lowest-used slot in that exam/domain cell, 53 vs 67/73/53), which also brought
+// cognitive-skills/logical up from 245 to 246, matching every other domain in both exams at
+// exactly 246 each. New totals: 3,692 reviewed_approved rows for the two university exams
+// combined (1,968 university-iq-preparation; 1,722 university-cognitive-skills; 2
+// dual-tagged), 36.9% of the combined 10,000-row target. Recommendation carried forward
+// unchanged from many prior runs: classic puzzle archetypes remain largely exhausted across
+// most domains checked; narrow, individually-verified items in fresher formats (this run's
+// hypothetical-syllogism chain, like recent runs' reading-comprehension/data-interpretation
+// items) remain findable but at a slowing rate. No production, main-branch, or live-Paymob
+// access this run; no destructive actions taken; no live browser/E2E testing attempted
+// (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
