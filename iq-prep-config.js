@@ -1094,6 +1094,48 @@
 // 37.0% of the combined 10,000-row target. No production, main-branch, or live-Paymob
 // access this run; no destructive actions; no live browser/E2E testing attempted
 // (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~05:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,696 reviewed_approved rows for the
+// two university exams combined (1,970 university-iq-preparation across 8 domains,
+// all 246 except linguistic 248 and logical 247; 1,726 university-cognitive-skills
+// across 7 domains, all 246 except creative/linguistic 247 and logical 248; 2
+// dual-tagged), matching the last commit's note. Re-read live_edge_functions and
+// confirmed university-challenge (v33, unchanged) and the two old incompatible
+// start-university-test/submit-university-test functions are still present and still
+// not called by any current frontend page, as in prior notes. university-config.js
+// (Cognitive Skills) flag remains enabled:true per Mohamed's 2026-11-17 decision; this
+// file's OMSAZE_ADVANCED70_CONFIG.enabled stays false (iq-prep serving path remains
+// code/config-complete per many prior notes above; the one remaining step is
+// unchanged: Mohamed's own live round trip -- no browser was available this run and
+// live E2E is reserved for him). Also re-confirmed (not new): question_bank's grand
+// total across ALL exam_tags is 17,223 rows because it also serves several
+// corporate-tier exam_tags (c-level-*/senior-manager-*/manager-*/junior-*) entirely
+// outside this project's two university exam_tags, created 2026-12-09 to 2026-12-13 --
+// a known, already-explained expansion, not touched this run.
+// Dedup-checked several fresh candidate ideas via ILIKE bank-wide (idea_fingerprint
+// and prompt/options text) before landing on 9 confirmed-unused ones, each re-derived
+// and verified by hand (not from explanation text alone; full derivations are in each
+// row's review_notes column in Supabase): university-iq-preparation -- analytical (a
+// "father's only son" kinship-chain item -> Daughter), creative (clothespin
+// least-practical-alternative-use item -> electrical-fuse replacement), critical (a
+// necessary-vs-sufficient-condition hiring-policy item, a condition-type confusion not
+// previously used here alongside the bank's existing affirming-the-consequent items),
+// spatial (a 6x4x3 cuboid space-diagonal item -> sqrt(61) cm; distinct from the bank's
+// existing same-side-length cube space-diagonal/cross-section items), visual (a 3x2
+// grid all-rectangles counting item -> 18; distinct from the existing 3x3-grid and
+// 4x4-grid squares-only/rectangles items at different sizes). university-cognitive-
+// skills -- analytical (a quadratic-difference number sequence, 1/2/4/7/11/16 -> 22),
+// numerical (75! trailing-zeros via Legendre's formula -> 18; distinct from the bank's
+// existing 15!-trailing-zeros item), spatial (a dodecahedron Euler's-formula item,
+// V=20/E=30 -> F=12; distinct from the bank's existing icosahedron/octahedron/prism
+// Euler items at different vertex/edge counts), visual (a letter-H lines-of-symmetry
+// item -> 2; the bank's first letter-symmetry item, distinct from its existing
+// polygon-symmetry items). Correct-answer index varied across 0/1/2/3 (not clustered
+// at one slot) per this run's own placement choices. New totals: 3,705 reviewed_approved
+// rows for the two university exams combined (1,977 university-iq-preparation; 1,730
+// university-cognitive-skills; 2 dual-tagged), 37.1% of the combined 10,000-row target.
+// No production, main-branch, or live-Paymob access this run; no destructive actions;
+// no live browser/E2E testing attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
