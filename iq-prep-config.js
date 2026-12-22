@@ -1209,6 +1209,58 @@
 // saturated ideas, consistent with "fewer verified questions beats more unverified
 // ones." No production, main-branch, or live-Paymob access this run; no destructive
 // actions; no live browser/E2E testing attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~12:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,711 reviewed_approved rows for the
+// two university exams combined before this run's inserts (1,980 university-iq-
+// preparation across 8 domains, all 247 except analytical/critical/linguistic/
+// logical/numerical/spatial 248; 1,732 university-cognitive-skills across 7 domains,
+// all 247 except analytical/linguistic/numerical/spatial 248; 2 dual-tagged). Grand
+// total across ALL exam_tags re-read fresh via the Supabase MCP tool: 17,238 rows --
+// matches every prior run's note that the large gap to this project's 10,000-row
+// target is because question_bank also serves several corporate-tier exam_tags
+// (c-level-*/senior-manager-*/manager-*/junior-*) outside this project's two
+// university exam_tags, from bulk "gate load"/"skeleton insert"/"frozen heatmap_*"
+// loads dated 2026-12-09 to 2026-12-13 -- a known, already-explained expansion, not
+// touched this run. Re-read list_edge_functions fresh: university-challenge still
+// version 33, unchanged; the two old incompatible start-university-test/
+// submit-university-test functions are still present and still not called by any
+// current frontend page. university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not
+// touched. This file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged,
+// since no live network/browser round trip was made or available this run (no
+// browser tool in this session; live E2E remains reserved for Mohamed per standing
+// instruction) -- the iq-prep serving path (this file, iq-prep.html,
+// iq-prep-client.js) remains code/config-complete and consistent with the deployed
+// backend per every prior run's notes above; the one remaining step is unchanged:
+// Mohamed's own live round trip.
+// Dedup-checked several fresh candidate ideas via ILIKE bank-wide (prompt_en and
+// options_en, cast to text where needed) before landing on 5 confirmed-unused ones
+// (0 genuine hits among the university exam_tags before insertion for each):
+// university-iq-preparation/linguistic (LUGUBRIOUS vocabulary synonym -> "Mournful"),
+// university-cognitive-skills/linguistic (INSOUCIANT vocabulary synonym ->
+// "Carefree"), university-cognitive-skills/numerical (units-digit cyclicity of
+// 7^123, re-derived via the period-4 cycle 7/9/3/1 and 123 mod 4 = 3 -> units digit
+// 3; cross-checked the modular arithmetic a second time), university-iq-preparation/
+// spatial (circular-sector area, r=10cm/angle=72 degrees -> 20*pi cm2, re-derived by
+// hand and re-checked 72/360=1/5 a second time), and university-cognitive-skills/
+// spatial (a second, distinct circular-sector area item, r=6cm/angle=150 degrees ->
+// 15*pi cm2, re-derived by hand and re-checked 150/360 x 36 = 15 a second time;
+// different radius/angle/answer from this run's other sector item so not a reskin).
+// Each full derivation is in its own row's review_notes column in Supabase. Checked
+// and rejected several other fresh candidates first (clock-hands-overlap-count,
+// handshake-combinatorics, GCD/LCM word problems, two-digit-number digit puzzles,
+// truculent/obstreperous/pernicious/ebullient vocabulary, Venn-diagram region-count)
+// as already present, several multiple times over -- reconfirming prior runs'
+// saturation finding; VICISSITUDE was also found unused but held back this run to
+// avoid double-counting a second linguistic item in either exam's already-balanced
+// linguistic domain (left as a candidate for a future run). Correct-answer index
+// placed at the approximate least-used slot in each exam/domain cell at insertion
+// time (not re-queried to the exact row immediately before each individual insert).
+// New totals: 3,716 reviewed_approved rows for the two university exams combined
+// (1,982 university-iq-preparation; 1,734 university-cognitive-skills; 2
+// dual-tagged), 37.2% of the combined 10,000-row target. No production, main-branch,
+// or live-Paymob access this run; no destructive actions; no live browser/E2E
+// testing attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
