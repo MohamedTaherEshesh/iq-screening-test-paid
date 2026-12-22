@@ -1169,6 +1169,46 @@
 // university-cognitive-skills; 2 dual-tagged), 37.1% of the combined 10,000-row target.
 // No production, main-branch, or live-Paymob access this run; no destructive actions;
 // no live browser/E2E testing attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~07:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,709 reviewed_approved rows for
+// the two university exams combined (1,977 university-iq-preparation across 8 domains,
+// all 247 except analytical/linguistic/logical 248; 1,730 university-cognitive-skills
+// across 7 domains, all 247 except analytical/linguistic/logical 248; 2 dual-tagged),
+// matching the prior commit's note exactly -- no other run touched the bank in between.
+// Re-read list_edge_functions fresh via the Supabase MCP tool: university-challenge still
+// version 33, unchanged. university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched.
+// This file's OMSAZE_ADVANCED70_CONFIG.enabled remains false, unchanged, since no live
+// network/browser round trip was made or available this run (no browser tool in this
+// session; live E2E remains reserved for Mohamed per standing instruction) -- the
+// iq-prep serving path remains code/config-complete and consistent with the deployed
+// backend; the one remaining step is unchanged: Mohamed's own live round trip.
+// Also re-confirmed (not new, matches every recent run's note): question_bank's grand
+// total across ALL exam_tags is 17,236 rows because it also serves several
+// corporate-tier exam_tags (c-level-*/senior-manager-*/manager-*/junior-*) entirely
+// outside this project's two university exam_tags, created 2026-12-09 to 2026-12-13 via
+// bulk "gate load"/"skeleton insert"/"frozen heatmap_*" provenance labels -- a known,
+// already-explained expansion, not touched this run.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several
+// candidate ideas (LCM/bells-toll word problem, GCD word problem, Tower of Hanoi,
+// polygon-diagonals count, train-crosses-platform, ratio-division-among-three-people,
+// sum-of-two-dice, perfect-squares-between, compound interest, boat upstream/downstream)
+// -- every one of these already had at least 1 existing hit (several already saturated:
+// train+platform 3 hits, ratio-division-by-colon-notation 12 hits), reconfirming prior
+// runs' saturation finding. Found exactly 1 genuinely unused idea (0 ILIKE hits for
+// "fruit stand" bank-wide before insertion) and added exactly 1 new individually
+// re-derived question: university-iq-preparation/numerical -- a three-vendor
+// percentage-increase data-table item (fruit-stand weekly sales, Week 1 -> Week 2),
+// re-derived by hand for each vendor (Amira +25%, Sami +15%, Laila +35%) and
+// cross-checked by re-dividing each pair a second time; Laila's 35% is a unique largest
+// answer. Placed at correct_index 3, the least-used answer slot (59, tied with index 2)
+// in that exam/domain cell at insertion time. New totals: 3,710 reviewed_approved rows
+// for the two university exams combined (1,980 university-iq-preparation; 1,732
+// university-cognitive-skills; 2 dual-tagged), 37.1% of the combined 10,000-row target.
+// Chose quality over quantity this run after the ILIKE search above turned up mostly
+// saturated ideas, consistent with "fewer verified questions beats more unverified
+// ones." No production, main-branch, or live-Paymob access this run; no destructive
+// actions; no live browser/E2E testing attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
