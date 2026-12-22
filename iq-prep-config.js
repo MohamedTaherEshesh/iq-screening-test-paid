@@ -1078,6 +1078,22 @@
 // items) remain findable but at a slowing rate. No production, main-branch, or live-Paymob
 // access this run; no destructive actions taken; no live browser/E2E testing attempted
 // (reserved for Mohamed).
+//
+// UPDATE 2026-12-22 (later hourly QA run, same day): re-confirmed via Supabase MCP that
+// university-challenge is still version 33 (unchanged) and both config flags are
+// unchanged (university-config.js enabled:true per Mohamed's 2026-11-17 decision; this
+// file's enabled:false, unchanged, since no live network/browser round trip was made or
+// available this run). Added 4 new individually re-derived questions this run, split
+// evenly across both university exams (2 university-iq-preparation: numerical motorist
+// round-trip average-speed item, linguistic PERFIDIOUS vocabulary item; 2
+// university-cognitive-skills: logical chess-club biconditional item, creative
+// COTTAGE/SWISS/CAKE->CHEESE triad), each dedup-checked via ILIKE bank-wide before
+// insertion and placed at that exam/domain cell's tied-least-used correct_index slot.
+// New totals: 3,696 reviewed_approved rows for the two university exams combined
+// (1,970 university-iq-preparation; 1,724 university-cognitive-skills; 2 dual-tagged),
+// 37.0% of the combined 10,000-row target. No production, main-branch, or live-Paymob
+// access this run; no destructive actions; no live browser/E2E testing attempted
+// (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
