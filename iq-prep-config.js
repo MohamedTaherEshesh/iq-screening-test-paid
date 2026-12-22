@@ -1136,6 +1136,39 @@
 // university-cognitive-skills; 2 dual-tagged), 37.1% of the combined 10,000-row target.
 // No production, main-branch, or live-Paymob access this run; no destructive actions;
 // no live browser/E2E testing attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~06:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,709 reviewed_approved rows for the
+// two university exams combined (1,977 university-iq-preparation across 8 domains, all
+// 247 except analytical 248; 1,730 university-cognitive-skills across 7 domains, all
+// 247 except analytical 248; 2 dual-tagged). Re-read list_edge_functions fresh via the
+// Supabase MCP tool: university-challenge still version 33, unchanged. university-config.js
+// (Cognitive Skills flag) remains enabled:true per Mohamed's own 2026-11-17 decision,
+// unchanged this run; not touched. This file's OMSAZE_ADVANCED70_CONFIG.enabled remains
+// false, unchanged, since no live network/browser round trip was made or available this
+// run (no browser tool in this session; live E2E remains reserved for Mohamed per
+// standing instruction) -- the iq-prep serving path remains code/config-complete and
+// consistent with the deployed backend; the one remaining step is unchanged: Mohamed's
+// own live round trip.
+// Dedup-checked several fresh candidate ideas via ILIKE bank-wide (prompt_en and
+// options_en) before landing on 4 confirmed-unused ones (0 hits each before insertion):
+// university-iq-preparation/logical (a light-switch parity/toggle puzzle -- 37 presses
+// from OFF -> ON, re-derived via odd/even parity of the press count; distinct from the
+// bank's saturated truth-table/P-Q-R and biconditional/XNOR logic formats, which were
+// checked and found already present), university-cognitive-skills/linguistic (SANGUINE
+// vocabulary synonym -> "Optimistic", each distractor individually checked against the
+// dictionary definition), university-iq-preparation/analytical (a three-set
+// inclusion-exclusion Venn problem, 100 surveyed re: football/basketball/volleyball ->
+// 12 play none, re-derived via |A∪B∪C| = 45+40+35-15-12-10+5 = 88, none = 100-88=12),
+// and university-cognitive-skills/analytical (a second three-set Venn problem with
+// different numbers and context, 150 students re: reading/gaming/hiking -> 10 enjoy
+// none, re-derived via |R∪G∪H| = 80+70+60-35-25-20+10 = 140, none = 150-140=10; checked
+// this is not a reskin of the existing, heavily-saturated tea/coffee/juice-style Venn
+// items in this bank). All four placed at the correct_index found least-used in their
+// respective exam/domain cell at insertion time. New totals: 3,709 reviewed_approved
+// rows for the two university exams combined (1,977 university-iq-preparation; 1,730
+// university-cognitive-skills; 2 dual-tagged), 37.1% of the combined 10,000-row target.
+// No production, main-branch, or live-Paymob access this run; no destructive actions;
+// no live browser/E2E testing attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
