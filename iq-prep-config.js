@@ -1261,6 +1261,43 @@
 // dual-tagged), 37.2% of the combined 10,000-row target. No production, main-branch,
 // or live-Paymob access this run; no destructive actions; no live browser/E2E
 // testing attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~17:2x UTC (hourly QA run, data/code-level only): re-read
+// live question_bank fresh via the Supabase MCP tool before adding anything --
+// confirmed 3,716 reviewed_approved rows for the two university exams combined
+// matched the prior run's note exactly. Re-read list_edge_functions fresh:
+// university-challenge still version 33, unchanged. Re-read this file and
+// university-config.js directly from the repo (not from notes): this file's
+// enabled flag is still false, university-config.js's enabled:true remains per
+// Mohamed's 2026-11-17 decision, both unchanged this run; corrected this run's
+// own stale starting context, which had incorrectly assumed the iq-prep page/
+// edge function did not exist yet and that university-config.js was still
+// false -- both were wrong; the serving-path code (this file, iq-prep.html,
+// iq-prep-client.js, the shared university-challenge function) remains
+// code/config-complete; the one remaining step is unchanged: Mohamed's own
+// live round trip for the iq-prep flag specifically.
+// Added 12 individually re-derived, dedup-checked questions this run, keeping
+// each university exam's domains balanced (targeted the lowest-count domains):
+// university-iq-preparation/logical x2 (senior-engineer security-clearance
+// modus tollens; 5-friend race ordering puzzle), university-iq-preparation/
+// visual x2 (arithmetic polygon-sides sequence 6th term; 3x3x3 painted-cube
+// exactly-one-face count), university-iq-preparation/creative x2 (bakery
+// checkout root-cause diagnosis; classic "sells half an apple" recurrence
+// riddle), university-cognitive-skills/logical x2 (4-city north/south
+// transitive-order puzzle; cousin chess/piano modus tollens),
+// university-cognitive-skills/creative x2 (greenhouse watering root-cause
+// diagnosis; "two fathers two sons three fish" grandfather riddle),
+// university-cognitive-skills/visual x2 (nested-squares x3 geometric sequence
+// 6th term; 4x4x4 painted-cube fully-interior count). Checked all 12 idea
+// fingerprints against the live bank before inserting (0 hits). Correct-answer
+// index deliberately spread 3/3/3/3 across positions 0-3 across this run's 12
+// rows rather than left at a default. Each full derivation (worked by hand,
+// re-checked a second time) is in its own row's review_notes column in
+// Supabase. New totals: 3,728 reviewed_approved rows for the two university
+// exams combined (1,987 university-iq-preparation; 1,739
+// university-cognitive-skills; 2 dual-tagged), 37.3% of the combined
+// 10,000-row target. No production, main-branch, or live-Paymob access this
+// run; no destructive actions; no live browser/E2E testing attempted (no
+// browser tool in this session; reserved for Mohamed per standing instruction).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
