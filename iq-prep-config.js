@@ -967,6 +967,54 @@
 // the bank) remain findable but at a slowing rate. No production, main-branch, or
 // live-Paymob access this run; no destructive actions taken; no live browser/E2E testing
 // attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~00:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank counts fresh before adding anything -- 3,682 reviewed_approved rows across
+// the two university exam_tags (1,963 university-iq-preparation; 1,717
+// university-cognitive-skills; 2 dual-tagged), matching the prior run's note exactly. Re-read
+// the deployed university-challenge edge function fresh via the Supabase MCP tool this run
+// (get_edge_function, not list_edge_functions): still version 33, updated_at unchanged
+// (1797152036642), source still shows requireVerifiedSession/requireVerifiedEmailStart,
+// isKnownStagingOrigin, verifyChallengeTestToken and the options-shuffle helper all present
+// as in every prior run's note -- unchanged. university-config.js (Cognitive Skills flag)
+// remains enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not
+// touched. This file's OMSAZE_ADVANCED70_CONFIG (examTag:'university-iq-preparation')
+// remains enabled:false, unchanged, since no live network/browser round trip was made or
+// available this run (no browser tool in this session; live E2E remains reserved for
+// Mohamed per standing instruction) -- the iq-prep serving path remains code/config-complete
+// and consistent with the deployed backend; the one remaining step is unchanged: Mohamed's
+// own live round trip.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for several fresh
+// candidate ideas (appeal to nature, necessary/sufficient condition, profit margin/markup,
+// "taller than" ranking puzzles, orchard-fruit word problems, PERFUNCTORY/LACONIC synonyms,
+// straw man fallacy, modus ponens, appeal to ignorance, false analogy, loaded question,
+// begging the question, middle-ground fallacy, fallacy-of-composition) -- every one already
+// had at least 1 existing hit (several heavily saturated, e.g. "taller" x9, modus ponens
+// x13, straw man x17), reconfirming prior runs' saturation finding. Found 2 genuinely unused
+// ideas instead (0 ILIKE hits each across prompt_en/options_en bank-wide before insertion)
+// and added exactly 2 new individually re-derived questions: university-iq-preparation/
+// spatial (sum of interior angles of a regular heptadecagon/17-gon -> 2,700 degrees,
+// re-derived via (n-2)x180=15x180=2700, asked as a SUM rather than per-angle measure since
+// 2700/17 is not a whole number; distractors are the same formula applied to 16/18/19-gons)
+// and university-cognitive-skills/numerical (an 8km x 5km, 60,000-person population-density
+// problem -> 1,500 people/km^2, re-derived via 60,000/(8x5)=60,000/40=1,500; a new rate
+// format for this bank, distinct from its existing speed/mixture/exchange-rate items). Both
+// placed at the correct_index found least-used in their respective exam/domain cell at
+// insertion time (iq-preparation/spatial index 3 at 56; cognitive-skills/numerical index 3
+// at 58, tied with index 2). New totals: 3,684 reviewed_approved rows for the two university
+// exams combined (1,964 university-iq-preparation; 1,718 university-cognitive-skills; 2
+// dual-tagged -- note the two per-exam figures in this run's email use a slightly different
+// split method, counting each dual-tagged row once per exam_tags array entry: 1,966 and
+// 1,718), 36.8% of the combined 10,000-row target (question_bank's grand total across ALL
+// exam_tags is far higher still -- 17,211 rows as read this run -- because it also serves
+// several corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*)
+// entirely outside this project's two university exam_tags; flagged again this run per many
+// prior runs' notes -- Mohamed may still want to confirm which figure the 10,000 target was
+// meant to track). Recommendation carried forward unchanged: classic puzzle archetypes
+// remain largely exhausted across most domains and fallacy/vocabulary names checked across
+// many prior runs; narrow, individually-verified items in less-tried formats (angle-SUM
+// rather than per-angle, population-density rather than other rate types) remain findable
+// but at a slowing rate. No production, main-branch, or live-Paymob access this run; no
+// destructive actions taken; no live browser/E2E testing attempted (reserved for Mohamed).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
