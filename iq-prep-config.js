@@ -1015,6 +1015,30 @@
 // rather than per-angle, population-density rather than other rate types) remain findable
 // but at a slowing rate. No production, main-branch, or live-Paymob access this run; no
 // destructive actions taken; no live browser/E2E testing attempted (reserved for Mohamed).
+// RE-CHECK 2026-12-22 ~01:25 UTC (hourly QA run, data/code-level only): re-read
+// question_bank fresh -- 1,965 university-iq-preparation + 1,719 university-cognitive-
+// skills reviewed_approved rows (+2 dual-tagged), matching the prior run's note almost
+// exactly (that run's totals were 1,964 + 1,718 before this run's 2 additions), so no
+// other run touched the bank in between. Re-confirmed the corporate-tier exam_tags
+// (junior/manager/senior-manager/c-level) are the known, already-explained reason
+// question_bank's grand total is far above these two exams' combined count -- not a
+// defect of this task. Before adding anything, duplicate-checked several candidate
+// topics against the bank and found the visual/spatial domain pool is far more
+// saturated than previously logged: not just cube-painting and hexagon-diagonals, but
+// also clock-hand-angle, grid-square-counting, and mirror-clock templates each have
+// 10-40+ near-identical numeric variants already. Avoided all of these and instead
+// added 2 new, individually-verified, non-template questions after a clean duplicate
+// check: 1 university-cognitive-skills/creative (remote-associates triad
+// BOOT/SUMMER/GROUND -> CAMP, each compound/phrase checked individually) and 1
+// university-iq-preparation/critical (an affirming-the-consequent conditional-logic
+// item with a new "discount card" cover story, re-derived formally; a structurally
+// similar item already exists with a different cover story, confirmed not a text
+// duplicate). Recommendation carried forward, now stronger: a pattern-level (not
+// text-level) dedup/audit pass on the visual/spatial domains across both exams would
+// likely be more valuable than further ad-hoc additions there; logical is in the same
+// state per many prior runs' notes. No live network request made this run (no browser
+// available; live E2E is reserved for Mohamed), so 'enabled' stays false pending his
+// own live round-trip verification.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
