@@ -1298,6 +1298,43 @@
 // 10,000-row target. No production, main-branch, or live-Paymob access this
 // run; no destructive actions; no live browser/E2E testing attempted (no
 // browser tool in this session; reserved for Mohamed per standing instruction).
+// RE-CHECK 2026-12-27 ~15:23 UTC (hourly QA run, data/code-level only): first run to
+// touch this bank since 2026-12-22 (no earlier run in the gap added rows or logged here;
+// cron history confirms the hourly trigger did fire throughout, so those runs evidently
+// found nothing safely addable, consistent with this run's own finding below). Re-read
+// live question_bank counts fresh before doing anything -- 1,989 university-iq-preparation
+// reviewed_approved rows (8 domains: 248-250 each) and 1,741 university-cognitive-skills
+// (7 domains: 248-250 each; 2 dual-tagged rows counted once per exam), 3,730 combined,
+// 37.3% of the 10,000-row target for the two university exams. question_bank's grand
+// total across ALL exam_tags is 17,255 rows because it also serves several corporate-tier
+// exam_tags (c-level-*, senior-manager-*, manager-*, junior-*) entirely outside this
+// project's two university exam_tags -- reconfirmed this is a known, already-explained
+// expansion (not touched this run), per many prior runs' notes; Mohamed may still want to
+// confirm which figure the 10,000 target was meant to track. Re-confirmed this file,
+// iq-prep.html, iq-prep-client.js and the deployed university-challenge function (re-read
+// live via the Supabase MCP tool: version 33, KNOWN_EXAM_TAGS/resolveExamTag() and the
+// settingsPolicy + 'critical'-domain branch all still present) are unchanged and still line
+// up as described in prior notes above. university-config.js (Cognitive Skills flag)
+// remains enabled:true, confirmed still Mohamed's own 2026-11-17 in-session decision (git
+// blame re-checked), unchanged this run; not touched. This file's own enabled flag stays
+// false: no live network/browser round trip was made or available this run (reserved for
+// Mohamed). Before adding anything, ILIKE-searched prompt_en/options_en bank-wide for
+// several fresh candidate ideas (a sleep-tracking-app wellness claim, false analogy,
+// weighted average, equivocation, a 4-week/3-store sales-table reading item) -- every one
+// already had at least one existing hit, several heavily saturated (e.g. "table below"/
+// "units sold"-style data tables alone: 135 hits), and the sleep-tracking item in
+// particular matched an existing wellness-app health-claim item closely enough in
+// underlying archetype (correlational product-health claim) to reject as a near-duplicate
+// on manual read, not just by exact phrase. Reconfirms prior runs' saturation finding
+// still holds and now extends to the data-interpretation-table format flagged earlier as a
+// promising new direction. Added 0 new questions this run rather than force a
+// near-duplicate insertion, per the standing rule that fewer verified questions beat more
+// unverified or redundant ones. Recommendation carried forward, sharpened: classic
+// archetypes AND simple single-table data-reading items are now both largely exhausted;
+// a genuinely different modality (e.g. a short multi-paragraph reading-comprehension
+// passage with 1-2 inference questions, rather than a single data table or puzzle) is
+// likely needed for further fast, safe growth, and/or accepting a much slower per-run
+// addition rate going forward.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
