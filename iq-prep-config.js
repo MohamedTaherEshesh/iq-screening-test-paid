@@ -1335,6 +1335,49 @@
 // passage with 1-2 inference questions, rather than a single data table or puzzle) is
 // likely needed for further fast, safe growth, and/or accepting a much slower per-run
 // addition rate going forward.
+// RE-CHECK 2026-12-27 ~20:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,730 reviewed_approved rows for the two
+// university exams combined (1,989 university-iq-preparation across 8 domains, all 248-250;
+// 1,741 university-cognitive-skills across 7 domains, all 248-250; 2 dual-tagged rows),
+// matching the ~15:23 UTC run's note exactly (no other run touched the bank in between).
+// Grand total across ALL exam_tags re-read fresh: 15,370 reviewed_approved rows (1,055+1,100
+// c-level-*, 1,677+1,315 junior-*, 1,322+2,888 manager-*, 1,281+1,002 senior-manager-*, plus
+// the two university exam_tags) -- reconfirmed this is the known, already-explained
+// corporate-tier expansion entirely outside this project's two university exam_tags, not
+// touched this run. Re-confirmed this file, iq-prep.html, iq-prep-client.js and the deployed
+// university-challenge function (re-read live via the Supabase MCP tool: version 33,
+// KNOWN_EXAM_TAGS/resolveExamTag() and the settingsPolicy + 'critical'-domain branch all still
+// present) are unchanged. university-config.js (Cognitive Skills flag) remains enabled:true per
+// Mohamed's own 2026-11-17 decision, unchanged this run; not touched. This file's own enabled
+// flag stays false: no live network/browser round trip was made or available this run (no
+// browser tool in this session; reserved for Mohamed per standing instruction).
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide (scoped to the two
+// university exam_tags) for several fresh candidate ideas: VENERATE (0 hits), IMPETUOUS (0
+// hits), PHLEGMATIC (1 existing hit, skipped), a cube-cross-section-perpendicular-to-a-space-
+// diagonal hexagon item (0 hits -- distinct from the bank's existing space-diagonal-length and
+// painted-cube-counting cube items), a regular 24-gon/icositetragon interior-angle-sum item (0
+// hits for "24-gon"/"icositetragon"/"tetracosagon" -- distinct from the bank's existing
+// nonagon/hendecagon/hexadecagon/heptadecagon/pentadecagon angle items), a same-birth-month
+// pigeonhole item (3 existing hits, skipped as saturated), work-rate pipe/tank problems (36
+// hits, heavily saturated, skipped), and a logarithm-base item (0 hits, but held back this run
+// rather than inserted without a image/figure-free way to keep it unambiguous in plain text).
+// Added exactly 4 new individually re-derived questions, split 2/2 across both exam_tags and
+// both placed in that exam's tied-lowest-count domain (linguistic and spatial, each at 248
+// before this run's inserts): university-iq-preparation/linguistic (VENERATE vocabulary synonym
+// -> "Revere", distractors Disparage/Ignore/Postpone individually checked against the
+// dictionary definition), university-cognitive-skills/linguistic (IMPETUOUS vocabulary synonym
+// -> "Impulsive", distractors Cautious/Deliberate are near-antonyms, Lethargic is an unrelated
+// trait), university-iq-preparation/spatial (the cube/space-diagonal/regular-hexagon
+// cross-section item, re-derived by placing the cube at unit coordinates and confirming the
+// plane x+y+z=1.5 meets six edge midpoints each exactly sqrt(2)/2 apart), and
+// university-cognitive-skills/spatial (the icositetragon interior-angle-sum item, re-derived via
+// (24-2)x180=3960 and cross-checked against neighboring polygon counts for each distractor).
+// Each full derivation is in its own row's review_notes column in Supabase. New totals: 3,734
+// reviewed_approved rows for the two university exams combined (1,992 university-iq-
+// preparation; 1,744 university-cognitive-skills; 2 dual-tagged), 37.3% of the combined
+// 10,000-row target. No production, main-branch, or live-Paymob access this run; no destructive
+// actions; no live browser/E2E testing attempted (no browser tool in this session; reserved for
+// Mohamed per standing instruction).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
