@@ -231,3 +231,54 @@ verification.
 No production, main-branch, or live-Paymob access this run; no destructive actions;
 no live browser/E2E testing attempted (no browser tool in this session; reserved for
 Mohamed per standing instruction).
+
+## 2026-12-28 ~06:23 UTC (hourly QA run)
+
+Re-read live `question_bank` fresh: 3,744 `reviewed_approved` rows across the two
+university exam_tags, unchanged from the prior (~05:28 UTC) run — no other run
+touched the bank in the last hour (1,998 university-iq-preparation across 8 domains —
+all 250 except logical/visual at 249; 1,744 university-cognitive-skills across 7
+domains — all 249 except linguistic at 250; 2 dual-tagged). 37.44% of the combined
+10,000-row target.
+
+Re-confirmed via `list_edge_functions` that the deployed `university-challenge`
+function (still version 33) is unchanged, and read `university-config.js` /
+`iq-prep-config.js` directly: Cognitive Skills `enabled:true` (Mohamed's 2026-11-17
+decision, untouched), IQ Prep `enabled:false` (untouched, pending Mohamed's own live
+round trip) — no live browser/E2E testing attempted this run (no browser tool in this
+session; reserved for Mohamed per standing instruction).
+
+Ran targeted ILIKE dedup-search passes bank-wide (both university exam_tags) across a
+fresh batch of ~15 candidate idea families before adding anything: work-rate/pipe
+problems, train-meeting problems, knight/knave puzzles, Venn-diagram counting,
+anagrams, GCD/LCM, binary conversion/logic gates, leap-year/day-of-week, analogy
+(brick/word/compass-clock), round-trip average speed, palindromes, relay-order
+puzzles, clock-hand angles, dice probability, mixture/alligation, ciphers, balance-
+scale/counterfeit-coin weighings, Fibonacci sequences. Every one of these families
+already has many (often 10-40+) near-identical variants in the bank differing mainly
+by swapped numbers — all confirmed present and skipped as duplicates of an already-
+used idea/pattern, not just an exact-phrase match.
+
+Found 0 genuinely unused ideas this run after this search and added 0 new rows —
+consistent with the last several runs' trend of diminishing returns as the bank
+saturates for common item archetypes at this size. Per standing instruction, did not
+fabricate or force a low-quality/near-duplicate item just to inflate the count.
+
+Flagging for Mohamed (observation, not an action taken): many of the bank's existing
+"different" items within a family (e.g. pipe-filling, train-meeting, clock-angle)
+differ from each other only in the numbers used, with an identical solving method/
+template. The dedup check used by hourly runs (ILIKE phrase search) correctly avoids
+exact-text duplicates but doesn't catch template-level repetition. Not changed this
+run — just surfacing it as something he may want a view on (e.g. whether a stricter
+per-template cap is wanted, separate from the per-domain count target).
+
+No progress attempted on a separate "iq-preparation serving path" item — confirmed
+again this run (via `iq-prep-config.js`, `iq-prep-client.js`, `iq-prep.html`) that
+this premise from the original task brief is stale: `university-challenge` already
+serves both exams generically via `examTag`, and the IQ Prep page/client/config
+already exist and are wired to it. The only remaining step, unchanged, is Mohamed's
+own live round-trip verification before flipping `iq-prep-config.js`'s `enabled` flag.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction).
