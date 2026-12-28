@@ -495,3 +495,76 @@ No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction). No code changes
 this run besides this log entry.
+
+## 2026-12-28 ~13:23 UTC (hourly QA run)
+
+Re-read `question_bank` fresh via SQL (grouped by exam_tags/domain/status)
+before doing anything: combined university totals unchanged since the last
+logged run — 3,750 reviewed_approved (37.50% of the 10,000 target) at the
+start of this run. Breakdown at start:
+- `university-iq-preparation` (8 domains): analytical 251, creative 250,
+  critical 250, linguistic 250, logical 250, numerical 252, spatial 250,
+  visual 249 = 2,002 reviewed_approved.
+- `university-cognitive-skills` (7 domains): analytical 251, creative 249,
+  linguistic 250, logical 249, numerical 249, spatial 249, visual 249 =
+  1,746 reviewed_approved.
+- 2 rows dual-tagged to both exams (linguistic 1, logical 1), already
+  counted above.
+
+Re-checked `list_edge_functions`: `university-challenge` still ACTIVE v33,
+unchanged. Read both config files directly: `university-config.js`
+`enabled: true` unchanged (Mohamed's 2026-11-17 decision, not touched);
+`iq-prep-config.js` `enabled: false` unchanged, still pending Mohamed's own
+live round-trip verification — not touched this run. Confirmed `iq-prep.html`
+/ `iq-prep-client.js` / `university.html` / `university-client.js` all still
+present on disk; no serving-path gap remains to build (consistent with every
+run since 2026-12-15).
+
+Dedup-searched (bank-wide, both university exam_tags, via ILIKE on
+`prompt_en`/`options_en`) several cognitive-bias idea families not mentioned
+in recent log entries: base-rate fallacy / base rate neglect ("base rate",
+"base-rate" — 0 hits; a targeted "survey"+"disease"+"positive" scenario
+phrase — 0 hits, confirming a clean, genuinely unused idea), sunk-cost
+fallacy / non-refundable framing (0 hits, but on reflection this exam's
+`logical`/`analytical` domains are formal-logic and puzzle-style rather than
+fallacy-identification style — see prior art check below — so this idea was
+set aside rather than forced into a domain it doesn't fit), rotational
+symmetry of letters (5 hits in `visual`, 1 in `spatial` — already covered),
+XOR logic gates (1 hit, but it's the same gate family as an existing row —
+set aside rather than risk a near-duplicate).
+
+Before writing the base-rate item, sampled 2-3 existing `critical` domain
+rows to confirm fallacy-identification is an established pattern there (it
+is — ad hominem, etc., already present), so the new item fits the domain's
+existing style rather than introducing an off-pattern format.
+
+**Inserted 1 new, individually verified question_bank row**:
+`university-iq-preparation`, domain `critical`, a base-rate-fallacy item (a
+commentator wrongly treats a 90%-accurate disease test's positive result as
+a 90% chance of having the disease, ignoring the disease's 1% prevalence).
+Verified by re-deriving the numbers with Bayes' theorem myself rather than
+trusting explanation text alone: per 1,000 people, 10 have the disease (1%
+prevalence); 90% sensitivity → 9 true positives; the 990 disease-free people
+at a 10% false-positive rate (90% specificity) → 99 false positives; total
+positives = 108, so P(disease | positive) = 9/108 ≈ 8.3%, far below the
+naive 90% the commentator claims. Distractors (hasty generalization, false
+dilemma, circular reasoning) were checked and ruled out as not fitting this
+scenario's structure. Placed at `correct_index` 3, the least-used answer
+slot in this domain at the time (45 vs 80/77/48). `english_only: true` (no
+Arabic translation attempted/fabricated). Full fingerprint and dedup-search
+record are in the row's own `review_notes`.
+
+New totals after this run: **3,751** reviewed_approved rows for the two
+university exams combined (2,003 `university-iq-preparation`: critical rose
+to 251, all other domains unchanged; 1,746 `university-cognitive-skills`,
+unchanged; 2 dual-tagged, unchanged), 37.51% of the combined 10,000-row
+target.
+
+Re-confirmed `correct_index` distribution in the `critical` domain remains
+reasonably balanced after the insert (no heavy skew toward index 0).
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction). No changes to
+`university-config.js` or `iq-prep-config.js` this run — both config flags
+left exactly as found.
