@@ -854,3 +854,34 @@ No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted (no browser tool in this session;
 reserved for Mohamed per standing instruction). No changes to `university-config.js`
 or `iq-prep-config.js` this run -- both config flags left exactly as found.
+
+## Hourly QA 2026-12-28 ~20:23 UTC (data/code-level only)
+
+Re-read live `question_bank` fresh: 3,758 `reviewed_approved` rows for the two
+university exam_tags combined (2,007 `university-iq-preparation` across 8 domains,
+all 250-254; 1,749 `university-cognitive-skills` across 7 domains, all 249-251; 2
+dual-tagged), unchanged from the prior (~19:23 UTC) run. 37.58% of the combined
+10,000-row target. Backlog untouched: 26 rows in needs_fix (13 IQP/13 UCS), 35
+rejected (17 IQP/18 UCS).
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both
+university exam_tags) for ~12 fresh candidate ideas targeting the three
+lowest-populated UCS cells (visual/numerical/spatial, 249 each): clock-mirror-
+reflection, GCD/LCM, cube nets, letter/word mirror symmetry, digital root,
+multiplicative digital root, Pascal's-triangle row sum, factorial trailing zeros,
+binary conversion, logic gates (NAND/NOR/XOR), vending-machine coin-combination
+counting, three-circle Venn region counts, tessellation-shape counting. All
+collided with existing rows (several families have many near-identical variants
+already). Inserted 0 new rows this run rather than force in a near-duplicate.
+Continues to confirm prior runs' saturation finding.
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function still
+version 33, unchanged (already serves both exams via examTag + settingsPolicy).
+`university-config.js` (Cognitive Skills) remains `enabled: true` (Mohamed's
+2026-11-17 decision, untouched). `iq-prep-config.js` (`university-iq-preparation`)
+remains `enabled: false`, pending Mohamed's own live round trip -- no browser tool
+was available this run, so none was attempted. Hourly status email sent.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted. No changes to `university-config.js`
+or `iq-prep-config.js` this run -- both config flags left exactly as found.
