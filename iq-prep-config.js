@@ -1455,6 +1455,33 @@
 // item (3 hits). All either collided with existing content or pattern coverage. Added 0 new
 // rows this run rather than insert something too close to existing material; emailed Mohamed
 // the full counts/status update per the standing hourly report.
+// RE-CHECK 2026-12-28 ~18:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,755 reviewed_approved rows for the two
+// university exam_tags combined at start of run (1,998 university-iq-preparation across 8
+// domains, 1,749 university-cognitive-skills across 7 domains, 2 dual-tagged). Ran targeted
+// ILIKE dedup searches across both exam_tags for several fresh candidate idea families:
+// average-speed/harmonic-mean, book/shelf permutation, rare vocabulary (RECALCITRANT,
+// PERFIDIOUS, PERSPICACIOUS, OBSEQUIOUS, TACITURN family) -- all heavily saturated (10+
+// near-identical rows each); painted-cube/rectangular-block variants -- extremely saturated
+// (60+ rows); pigeonhole-style "minimum draws to guarantee N matching" across socks/gloves/
+// pens/marbles -- also already covered under several object skins. Three fallacy/bias ideas
+// came back with zero hits bank-wide: survivorship bias, sunk cost fallacy, and appeal to
+// (false) authority. Verified each by hand (re-derived which named fallacy the stem's
+// specific details match, and confirmed no distractor fits as well) and inserted all three
+// as new university-iq-preparation critical-domain rows, each at a least-used correct_index
+// slot for that domain (46/48/46 -> 47/49/47 before this run's placements, ending at
+// 47/49/48 after). New totals: 3,758 reviewed_approved rows for the two university exams
+// combined (2,007 university-iq-preparation across 8 domains: critical now 254, the rest
+// 250-252; 1,749 university-cognitive-skills unchanged; 2 dual-tagged), 37.58% of the
+// combined 10,000-row target. Re-confirmed university-challenge edge function (version 33,
+// KNOWN_EXAM_TAGS still covers both exam tags) and that iq-prep.html/iq-prep-client.js
+// already call it with examTag:'university-iq-preparation' and are otherwise unchanged --
+// the serving path for this exam is code-complete; the only remaining gap is Mohamed's own
+// live round-trip verification, not missing code. university-config.js (Cognitive Skills
+// flag) remains enabled:true per Mohamed's 2026-11-17 decision, unchanged. This file's
+// enabled flag stays false: no browser/E2E tool was available this run (reserved for
+// Mohamed). No production, main-branch, or live-Paymob access this run; no destructive
+// actions.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
