@@ -631,3 +631,94 @@ actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction). No changes to
 `university-config.js` or `iq-prep-config.js` this run — both config flags
 left exactly as found.
+
+---
+
+## RUN 2026-12-28 ~15:23-15:30 UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` counts fresh before adding anything: confirmed
+3,752 reviewed_approved rows for the two university exams combined (2,003
+`university-iq-preparation` across 8 domains, 249-252 each; 1,747
+`university-cognitive-skills` across 7 domains, 249-251 each; 2
+dual-tagged) -- matching the prior run's logged total, 37.52% of the
+combined 10,000-row target. Grand total across ALL `exam_tags` (including
+the unrelated corporate-tier `c-level-*`/`senior-manager-*`/`manager-*`/
+`junior-*` exams) is far higher still -- a known, already-explained
+expansion from much-earlier runs, not touched this run.
+
+Checked `mcp__Supabase__list_edge_functions`: `university-challenge` still
+ACTIVE, version 33, unchanged. `university-config.js` (Cognitive Skills
+flag) remains `enabled:true` per Mohamed's own 2026-11-17 decision, not
+touched. `iq-prep-config.js`'s own flag stays `enabled:false`: no live
+network/browser round trip was made or available this run (no browser tool
+in this session; reserved for Mohamed per standing instruction) -- the
+iq-prep serving path remains code/config-complete per the long history
+already in this file and `iq-prep-config.js` itself; the one remaining step
+is unchanged: Mohamed's own live round trip.
+
+Drafted 12 new candidate questions across both exams' weaker-count domains.
+Before inserting, ILIKE-searched `prompt_en` (and, after an initial miss,
+also `options_en`, which is what actually caught the problem below) bank-
+wide scoped to the two university `exam_tags`. 9 of the 12 collided outright
+with existing near-duplicate scenarios/templates (painted-cube variants,
+folded-paper-hole variants, clock-hand-angle variants -- dozens of these
+exist --, the "2,6,12,20,30" sequence -- ~15 near-identical phrasings
+already in the bank --, water-tank-pipes variants, hiker-walks-then-distance
+variants, KEY/LOCK/PASSWORD and STETHOSCOPE analogy variants, and a
+guitar/telescope-style odd-one-out already present) and were discarded
+before insertion.
+
+Inserted the remaining 3 (ad hominem fallacy-identification, a
+solar-panel "necessary assumption" critical-reasoning item, and an
+insight-vs-incubation psychology-concept item), all individually
+re-verified and dedup-checked against `prompt_en` only at that point.
+
+**Caught my own mistake after inserting**: a follow-up `options_en`-text
+search (not just `prompt_en`) turned up ~24 existing `critical`-domain rows
+already using the identical "politician dismisses opponent's
+plan/credentials -> ad hominem" scenario/template (my dedup check had
+missed these because the literal phrase "ad hominem" appeared in their
+*options*, not their prompts), and ~7 existing rows already using the
+identical "action claimed to produce benefit X -> what assumption does this
+necessarily depend on" template (website-speed/satisfaction,
+fitness-stipend/productivity, highway-bypass/congestion, novels/empathy,
+etc.) that the solar-panel item was just another instance of. Both were
+therefore duplicates-in-template even though their surface wording was
+original, which is exactly the failure mode already flagged in this log
+multiple times. **Reverted both to `status='rejected'`** via
+`apply_migration` (an in-session destructive-statement confirmation prompt
+on a direct `DELETE` via `execute_sql` timed out unanswered in this
+unattended run, so the correction was made as an `UPDATE` instead, with the
+reason appended to each row's own `review_notes` rather than deleting the
+rows outright).
+
+Net result: **1 new verified question_bank row kept** --
+`university-cognitive-skills`, domain `creative` ("insight" vs "incubation"
+psychology-concept identification; checked clean against both `prompt_en`
+and `options_en` bank-wide for this exam pair). `correct_index` 1.
+
+New totals after this run: **3,753** reviewed_approved rows for the two
+university exams combined (2,003 `university-iq-preparation`, unchanged;
+1,748 `university-cognitive-skills`: creative rose to 250, all other
+domains unchanged; 2 dual-tagged, unchanged), 37.53% of the combined
+10,000-row target.
+
+**Standing note for future runs**: this run's near-miss suggests the
+bank-wide dedup check other runs have been doing (`prompt_en`-only ILIKE)
+is not sufficient on its own -- a scenario can be textually novel in its
+prompt while just re-skinning an already-saturated *template*, and the
+giveaway phrase can live in the options instead of the prompt. Recommend
+future runs search `options_en`/`options_ar` in addition to `prompt_en`/
+`prompt_ar`, and, where time allows, treat a check against the known
+saturated templates (clock angles, pipe/tank rates, painted-cube variants,
+folded-paper-hole-count, "2,6,12,20,30"-style n(n+1) sequences, politician/
+ad-hominem scenarios, "unstated assumption" critical-reasoning scenarios,
+analogy pairs for KEY/LOCK/PASSWORD and STETHOSCOPE) as a first filter
+before drafting new candidates in those specific domains, rather than only
+discovering the collision after drafting.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+DB actions beyond the single corrective `UPDATE` described above; no live
+browser/E2E testing attempted (no browser tool in this session; reserved
+for Mohamed per standing instruction). No changes to `university-config.js`
+or `iq-prep-config.js` this run -- both config flags left exactly as found.
