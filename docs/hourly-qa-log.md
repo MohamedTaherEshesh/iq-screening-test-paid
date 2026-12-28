@@ -722,3 +722,60 @@ DB actions beyond the single corrective `UPDATE` described above; no live
 browser/E2E testing attempted (no browser tool in this session; reserved
 for Mohamed per standing instruction). No changes to `university-config.js`
 or `iq-prep-config.js` this run -- both config flags left exactly as found.
+
+## RE-CHECK 2026-12-28 ~16:23 UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything -- 3,744 `reviewed_approved`
+rows for the two university exam_tags combined (1,998 `university-iq-preparation`
+across 8 domains, all 249-250; 1,744 `university-cognitive-skills` across 7 domains,
+all 249-250; 2 dual-tagged), matching the prior (09:23 UTC) run's note of 3,744 after
+its 0-insert run. 37.44% of the combined 10,000-row target.
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function still
+version 33, unchanged (`KNOWN_EXAM_TAGS`/`resolveExamTag()` and the `settingsPolicy`
++ `critical`-domain branch all still present). `university_challenge_sessions` has
+101 rows total, 0 in the last 7 days (no recent live traffic, informational only).
+`university-config.js` (Cognitive Skills flag) remains `enabled:true`, confirmed via
+`git log -p` to be Mohamed's own 2026-11-17 in-session decision (commit
+`e0f2f7f`, "chore: enable Cognitive Skills pilot for Mohamed's requested live E2E
+run") -- not touched this run. `iq-prep-config.js`'s `OMSAZE_ADVANCED70_CONFIG`
+(`examTag: 'university-iq-preparation'`) stays `enabled:false`: no live
+browser/network round trip was made or available this run (no browser tool in this
+session; live E2E remains reserved for Mohamed per standing instruction) -- the
+iq-prep serving path (this repo's `iq-prep.html`/`iq-prep-client.js`, the shared
+`university-challenge` function) remains code/config-complete per every prior run's
+notes; the one remaining step is unchanged.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both
+university exam_tags) for several fresh candidate ideas: hexagon "diagonals vs all
+segments" (close enough to the bank's 2 existing "how many diagonals does a regular
+hexagon have" items to count as the same template -- skipped on a manual read, not
+just the 0-hit phrase search, per the standing options-text caution from the
+2026-12-28 ~09:23 run), frustum/profit-loss-percent/compound-interest/square-pyramid-
+surface/digit-sum-power/median/bearing-navigation/sphere/cylinder/star-polygon/
+recurring-decimal/rhombus/kite (all already present, several heavily saturated).
+Found 2 genuinely unused ideas instead (0 hits each across `prompt_en`/`options_en`
+bank-wide before insertion) and added exactly 2 new individually re-derived
+questions: `university-iq-preparation`/visual (a regular tridecagon/13-gon
+interior-angle-SUM item -> 1,980 degrees, re-derived via `(n-2)*180` with `n=13` and
+cross-checked against neighboring polygon counts used as distractors: dodecagon
+1,800, 14-gon 2,160, hendecagon 1,620) and `university-cognitive-skills`/linguistic
+(LAMBENT vocabulary synonym -> "Glowing softly", each distractor -- harshly
+blinding/thunderously loud/permanently extinguished -- individually checked against
+the dictionary definition). Both placed at the correct_index found least-used in
+their exam/domain cell at insertion time (iq-preparation/visual: index 0 at 55 vs
+74/64/56; cognitive-skills/linguistic: index 2 at 60, tied with indices 0 and 3, vs
+71 at index 1).
+
+New totals: 3,755 `reviewed_approved` rows for the two university exams combined
+(2,004 `university-iq-preparation`; 1,749 `university-cognitive-skills`; 2
+dual-tagged), 37.55% of the combined 10,000-row target. `question_bank`'s grand
+total across ALL exam_tags remains far higher (~17,300+ rows) because it also
+serves several corporate-tier exam_tags (`c-level-*`, `senior-manager-*`,
+`manager-*`, `junior-*`) entirely outside this project's two university exam_tags
+-- a known, already-explained expansion, not touched this run.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted (no browser tool in this session; reserved
+for Mohamed per standing instruction). No changes to `university-config.js` or
+`iq-prep-config.js` this run -- both config flags left exactly as found.
