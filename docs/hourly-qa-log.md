@@ -568,3 +568,66 @@ actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction). No changes to
 `university-config.js` or `iq-prep-config.js` this run — both config flags
 left exactly as found.
+
+---
+
+## RE-CHECK 2026-12-28 ~14:23 UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` counts fresh before adding anything — confirmed
+3,751 reviewed_approved rows for the two university exams combined (2,003
+`university-iq-preparation` across 8 domains, 249-252 each; 1,746
+`university-cognitive-skills` across 7 domains, all 249-251; 2 dual-tagged),
+matching the last logged note (09:23 UTC entry, which itself matched this
+run's own fresh read) — no other run touched the bank in the gap. Also
+re-confirmed `question_bank`'s grand total across ALL `exam_tags` is far
+higher (17,264+ rows) because it also serves several corporate-tier
+`exam_tags` (`c-level-*`, `senior-manager-*`, `manager-*`, `junior-*`)
+entirely outside this project's two university `exam_tags` — a known,
+already-explained expansion from prior runs' notes, not touched this run.
+
+Re-confirmed `iq-prep-config.js`, `iq-prep.html`, `iq-prep-client.js` and the
+deployed `university-challenge` edge function (re-read live via the Supabase
+MCP tool: still version 33, `KNOWN_EXAM_TAGS`/`resolveExamTag()` and the
+`settingsPolicy` + `'critical'`-domain branch all still present) are
+unchanged and still line up as described in the long history in
+`iq-prep-config.js` (lines 1-1457) and this log. `university-config.js`
+(Cognitive Skills flag) remains `enabled:true` per Mohamed's own 2026-11-17
+decision, unchanged this run; not touched. `iq-prep-config.js`'s own
+`enabled` flag stays `false`: no live network/browser round trip was made
+or available this run (no browser tool in this session; reserved for
+Mohamed per standing instruction) — the iq-prep serving path remains
+code/config-complete and consistent with the deployed backend; the one
+remaining step is unchanged: Mohamed's own live round trip.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide
+(scoped to the two university `exam_tags`) for one fresh candidate idea: a
+propositional-logic chain combining an exclusive-or premise with a two-step
+conditional/contrapositive deduction (distinct in mechanism from the bank's
+existing single-step modus-tollens, biconditional-only, and transitive-
+ordering `logical` items). Checked "four scientists" (1 hit, but an
+unrelated categorical logic-grid item in `analytical`, different mechanism —
+not a collision) and "Lina"+"audit" (0 hits) before inserting.
+
+**Inserted 1 new, individually verified question_bank row**:
+`university-cognitive-skills`, domain `logical` (tied-lowest-count domain in
+that exam at 249, alongside creative/numerical/spatial/visual), an XOR +
+conditional-chain deduction item (four employees' audits; derives via XOR →
+contrapositive → contrapositive that only one employee's audit was clean).
+Verified by hand: (4) gives one employee not-clean directly; the XOR premise
+forces the other named pair's member to be clean; two chained contrapositive
+steps from the "if clean then clean" conditionals then force the remaining
+two employees not-clean. Bilingual (English + Arabic), `correct_index` 3
+(tied-lowest slot, 55 vs 67/73/55 before insert). Full fingerprint and
+dedup-search record are in the row's own `review_notes`.
+
+New totals after this run: **3,752** reviewed_approved rows for the two
+university exams combined (2,003 `university-iq-preparation`, unchanged;
+1,747 `university-cognitive-skills`: logical rose to 250, all other domains
+unchanged; 2 dual-tagged, unchanged), 37.52% of the combined 10,000-row
+target.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction). No changes to
+`university-config.js` or `iq-prep-config.js` this run — both config flags
+left exactly as found.
