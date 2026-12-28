@@ -779,3 +779,34 @@ No production, main-branch, or live-Paymob access this run; no destructive actio
 no live browser/E2E testing attempted (no browser tool in this session; reserved
 for Mohamed per standing instruction). No changes to `university-config.js` or
 `iq-prep-config.js` this run -- both config flags left exactly as found.
+
+## RE-CHECK 2026-12-28 ~17:23 UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh: 3,755 `reviewed_approved` rows for the two
+university exam_tags combined (2,004 `university-iq-preparation` across 8 domains,
+all 250-252; 1,749 `university-cognitive-skills` across 7 domains, all 249-251; 2
+dual-tagged), unchanged from the prior (~16:23 UTC) run. 37.55% of the combined
+10,000-row target.
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function still
+version 33, unchanged. `university-config.js` (Cognitive Skills) remains
+`enabled:true` (Mohamed's 2026-11-17 decision, untouched). `iq-prep-config.js`
+(`university-iq-preparation`) remains `enabled:false`, pending Mohamed's own live
+round trip -- no browser tool was available this run, so none was attempted.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both
+university exam_tags) for 10 fresh candidate ideas: day-of-week/calendar arithmetic,
+24-gon interior-angle-sum, train-overtake, "PERNICIOUS" opposite (all four already
+present per the prior run's own additions or earlier ones), and OBSEQUIOUS,
+RECALCITRANT, QUIESCENT, PERSPICACIOUS vocabulary plus icosahedron/octahedron
+Euler's-formula and net/cross-section variants (all already present -- the
+octahedron/icosahedron polyhedron-property template alone has at least 14 existing
+variants across both exams). Found 0 genuinely unused ideas in the time available;
+inserted 0 new rows this run rather than force in a near-duplicate. Confirms the
+2026-12-28 09:23 UTC run's note: the bank is heavily saturated for common
+item archetypes and dedup needs to check `options_en` text, not just `prompt_en`.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted (no browser tool in this session; reserved
+for Mohamed per standing instruction). No changes to `university-config.js` or
+`iq-prep-config.js` this run -- both config flags left exactly as found.
