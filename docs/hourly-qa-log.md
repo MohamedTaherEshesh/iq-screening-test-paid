@@ -163,3 +163,71 @@ Mohamed's own live round-trip verification.
 No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction).
+
+## 2026-12-28 ~05:23 UTC (hourly QA run)
+
+Re-read live `question_bank` fresh before adding anything: 3,743 `reviewed_approved`
+rows across the two university exam_tags (1,997 university-iq-preparation across 8
+domains — all 250 except logical/visual 249; 1,744 university-cognitive-skills across
+7 domains — all 249 except linguistic 250; 2 dual-tagged), matching the prior
+(~04:23 UTC) run's note exactly — no other run touched the bank in between. Also
+re-confirmed via `list_edge_functions` that the deployed `university-challenge`
+function (still version 33) is unchanged, and read `university-config.js` /
+`iq-prep-config.js` directly: Cognitive Skills `enabled:true` (Mohamed's 2026-11-17
+decision, untouched), IQ Prep `enabled:false` (untouched) — no live browser/E2E round
+trip attempted this run (no browser tool in this session; reserved for Mohamed per
+standing instruction).
+
+Before adding anything, ran seven separate ILIKE dedup-search passes against
+`prompt_en`/`options_en` bank-wide (both university exam_tags), checking roughly
+45 candidate ideas in total before landing on one genuinely unused idea. All of the
+following were confirmed already present (many with many hits) and skipped: modus
+tollens/"ground is wet" conditionals, pentagram rotational/reflective symmetry, wire
+coat hanger divergent-use, icosahedron edge/vertex/face counts via Euler's formula,
+circular/round-table seating-order puzzles, GARRULOUS/TACITURN vocabulary, nonagon
+diagonals/angles/symmetry, taller-than/shorter-than height-ordering puzzles, NxN
+grid square-counting, brick divergent-use and brick-wall fallacy items, clock
+hour/minute-hand angle problems, cube-net folding, rhombic/regular dodecahedron
+Euler's-formula items, De Morgan's law negation, library if-and-only-if conditional
+rules, without-replacement marble/ball/card draw probability, a lily-pad doubling
+item, mirror-reflection (words, clock faces, letters, coordinates) items, XOR logic
+gates, newspaper/rubber-band/umbrella divergent-use, age-ratio word problems, a
+traffic-light cycling item, candle-related items (one existing IQP/creative item asks
+a different "Candle A exactly twice as tall as Candle B" question with its own
+6hr/3hr setup -- recognized as close enough in premise to a planned "equal height"
+candle variant that the latter was dropped rather than risk a near-duplicate),
+bus/LCM scheduling, triangular numbers, median/mode, simple-vs-compound interest,
+printer/fuel-efficiency rate problems, regular-polygon exterior angles, ladder-
+against-wall (3-4-5/5-12-13 triangle) problems, rectangular-box/cylinder/cone/sphere
+surface area, pole-and-shadow similar-triangles problems, reunion/networking
+handshake counts, Celsius-Fahrenheit conversion, currency exchange-rate round trips,
+weighted-average grade/heart-rate problems, and water-tank fill-vs-leak rate
+problems.
+
+Found exactly 1 genuinely unused idea (0 hits for "tennis ball" or "chair leg" in any
+framing, re-confirmed via a direct ILIKE query immediately before inserting) and
+added exactly 1 new, individually re-derived question:
+
+- **university-iq-preparation/creative**: a divergent-use item asking which use of
+  an ordinary tennis ball shows genuine creative (divergent) thinking, versus three
+  distractors that are all restatements of its ordinary play-related use (solo wall
+  practice, playing fetch with a dog, a casual match). The correct answer repurposes
+  the ball structurally (cut a slit and fit it over a chair-leg bottom to protect
+  floors and reduce scraping noise) -- matching the bank's existing verified pattern
+  for this item type (brick, rubber-band, umbrella). Placed at correct_index 2, the
+  least-used slot for this exam/domain cell at the time (58 vs 60/72/59).
+
+New totals: 3,744 reviewed_approved rows for the two university exams combined
+(1,998 university-iq-preparation; 1,744 university-cognitive-skills; 2 dual-tagged),
+37.44% of the combined 10,000-row target.
+
+No progress attempted this run on a separate "iq-preparation serving path" item —
+that premise is stale (corrected by several prior runs, reconfirmed again this run):
+`university-challenge` already serves both exams generically via `examTag`, and
+`iq-prep.html`/`iq-prep-client.js`/`iq-prep-config.js` already exist and are wired to
+it. The only remaining step, unchanged, is Mohamed's own live round-trip
+verification.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction).
