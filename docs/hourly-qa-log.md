@@ -282,3 +282,56 @@ own live round-trip verification before flipping `iq-prep-config.js`'s `enabled`
 No production, main-branch, or live-Paymob access this run; no destructive actions;
 no live browser/E2E testing attempted (no browser tool in this session; reserved for
 Mohamed per standing instruction).
+
+## 2026-12-28 ~07:23 UTC (hourly QA run)
+
+Re-read live `question_bank` fresh: 3,744 `reviewed_approved` rows across the two
+university exam_tags, unchanged from the prior (~06:23/06:27 UTC) run (1,998
+university-iq-preparation across 8 domains — all 250 except visual at 249; 1,746
+university-cognitive-skills across 7 domains — all 249 except linguistic at 251; 2
+dual-tagged, net 3,744). 37.44% of the combined 10,000-row target. Also re-confirmed
+the full `question_bank` now serves several corporate-tier exam_tags unrelated to
+this project (junior/manager/senior-manager/c-level cognitive-assessment and
+reasoning-score), consistent with prior runs' finding — not a data anomaly, not
+counted toward the 10,000 target.
+
+Re-confirmed via `list_edge_functions` that the deployed `university-challenge`
+function is still version 33, unchanged. Read both config files directly:
+`university-config.js` (Cognitive Skills) `enabled: true` unchanged (Mohamed's
+2026-11-17 decision); `iq-prep-config.js` (IQ Prep) `enabled: false` unchanged,
+still pending Mohamed's own live round-trip verification. Neither flag touched this
+run.
+
+Ran a fresh batch of ~20 candidate-idea dedup checks (ILIKE on `prompt_en`, plus
+`pattern` column, bank-wide across both university exam_tags) before attempting any
+insert: number-series "next term" (39 hits), odd-one-out (90), logic-grid-style
+people/city/pet assignment puzzles (several existing patterns: `logic-grid-3x3`,
+`scheduling-constraint-satisfaction`, `transitive-chain-with-adjacency-constraint`,
+`ordering-constraints`, `constraint-satisfaction-seating` — a pure city-assignment
+variant I drafted was dropped as template-too-close to these), Monty Hall /
+three-doors probability (already present as pattern `monty-hall-switch-probability`
+— caught via a broader "goat"/"host"+"door" search after an initial narrower
+"three doors" phrase search had missed it; logging this as a near-miss for future
+runs: narrow phrase-only ILIKE checks can under-report), Venn diagrams (3 hits),
+map/region colouring incl. four-colour-theorem framing (6-7 hits), the pigeonhole
+principle under its common "drawer/socks" framing (11 hits), classic cryptarithms
+(3 hits, including two already using the same "digit x n = two-digit result"
+template I was about to vary — dropped as template-duplicate), categorical
+syllogisms (11), expected-value (2), "at least one" probability (27), day-of-week
+shift (5).
+
+Found 0 genuinely unused, template-distinct ideas this run after this search and
+added 0 new rows — consistent with the last several runs' saturation trend. Per
+standing instruction, did not fabricate or force a low-quality/near-duplicate item
+just to inflate the count; fewer verified questions beats more unverified ones.
+
+No progress attempted on a separate "iq-preparation serving path" item — reconfirmed
+again this run that this premise from the original task brief is stale:
+`university-challenge` already serves both exams generically via `examTag`, and the
+IQ Prep page/client/config already exist and are wired to it. The only remaining
+step, unchanged, is Mohamed's own live round-trip verification before flipping
+`iq-prep-config.js`'s `enabled` flag.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction).
