@@ -1378,6 +1378,55 @@
 // 10,000-row target. No production, main-branch, or live-Paymob access this run; no destructive
 // actions; no live browser/E2E testing attempted (no browser tool in this session; reserved for
 // Mohamed per standing instruction).
+//
+// RE-CHECK 2026-12-28 ~02:2x UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,737 reviewed_approved rows for the two
+// university exam_tags combined (1,992 university-iq-preparation across 8 domains, all
+// 249 except critical 250 and linguistic 250; 1,743 university-cognitive-skills across 7
+// domains, all 249; 2 dual-tagged), confirming no other run touched the bank between the
+// last note and this one. Re-confirmed this file, iq-prep.html, iq-prep-client.js and the
+// deployed university-challenge function (re-read live via the Supabase MCP tool this run:
+// KNOWN_EXAM_TAGS, resolveExamTag() and the settingsPolicy + 'critical'-domain branch all
+// still present) are unchanged. university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's own 2026-11-17 decision, unchanged this run; not touched. No
+// live network/browser round trip was made this run (no browser tool in this session;
+// reserved for Mohamed), so this file's 'enabled' flag stays false pending his own
+// round-trip verification -- the iq-prep serving path remains code/config-complete and
+// consistent with the deployed backend; the one remaining step is unchanged. Also
+// re-confirmed (not new, matches dozens of prior runs' notes): question_bank's grand total
+// across ALL exam_tags is far higher (17,264 rows) because it also serves several
+// corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*) entirely
+// outside this project's two university exam_tags -- a known, already-explained expansion,
+// not touched this run.
+// Before adding anything, ILIKE-searched prompt_en/options_en bank-wide (across all
+// exam_tags, to catch corporate-tier duplicates too) for several fresh candidate ideas:
+// OBDURATE (2 hits, skipped), PARSIMONIOUS (2 hits, skipped), a certified-diver valid-
+// syllogism item (1 existing hit -- "Yusuf" certified-diver/advanced-training item --
+// skipped), knight/knave and truth-teller/liar puzzles (dozens of hits, heavily
+// saturated), TACITURN-family vocabulary and analogies (many hits), average-speed
+// two-leg-trip problems (dozens of near-identical hits), pipe/tank work-rate problems
+// (dozens of hits), clock-hand-angle problems (dozens of hits), divergent-thinking
+// object-repurposing items (dozens of hits, "diver" substring match also caught these).
+// Found 2 genuinely unused ideas instead (0 hits each across prompt_en/options_en,
+// bank-wide, before insertion) and added exactly 2 new individually re-derived questions,
+// both university-iq-preparation (its tied-lowest-count domains at the time, alongside
+// several others at 249): linguistic (VENAL vocabulary synonym -> "Corruptible (open to
+// bribery)", distractor "Incorruptible" is a direct antonym, "Honest"/"Generous" are
+// unrelated/near-antonym traits, checked against the standard dictionary definition) and
+// critical (an ad hominem item: a city budget-committee member dismisses a colleague's
+// cost-estimate argument by attacking his personal household-spending habits instead of
+// the estimates themselves, verified by elimination against hasty-generalization/
+// false-cause/slippery-slope distractors, none of which fit this scenario's structure).
+// Both placed at correct_index 3, the overall least-used answer slot in
+// university-iq-preparation (458 vs 492/546/498) at the time of insertion. New totals:
+// 3,739 reviewed_approved rows for the two university exams combined (1,994
+// university-iq-preparation; 1,743 university-cognitive-skills; 2 dual-tagged), 37.4% of
+// the combined 10,000-row target. Recommendation carried forward unchanged: classic
+// archetypes remain exhausted across virtually every domain checked across this and many
+// prior runs; narrow, individually-verified vocabulary and fallacy/scenario items are
+// still findable but at a slowing rate. No production, main-branch, or live-Paymob access
+// this run; no destructive actions; no live browser/E2E testing attempted (no browser
+// tool in this session; reserved for Mohamed per standing instruction).
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
