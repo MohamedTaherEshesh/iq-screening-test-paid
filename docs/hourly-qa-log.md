@@ -810,3 +810,47 @@ No production, main-branch, or live-Paymob access this run; no destructive actio
 no live browser/E2E testing attempted (no browser tool in this session; reserved
 for Mohamed per standing instruction). No changes to `university-config.js` or
 `iq-prep-config.js` this run -- both config flags left exactly as found.
+
+## Hourly QA 2026-12-28 ~19:23 UTC (data/code-level only)
+
+Re-read live `question_bank` fresh: 3,758 `reviewed_approved` rows for the two
+university exam_tags combined (2,004 `university-iq-preparation` across 8 domains;
+1,752 `university-cognitive-skills` across 7 domains; a few dual-tagged), up 3 from
+the prior (~18:23 UTC) run's insert (3 IQP critical items: survivorship bias, sunk
+cost fallacy, appeal to authority -- verified by that run, confirmed present and
+correctly keyed on this re-read). 37.58% of the combined 10,000-row target.
+`question_bank`'s grand total across ALL exam_tags (including the separately-scoped
+`c-level-*`/`senior-manager-*`/`manager-*`/`junior-*` corporate tiers, outside this
+project's two university exam_tags) is 3,819 + those other tiers' rows combined
+(confirmed via a full exam_tag x domain x status breakdown this run; that larger
+expansion is untouched, as always).
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function still
+version 33, unchanged. `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's 2026-11-17 decision, untouched). `iq-prep-config.js`
+(`university-iq-preparation`) remains `enabled: false` (confirmed directly in the
+live config object, not just the surrounding comments), pending Mohamed's own live
+round trip -- no browser tool was available this run, so none was attempted.
+
+Lowest-populated domains this run were the three `university-cognitive-skills`
+cells tied at 249 approved each: visual, numerical, spatial. Before adding
+anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both university
+exam_tags) across three rounds of fresh candidate ideas targeting those domains:
+(1) grid-rectangle-counting variants (3x3/3x2/2x4 already present), successive
+percentage increase/decrease (many variants present), cube/box space-diagonal
+(many variants present); (2) triangular-number dot patterns (several present),
+simple-vs-compound-interest comparison (present), two-trains-approaching (several
+speed/distance variants present), handshake/pigeonhole-style combinatorics
+(handshake present under analytical); (3) clock hand-angle problems (many
+variants present under visual), nonagon/hexagon diagonal counts (present),
+weighted-average problems (present), TACITURN/PERFUNCTORY vocabulary family
+(present, several synonym/antonym/odd-one-out variants). All candidates collided
+with existing rows. Found 0 genuinely unused ideas in the time available this
+run; inserted 0 new rows rather than force in a near-duplicate. This continues
+to confirm the saturation noted by prior runs across common item archetypes for
+both university exams.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this session;
+reserved for Mohamed per standing instruction). No changes to `university-config.js`
+or `iq-prep-config.js` this run -- both config flags left exactly as found.
