@@ -885,3 +885,66 @@ was available this run, so none was attempted. Hourly status email sent.
 No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted. No changes to `university-config.js`
 or `iq-prep-config.js` this run -- both config flags left exactly as found.
+
+## Hourly QA 2026-12-28 ~21:23 UTC (data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,758 `reviewed_approved`
+rows for the two university exam_tags combined (2,007 `university-iq-preparation`
+across 8 domains, all 250-254; 1,749 `university-cognitive-skills` across 7
+domains, all 249-251; 2 dual-tagged), matching the prior run's note exactly. Grand
+total across ALL exam_tags re-read fresh: far higher still because `question_bank`
+also serves several corporate-tier exam_tags (`c-level-*`, `senior-manager-*`,
+`manager-*`, `junior-*`) entirely outside this project's two university exam_tags --
+a known, already-explained expansion, not touched this run.
+
+Re-read `list_edge_functions` fresh via the Supabase MCP tool: `university-challenge`
+still version 33, `updated_at` unchanged (1797152036642) -- confirms the serving
+path is unchanged. Re-read `iq-prep-config.js` and `university-config.js` directly
+from the repo (not from notes): `university-config.js` (Cognitive Skills flag)
+remains `enabled: true` per Mohamed's own 2026-11-17 decision, unchanged this run;
+not touched. `iq-prep-config.js`'s `OMSAZE_ADVANCED70_CONFIG.enabled` remains
+`false`, unchanged, since no live network/browser round trip was made or available
+this run (no browser tool in this session; live E2E remains reserved for Mohamed
+per standing instruction) -- the iq-prep serving path (`iq-prep.html`,
+`iq-prep-client.js`, the shared `university-challenge` edge function) remains
+code/config-complete and consistent with the deployed backend, exactly as every
+recent run has confirmed; the one remaining step is unchanged: Mohamed's own live
+round trip to flip this one flag. Moved this run's own narrative out of
+`iq-prep-config.js` into this log file only, per that file's own 2026-12-28 header
+note asking future runs to stop appending here.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (all
+exam_tags, to catch corporate-tier duplicates too) for 8 fresh candidate ideas
+targeting the lowest-populated cells in each exam (UCS visual/numerical/spatial at
+249; IQP creative/spatial/visual at 250): a triangular-bipyramid Euler's-formula
+item (2 existing hits, skipped), a simple-vs-compound-interest comparison (2 hits,
+skipped), a same-direction "catch up" overtaking problem (1 hit, skipped), PERNICIOUS
+and EPHEMERAL vocabulary (1 and 5 hits respectively, skipped), a square antiprism
+Euler's-formula item (1 hit, skipped), a hexagon lines-of-symmetry item (6 hits,
+skipped), a 5x5 checkerboard square-counting item (9 hits, skipped). Found 4
+genuinely unused ideas instead (0 ILIKE hits each across `prompt_en`/`options_en`
+bank-wide before insertion) and added exactly 4 new individually re-derived
+questions, each dedup-checked and placed at that exam/domain cell's least-used
+`correct_index` slot:
+
+- `university-cognitive-skills`/spatial -- a truncated-icosahedron (soccer-ball)
+  Euler's-formula edge-count item (V=60, F=32 given -> E=90 via V-E+F=2),
+  cross-checked against the solid's standard known vertex/edge/face counts.
+- `university-cognitive-skills`/visual -- a regular-pentagon lines-of-symmetry item
+  (answer 5, via the general n-gon rule, cross-checked by direct enumeration).
+- `university-iq-preparation`/creative -- a new Remote-Associates-Test word triple,
+  SORE/SHOULDER/SWEAT -> COLD, each of the 3 compounds/idioms and all 3 distractors
+  (Hot/Warm/Ice) individually checked against each stem.
+- `university-iq-preparation`/spatial -- a coordinate-geometry point-reflection item
+  across the line y=x ((3,5) -> (5,3)), cross-checked geometrically via the
+  perpendicular-bisector property of the reflection line.
+
+Each full derivation is in its own row's `review_notes` column in Supabase. New
+totals: 3,762 `reviewed_approved` rows for the two university exams combined
+(2,009 `university-iq-preparation`; 1,751 `university-cognitive-skills`; 2
+dual-tagged), 37.62% of the combined 10,000-row target. No production,
+main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction). No changes to `university-config.js` or
+`iq-prep-config.js` this run -- both config flags left exactly as found. Hourly
+status email sent.
