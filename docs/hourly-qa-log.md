@@ -948,3 +948,84 @@ browser/E2E testing attempted (no browser tool in this session; reserved for
 Mohamed per standing instruction). No changes to `university-config.js` or
 `iq-prep-config.js` this run -- both config flags left exactly as found. Hourly
 status email sent.
+
+## Hourly QA 2026-12-28 ~22:23 UTC (data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,764 `reviewed_approved`
+rows for the two university exam_tags combined at start of run (2,011
+`university-iq-preparation` across 8 domains, 250-254 each; 1,753
+`university-cognitive-skills` across 7 domains, 249-252 each; 2 dual-tagged). This
+was +4 since the last committed note (a7766b0, 3,762) -- the prior (~21:23 UTC) run
+had evidently inserted 4 rows (2 UCS/spatial+visual, 2 IQP/creative+spatial) into
+Supabase but its own commit had not yet been pushed/visible when this run started;
+confirmed those 4 rows exist in the DB with proper `review_notes` and
+`idea_fingerprint` values (not orphaned/garbage), so nothing to fix there -- just a
+timing gap between DB insert and git log for that run, noted here so the count jump
+isn't mistaken for a new anomaly.
+
+Switched to the `fix/email-verification` branch properly this run (a prior step in
+this run's own session had started on a stale local `main` checkout from
+2026-11-12, which does not reflect any of this project's work -- corrected before
+doing anything else; no data or code was touched while on the wrong branch).
+
+Backlog untouched: 26 rows in needs_fix (13 IQP/13 UCS), 35 rejected (17 IQP/18
+UCS). Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33, unchanged (serves both exam_tags via `examTag` +
+`settingsPolicy`); the two old incompatible `start-university-test`/
+`submit-university-test` functions are still present and still unused by any
+current frontend page. `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's 2026-11-17 decision, untouched this run).
+`iq-prep-config.js` (`university-iq-preparation`) remains `enabled: false`, pending
+Mohamed's own live round trip -- no browser/E2E tool was available in this run's
+session, so none was attempted or claimed. Both `iq-prep.html`/`iq-prep-client.js`
+and `university.html`/`university-client.js` unchanged; the serving-path code for
+both exams remains code/config-complete and consistent with the deployed backend,
+per every recent run's notes.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both
+university exam_tags, several checks scoped across all exam_tags to also catch
+corporate-tier duplicates) for ~14 fresh candidate ideas: cistern/pipes-filling (2
+hits, skipped), shadow-length similar-triangles (11 hits, skipped), cylinder-net
+surface area (2 hits, skipped), arithmetic-mean-vs-median (1 hit, skipped),
+RECONDITE (1 hit, skipped), TRUCULENT (1 hit, skipped), 4x4x4-painted-cube
+exactly-two-faces (4 hits, skipped), mirror-image/reflected-word items (15 hits,
+heavily saturated, avoided entirely), a general "letter lines of symmetry" family
+(17 hits, but specific letters T and E were unused), ohm's-law/resistor numerical
+item (0 hits, held back this run as too far from the bank's existing
+numerical/verbal/spatial item styles to insert without a clearer precedent), and
+PLACATE/INSOLENT vocabulary (0 and 1 hits respectively; INSOLENT skipped).
+
+Found 4 genuinely unused, individually re-derived ideas and inserted them, each
+dedup-checked via ILIKE bank-wide before insertion and placed in that exam's
+lowest-populated domain at the time:
+
+- `university-cognitive-skills`/numerical (this run's single lowest-populated
+  cell across both exams, 249 rows) -- a two-trains relative-speed crossing
+  problem (120 m and 180 m trains at 54 km/h and 36 km/h toward each other ->
+  12 seconds), re-derived via relative speed 15+10=25 m/s and combined length
+  300 m, re-checked by re-multiplying 25*12=300.
+- `university-iq-preparation`/visual (this exam's lowest-populated domain, 250
+  rows) -- lines of symmetry of the capital letter "T" (sans-serif) -> 1
+  (vertical axis only), re-derived by direct shape inspection and distinguished
+  from the bank's existing letter-H item (2 axes).
+- `university-cognitive-skills`/spatial (tied second-lowest, 250 rows) -- a
+  semicircular garden-plot perimeter problem (diameter 28 m, pi=22/7) -> 72 m,
+  re-derived via (pi*r)+d = 44+28=72, re-checked by recomputing 22/7*14 a second
+  time.
+- `university-cognitive-skills`/visual (tied second-lowest, 250 rows) -- lines
+  of symmetry of the capital letter "E" (sans-serif) -> 1 (horizontal axis
+  only), re-derived by direct shape inspection and distinguished from this same
+  run's letter-T item (vertical vs horizontal axis) and the bank's existing
+  letter-H item (both axes).
+
+Each full derivation is in its own row's `review_notes` column in Supabase. New
+totals: 3,768 `reviewed_approved` rows for the two university exams combined
+(2,012 `university-iq-preparation`; 1,756 `university-cognitive-skills`; 2
+dual-tagged), 37.68% of the combined 10,000-row target. No production,
+main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction). No changes to `university-config.js` or
+`iq-prep-config.js` this run -- both config flags left exactly as found.
+Secondary/university-iq-preparation-serving-path work: none needed this run
+(path already code/config-complete per every recent run's notes; only gap is
+Mohamed's own live verification). Hourly status email sent.
