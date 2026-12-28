@@ -98,3 +98,68 @@ with no browser tool can do.
 No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction).
+
+## 2026-12-28 ~04:23 UTC (hourly QA run)
+
+Re-read live `question_bank` fresh before adding anything: 3,741
+`reviewed_approved` rows across the two university exam_tags (1,995
+university-iq-preparation across 8 domains — all 249 except critical/linguistic
+250; 1,744 university-cognitive-skills across 7 domains — all 249 except
+linguistic 250; 2 dual-tagged), matching the prior (~03:23 UTC) run's note
+exactly — no other run touched the bank in between. Also re-confirmed via
+`list_edge_functions` that the deployed `university-challenge` function
+(still version 33) is unchanged, and read `university-config.js` /
+`iq-prep-config.js` directly: Cognitive Skills `enabled:true` (Mohamed's
+2026-11-17 decision, untouched), IQ Prep `enabled:false` (untouched) — no
+live browser/E2E round trip attempted this run (no browser tool in this
+session; reserved for Mohamed per standing instruction).
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide
+(both university exam_tags) for several fresh candidate ideas and rejected
+all but two as near-duplicates of existing items: a clock-hand-angle item
+(dozens of hits), a Pen/Scalpel-Surgeon analogy (hit), Conductor/Orchestra-
+Captain analogy (hit), a false-cause mayor/crime-rate scenario (hit),
+PERSPICACIOUS/EPHEMERAL vocabulary (both already saturated — multiple hits
+each), a cats-are-mammals syllogism (hit), the 2,6,12,20,30 arithmetic
+sequence (dozens of hits), a painted-cube "exactly 2 faces" variant (close
+enough to the existing "exactly 1 face" item to skip), a paperclip
+unusual-uses item (hit), OBSEQUIOUS/INTRANSIGENT/PERNICIOUS vocabulary (all
+hit), a pipe/cistern work-rate item (dozens of hits), a copper/alloy-ratio
+item (hit), a sphere-volume item (hit), a tetrahedron item (several hits), a
+checkerboard-count item (several hits), a disjunctive-syllogism
+server-is-down item (hit), a discount+tax price item (hit), LEVEL
+letter-arrangement (hit), the 3,7,15,31,63 recursive sequence (dozens of
+hits), and a "nothing else compares" circular-reasoning software item (hit).
+
+Found 2 genuinely unused ideas instead (0 hits each across prompt_en bank-wide
+before insertion) and added exactly 2 new, individually re-derived questions,
+both **university-iq-preparation** (tied-lowest-count domains at the time,
+alongside several others at 249):
+
+- **analytical**: "Average age of 8 people is 30; a 9th person joins and the
+  new average becomes 32 — what is the 9th person's age?" → 48. Re-derived
+  two ways: (240 total before, 288 after, 288-240=48) and via the shortcut
+  rule (32 + 8×2 = 48), consistent. Distractors are plausible off-by-count
+  slips.
+- **spatial**: "Square-based pyramid, 6cm base side, 4cm height — volume?"
+  → 48 cm³. Re-derived via V=(1/3)×base_area×height = (1/3)×36×4=48, and
+  cross-checked as 1/3 of the enclosing 6×6×4 box (144/3=48). Distinct from
+  the bank's existing square-pyramid items, which ask for slant height or
+  edge count via Euler's formula, not volume.
+
+Both placed at correct_index 2 (not index 0).
+
+New totals: 3,743 reviewed_approved rows for the two university exams
+combined (1,996 university-iq-preparation; 1,745 university-cognitive-skills;
+2 dual-tagged), 37.43% of the combined 10,000-row target.
+
+No progress attempted this run on a separate "iq-preparation serving path"
+item — that premise is stale (corrected by several prior runs, reconfirmed
+again this run): `university-challenge` already serves both exams generically
+via `examTag`, and `iq-prep.html`/`iq-prep-client.js`/`iq-prep-config.js`
+already exist and are wired to it. The only remaining step, unchanged, is
+Mohamed's own live round-trip verification.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction).
