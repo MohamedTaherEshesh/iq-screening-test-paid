@@ -389,3 +389,56 @@ tool available, and reserved for Mohamed per standing instruction regardless).
 
 No production, main-branch, or live-Paymob access this run; no destructive
 actions; no code changes this run (log-only).
+
+## 2026-12-28 ~10:23 UTC (hourly QA run)
+
+Re-read `question_bank` fresh: 3,746 reviewed_approved rows for the two
+university exam_tags combined (2,000 `university-iq-preparation` across 8
+domains: analytical 250, creative 250, critical 250, linguistic 250, logical
+249, numerical 250, spatial 250, visual 249; 1,746 `university-cognitive-skills`
+across 7 domains: analytical 249, creative 249, linguistic 250, logical 249,
+numerical 249, spatial 249, visual 249; 2 rows dual-tagged to both exams —
+linguistic 1, logical 1 — already counted in both totals above, so unique
+rows = 3,746). +2 since the last logged count (3,744 at ~09:23 UTC), presumably
+added by the intervening hourly run. 37.46% of the combined 10,000-row target.
+Both exams' domains remain tightly balanced (within 1 of each other).
+
+`correct_index` distribution stays reasonably even across both exams (no
+heavy skew toward index 0).
+
+Re-checked `list_edge_functions`: `university-challenge` still ACTIVE v33,
+unchanged. Read both config files directly: `university-config.js`
+`enabled: true` unchanged (Mohamed's 2026-11-17 decision); `iq-prep-config.js`
+`enabled: false` unchanged, still pending Mohamed's own live round-trip
+verification — not touched this run.
+
+Ran a fresh dedup search before attempting any insert, picking families not
+mentioned in the last several log entries: work-rate/pipes-and-cisterns
+problems (~35+ hits, every common pair/triple of rates already used),
+mean/median/harmonic-mean statistics items (5+ hits), 3-circle Venn diagram
+region-counting (2 hits), paper-fold-and-punch hole-counting (~15 hits across
+every fold-count/hole-position combination), mother-daughter / family-age
+ratio puzzles (2+ hits), ice-cream-sales-vs-drowning correlation-not-causation
+scenario (2 hits, both the classic textbook framing), unstated-assumption
+critical-thinking items (2+ hits), currency exchange-rate round-trip
+conversion (1 hit), circular-reasoning identification (1 hit),
+letter-to-number (A=1...Z=26) cipher/sum items (5+ hits), knights-and-knaves
+truth-teller/liar puzzles (~10 hits across nearly every 2-person statement
+variant), probability-without-replacement draws from bags/decks (~10 hits).
+
+Every family tried either collided directly with existing wording/numbers or
+had its pattern already saturated across the natural small-integer variants
+test-writers reach for first. Per standing instruction, did not fabricate or
+force a near-duplicate item just to inflate the count. **0 new question_bank
+rows added this run** — consistent with the last several runs' saturation
+trend. The remaining headroom to 10,000 likely needs either: (a) more
+exhaustive but still-fresh numeric parameterizations within already-used
+patterns (harder to guarantee "not a reskin" without deeper search tooling),
+or (b) genuinely new pattern families Mohamed or a future run can brainstorm,
+since the common textbook-IQ-item archetypes across all 15 domains (8+7) now
+appear largely mined out.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction). No code changes
+this run besides this log entry.
