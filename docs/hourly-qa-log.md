@@ -335,3 +335,57 @@ step, unchanged, is Mohamed's own live round-trip verification before flipping
 No production, main-branch, or live-Paymob access this run; no destructive actions;
 no live browser/E2E testing attempted (no browser tool in this session; reserved for
 Mohamed per standing instruction).
+
+## 2026-12-28 08:26 UTC
+
+Queried `public.question_bank` fresh via SQL, broken down by `exam_tags` x
+`domain` x `status`. Current combined totals for the two university exams
+(reviewed_approved only): **3,744 / 10,000 (37.44%)**.
+
+- `university-iq-preparation` (8 domains): 1,998 approved — analytical 250,
+  creative 250, critical 250, linguistic 250, logical 249, numerical 250,
+  spatial 250, visual 249.
+- `university-cognitive-skills` (7 domains): 1,744 approved — analytical 249,
+  creative 249, linguistic 250, logical 249, numerical 249, spatial 249,
+  visual 249.
+- 2 rows dual-tagged to both exams (linguistic, logical), already counted
+  above.
+
+Both exams' domains remain tightly balanced (within 1 of each other); no
+domain is running ahead.
+
+Re-checked `list_edge_functions`: `university-challenge` still ACTIVE v33,
+unchanged. Read both config files directly: `university-config.js`
+`enabled: true` unchanged (Mohamed's 2026-11-17 decision); `iq-prep-config.js`
+`enabled: false` unchanged, still pending Mohamed's own live round-trip
+verification — not touched this run.
+
+Ran a fresh independent dedup search before attempting any insert, picking
+idea families not mentioned in recent log entries: modular-exponentiation
+remainder problems (7 hits — heavily saturated: 7^100 mod5, 2^50 mod7,
+3^75 mod8, 3^200 mod13 already present), painted-cube/cuboid variants (~90+
+hits across every reasonable dimension combination and face-count), probability
+with colored balls/marbles/cards/dice (~30 hits covering nearly every
+red/blue/green, 2-draw, dice-sum and card-suit combination), classifier
+analogies built on measuring instruments (thermometer/barometer/odometer/
+speedometer/thermostat — 18 hits, every instrument pairing already used),
+categorical syllogisms with abstract or supplier/engineer/analyst framings
+(20+ hits), "lines/planes of symmetry" geometry items (cube, tetrahedron
+already present).
+
+Found 0 genuinely unused, template-distinct ideas this run — consistent with
+the last several runs' saturation trend. Per standing instruction, did not
+fabricate or force a low-quality/near-duplicate item just to inflate the
+count; fewer verified questions beats more unverified ones. **0 new
+question_bank rows added this run.**
+
+Re-confirmed the IQ-prep serving path premise is still correctly resolved
+from past runs (not stale): `university-challenge` already serves both exams
+generically via `examTag`; `iq-prep.html` / `iq-prep-client.js` /
+`iq-prep-config.js` already exist and are wired to it. The only remaining
+step is Mohamed's own live round-trip verification before flipping
+`iq-prep-config.js`'s `enabled` flag — not attempted this run (no browser
+tool available, and reserved for Mohamed per standing instruction regardless).
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no code changes this run (log-only).
