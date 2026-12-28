@@ -1436,6 +1436,25 @@
 // still findable but at a slowing rate. No production, main-branch, or live-Paymob access
 // this run; no destructive actions; no live browser/E2E testing attempted (no browser
 // tool in this session; reserved for Mohamed per standing instruction).
+//
+// RE-CHECK 2026-12-28 ~09:23 UTC (hourly QA run, data/code-level only): re-read live
+// question_bank fresh before adding anything -- 3,744 reviewed_approved rows for the two
+// university exam_tags combined (1,998 university-iq-preparation across 8 domains, all
+// 249-250; 1,744 university-cognitive-skills across 7 domains, all 249-250; 2 dual-tagged),
+// +5 since the last logged note (3,739), presumably added by the intervening hourly run.
+// 37.44% of the combined 10,000-row target. Re-confirmed university-challenge edge function
+// (version 33, KNOWN_EXAM_TAGS covering both exam tags) and this file/iq-prep.html/
+// iq-prep-client.js unchanged. university-config.js (Cognitive Skills flag) remains
+// enabled:true per Mohamed's 2026-11-17 decision, unchanged. This file's enabled flag stays
+// false: no browser/E2E tool was available this run (reserved for Mohamed).
+// Before adding anything, ILIKE-searched prompt_en/options_en/pattern bank-wide (scoped to
+// the two university exam_tags) for several candidate ideas: a customs-inspection
+// modus-tollens scenario (pattern already represented; "customs"/"passport" wording already
+// in 6 existing rows), a necessary-vs-sufficient-condition item (pattern already represented
+// in 7 existing rows), CIRCUMSPECT (1 hit) and GREGARIOUS (5 hits) vocabulary, an icosahedron
+// item (3 hits). All either collided with existing content or pattern coverage. Added 0 new
+// rows this run rather than insert something too close to existing material; emailed Mohamed
+// the full counts/status update per the standing hourly report.
 window.OMSAZE_ADVANCED70_CONFIG = Object.freeze({
   enabled: false,
   apiBase: "https://cbklbucvidcutshhmwjy.supabase.co/functions/v1",
