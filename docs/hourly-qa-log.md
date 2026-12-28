@@ -1,0 +1,100 @@
+# Hourly QA log (staging: omsaze-staging / cbklbucvidcutshhmwjy)
+
+This file holds the running log of the automated hourly QA check-ins for the
+University IQ Preparation / University Cognitive Skills question_bank growth
+and serving-path verification work. It replaces the practice (used from
+~2026-12-10 through 2026-12-28) of appending a new dated comment block to the
+top of `iq-prep-config.js` every run, which had grown that file to ~1,450
+lines / ~121KB of comments (almost entirely log text) ahead of the actual
+~10-line config it ships to the browser. That file is served to every visitor
+of iq-prep.html, so growing it indefinitely with log text is unnecessary
+page weight and makes the real config hard to find. Full historical detail
+for 2026-12-10 through 2026-12-28 remains preserved in `iq-prep-config.js`'s
+git history (and in this repo's commit log) if it's ever needed; this file
+starts the log fresh going forward.
+
+Standing facts (re-verify fresh each run rather than trusting this blindly):
+- The deployed `university-challenge` Supabase Edge Function (as of 2026-12-28,
+  version 33) serves BOTH `university-iq-preparation` and
+  `university-cognitive-skills` via the request's `examTag` field. No separate
+  "iq-prep" edge function exists or is needed.
+- `university-config.js` (`OMSAZE_ADVANCED70_CONFIG`, Cognitive Skills):
+  `enabled: true`, per Mohamed's own 2026-11-17 decision after his live
+  round-trip test. Do not re-disable without saying why, and that call
+  belongs to Mohamed.
+- `iq-prep-config.js` (`OMSAZE_ADVANCED70_CONFIG` with `examTag:
+  'university-iq-preparation'`): `enabled: false`. The serving path (this
+  file, `iq-prep.html`, `iq-prep-client.js`) is code/config-complete and
+  consistent with the deployed backend per many prior runs' checks; the one
+  remaining step is Mohamed's own live round-trip verification. Hourly runs
+  must not flip this flag themselves.
+- `question_bank` also serves several corporate-tier `exam_tags`
+  (`junior-*`, `manager-*`, `senior-manager-*`, `c-level-*`
+  cognitive-assessment/reasoning-score), loaded in bulk 2026-12-09 to
+  2026-12-13, entirely outside this project's two university exam_tags. The
+  10,000-row target tracks only the two university exam_tags combined.
+  Mohamed may still want to confirm this is the figure he intended to track.
+
+---
+
+## 2026-12-28 ~03:23 UTC (hourly QA run)
+
+Re-read live `question_bank` fresh before adding anything: 3,739
+`reviewed_approved` rows across the two university exam_tags (1,994
+university-iq-preparation across 8 domains, all 249 except critical/linguistic
+250; 1,743 university-cognitive-skills across 7 domains, all 249; 2
+dual-tagged), matching the prior run's note exactly — no other run touched the
+bank in between.
+
+Re-confirmed `iq-prep.html`, `iq-prep-client.js`, `iq-prep-config.js` and the
+deployed `university-challenge` function (re-read live via the Supabase MCP
+tool: `KNOWN_EXAM_TAGS`, `resolveExamTag()`, and the settingsPolicy +
+`'critical'`-domain branch all still present) are unchanged. Both config
+flags unchanged (university-config.js `enabled:true` per Mohamed's
+2026-11-17 decision; iq-prep-config.js `enabled:false`, no live
+network/browser round trip made or available this run — no browser tool in
+this session; live E2E remains reserved for Mohamed per standing
+instruction).
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en`/
+`idea_fingerprint` bank-wide for several fresh candidate ideas: a Manhattan-
+distance grid-robot problem (REJECTED as a near-duplicate — found 2 existing,
+near-identical warehouse-robot/delivery-robot grid-distance items already in
+university-cognitive-skills/spatial, `idea_fingerprint` confirms one is
+explicitly tagged "manhattan"), GREGARIOUS (5 hits, saturated), a
+stock-portfolio percentage-return item (9 hits, saturated), a ladder-against-
+wall item (11 hits, saturated), AUSTERE (2 hits), VOLUBLE (1 hit),
+SURREPTITIOUS (1 hit) — all skipped. Found 2 genuinely unused ideas instead
+(0 hits each across prompt_en/options_en/idea_fingerprint bank-wide before
+insertion) and added exactly 2 new individually re-derived questions:
+
+- **university-iq-preparation/numerical**: "How many positive divisors does
+  360 have?" → 24. Re-derived via prime factorization (360 = 2³×3²×5¹,
+  divisor count = 4×3×2 = 24) and cross-checked by direct enumeration of all
+  12 divisor pairs ≤ √360. Placed at correct_index 3 (the least-used slot in
+  that exam/domain cell: 60 vs 62/64/63).
+- **university-cognitive-skills/linguistic**: RECONDITE vocabulary synonym →
+  "Obscure and difficult to understand". Checked against the standard
+  dictionary definition; distractors (Common/widely known, Clear and
+  straightforward, Superficial) individually confirmed as antonyms or
+  unrelated traits. Placed at correct_index 3 (the least-used slot: 59 vs
+  60/71/60).
+
+New totals: 3,741 reviewed_approved rows for the two university exams
+combined (1,995 university-iq-preparation; 1,744 university-cognitive-skills;
+2 dual-tagged), 37.41% of the combined 10,000-row target.
+
+No progress attempted this run on the separate "university-iq-preparation
+needs its own serving path" item from this task's original standing context —
+that premise is stale and was already corrected by several prior runs: the
+deployed `university-challenge` function serves both exams generically via
+`examTag`, and `iq-prep.html`/`iq-prep-client.js` already exist, are wired to
+it, and were re-read directly this run (not assumed from notes) to confirm
+they still validate the server's session shape correctly and fail closed on
+a mismatched exam tag. The only remaining step for that path, unchanged, is
+Mohamed's own live round-trip verification — not something an hourly run
+with no browser tool can do.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction).

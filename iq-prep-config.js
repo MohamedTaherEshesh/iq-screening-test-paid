@@ -2,6 +2,15 @@
 // Shares the same proven exam engine (university-client.js) as University Cognitive
 // Skills, pointed at the separate 'university-iq-preparation' question bank via examTag.
 //
+// NOTE (2026-12-28): this file's dated hourly-QA log comments, appended below from
+// 2026-12-10 through 2026-12-28, grew it to ~1,450 lines of mostly-log text served to
+// every visitor of iq-prep.html for essentially no runtime benefit. Starting this run,
+// the hourly QA log continues in docs/hourly-qa-log.md instead (full standing facts and
+// the 2026-12-10..2026-12-28 history remain below/in git history if needed). Future hourly
+// runs: please log there, not here. This file should only ever need its actual ~10-line
+// config block touched again (e.g. to flip 'enabled' once Mohamed completes his own live
+// round-trip verification).
+//
 // Disabled 2026-12-10 by the automated hourly QA run: the shared university-challenge
 // edge function at that time had a single hardcoded policy (DOMAINS = the 7
 // cognitive-skills domains, PER_DOMAIN = 10, questionCount = 70) that was NOT aware
