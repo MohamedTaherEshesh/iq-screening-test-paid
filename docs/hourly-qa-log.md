@@ -442,3 +442,56 @@ No production, main-branch, or live-Paymob access this run; no destructive
 actions; no live browser/E2E testing attempted (no browser tool in this
 session; reserved for Mohamed per standing instruction). No code changes
 this run besides this log entry.
+
+## 2026-12-28 ~12:23 UTC (hourly QA run)
+
+Re-read `question_bank` fresh via SQL (grouped by exam_tags/domain/status):
+combined university totals unchanged since the last run — **3,750
+reviewed_approved** (37.50% of the 10,000 target), 26 needs_fix, 33 rejected,
+3,809 total rows tagged to either university exam. Breakdown:
+- `university-iq-preparation` (8 domains): analytical 251, creative 250,
+  critical 250, linguistic 250, logical 250, numerical 252, spatial 250,
+  visual 249 = 2,002 reviewed_approved.
+- `university-cognitive-skills` (7 domains): analytical 251, creative 249,
+  linguistic 250, logical 249, numerical 249, spatial 249, visual 249 =
+  1,746 reviewed_approved.
+- 2 rows are dual-tagged to both exams (linguistic 1, logical 1), already
+  counted in both totals above, so unique rows = 3,750.
+Domains remain tightly balanced within both exams.
+
+Re-checked `list_edge_functions`: `university-challenge` still ACTIVE v33,
+unchanged. Read both config files directly: `university-config.js`
+`enabled: true` unchanged (Mohamed's 2026-11-17 decision, not touched);
+`iq-prep-config.js` `enabled: false` unchanged, still pending Mohamed's own
+live round-trip verification — not touched this run. Confirmed via git log
+and file read that `iq-prep.html` / `iq-prep-client.js` already exist and
+share the same proven engine as `university.html` / `university-client.js`
+via `examTag`, consistent with prior runs' finding — no serving-path gap to
+build; the only remaining step is Mohamed's own live verification.
+
+Attempted a fresh dedup search in the critical-reasoning domain for ideas
+not yet logged (Simpson's paradox / aggregation reversal, base-rate
+fallacy, confirmation bias, regression to the mean, gambler's fallacy, halo
+effect, overconfidence effect) using ILIKE across `prompt_en` and
+`review_notes`. The combined-OR query returned ~250 rows, which on
+inspection were mostly noise (the word "paradox" and the surname "Simpson"
+each appear independently in unrelated analytical/critical items already in
+the bank, e.g. Monty-Hall-style problems and logic puzzles using "Simpson"
+as a character name) rather than genuine collisions with the specific
+aggregation-reversal idea. A sanity-check query against a nonsense string
+confirmed the search mechanism itself works (0 hits), and an isolated
+"simpson...paradox" phrase search returned 0 hits, so the true picture for
+that specific idea is clean -- but I did not have time this run to
+individually read through the noisy ~250-row OR-query output to rule out
+every other candidate (base-rate fallacy, confirmation bias, etc.)
+individually with the same care the standing instructions require before
+inserting. Rather than write and insert a new item on an incompletely
+verified dedup pass, **0 new question_bank rows added this run** -- per
+standing instruction, a verified absence of progress beats an unverified
+insert. Flagging for the next run: query noisy multi-term OR dedup searches
+one term at a time, or use a narrower phrase, to get a clean signal faster.
+
+No production, main-branch, or live-Paymob access this run; no destructive
+actions; no live browser/E2E testing attempted (no browser tool in this
+session; reserved for Mohamed per standing instruction). No code changes
+this run besides this log entry.
