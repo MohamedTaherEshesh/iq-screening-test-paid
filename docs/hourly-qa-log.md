@@ -1960,3 +1960,63 @@ No production, main-branch, or live-Paymob access this run; no destructive actio
 browser/E2E testing attempted. Gradient red/green/blue "Coming soon" badge on
 assessments.html not touched this run (not re-verified visually, no browser tool available;
 no code change made to it). Hourly status email sent.
+
+## RUN 2026-12-29 ~19:27 UTC (hourly QA run, data/code-level only)
+
+Read `question_bank` fresh before adding anything via Supabase MCP (not trusted from this
+run's stored prompt, which was stale by six weeks and still described only 130 approved rows
+total): 3,848 `reviewed_approved` rows for the two university exams combined going into this
+run (2,051 `university-iq-preparation` across 8 domains -- six domains tied lowest at 256
+[analytical, creative, linguistic, numerical, spatial, visual], logical=257, critical=258;
+1,799 `university-cognitive-skills` across 7 domains, all exactly even at 257; 2 dual-tagged).
+Grand total across ALL `exam_tags` is far higher (~17,900+ rows) because the same table also
+serves several corporate-tier exam_tags (c-level-*/senior-manager-*/manager-*/junior-*
+cognitive-assessment + reasoning-score) entirely outside this project's two university
+exam_tags -- reconfirmed this is the same known, already-explained expansion noted by dozens
+of prior runs; not touched this run.
+
+Dedup-checked 6 fresh candidate ideas against the existing `idea_fingerprint` values for the
+six tied-lowest `university-iq-preparation` domains (grep across the live bank, 0 hits for
+each new fingerprint) before inserting. Added exactly 6 new, individually re-derived questions,
+1 per tied-lowest domain, to bring them level with `logical` (257) and closer to `critical`
+(258):
+- analytical: four-colleague drink-assignment elimination puzzle (coffee is excluded for
+  three of the four people by their own clues, forcing the fourth; re-solved by elimination).
+- creative: food-truck two-cooler capacity optimization (15/25 per restock, 185 drinks,
+  minimum trips = 8; re-derived by maximizing the larger cooler first, checked no mix beats
+  it).
+- linguistic (english_only=true, wordplay cannot translate): hidden-word item inside
+  "GENERATION" -> RATION is the only option that reads as a consecutive run of letters;
+  spelled the full word out by hand to confirm NATION does not appear consecutively.
+- numerical: two-pipes-plus-leak combined-rate problem (6h / 12h / 24h-drain -> 4 hours 48
+  minutes; recomputed 1/6+1/12-1/24 = 5/24 independently).
+- spatial: Euler's-formula item for a triangular prism (V=6, E=9 -> F=5; cross-checked against
+  the prism's actual face count of 2 triangles + 3 rectangles).
+- visual: quadratic sequence 2n^2-1 (1,7,17,31,49,?) -> 71; cross-checked via both the direct
+  formula and the constant-second-difference method.
+
+Each full derivation is in its own row's `review_notes` column in Supabase, dated and stating
+the verification method used, per standing instructions (never approved from explanation text
+alone). Correct-answer index spread across 0, 0, 0, 1, 1, 3 this run -- not clustered on a
+single slot. All six include genuine, re-checked Arabic translations in `prompt_ar`/
+`options_ar` (not a copy of the English text) except the linguistic item, which is correctly
+`english_only=true` since its wordplay cannot be translated without destroying the key.
+
+New totals: 3,854 `reviewed_approved` rows for the two university exams combined (2,057
+`university-iq-preparation`; 1,799 `university-cognitive-skills`; 2 dual-tagged), 38.54% of
+the combined 10,000-row target. `university-cognitive-skills` domains remain evenly balanced
+(all 257); `university-iq-preparation` domains now read 257/257/257/257/257/257/257/258
+(critical still the single highest by 1).
+
+Secondary/`university-iq-preparation`-serving-path work: re-confirmed (not just re-read prior
+notes) that `iq-prep.html`, `iq-prep-client.js` and `iq-prep-config.js` still exist on this
+branch and that `iq-prep-config.js`'s live config block still reads `enabled: false` (grepped
+the actual config line, not just comments) -- unchanged, correctly still waiting on Mohamed's
+own live round-trip verification. `university-config.js` (Cognitive Skills) still reads
+`enabled: true` per Mohamed's 2026-11-17 decision -- unchanged, not touched. `university-
+challenge` edge function still ACTIVE at version 33 per the Supabase MCP's
+`list_edge_functions`. No browser/E2E tool was available this run, so no live round trip was
+attempted for either exam.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted. Hourly status email sent.
