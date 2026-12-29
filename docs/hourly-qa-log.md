@@ -1844,3 +1844,50 @@ No production, main-branch, or live-Paymob access this run; no destructive actio
 no live browser/E2E testing attempted. Gradient red/green/blue "Coming soon" badge on
 assessments.html reconfirmed intact (`linear-gradient(90deg, #e8453c 0%, #2ea043 50%,
 #3b82f6 100%)`, unmodified). Hourly status email sent.
+
+## RUN 2026-12-29 ~17:23 UTC (hourly QA run, data/code-level only)
+
+Read `question_bank` fresh before adding anything: re-confirmed 3,839 `reviewed_approved`
+rows for the two university exams combined (2,045 `university-iq-preparation` across 8
+domains, tightest 255 at analytical/creative/spatial/visual; 1,792
+`university-cognitive-skills`, all 7 domains exactly 256; 2 dual-tagged), matching the prior
+run's closing figures exactly. Grand total across ALL `exam_tags` in the table re-confirmed
+as the same known out-of-scope corporate-tier expansion (c-level/junior/manager/
+senior-manager cognitive-assessment + reasoning-score); left untouched.
+
+Searched for duplicate ideas before writing anything. Several first-choice ideas (shift-
+schedule logic puzzle, bakery-oven-capacity resourcefulness, shared-fridge pest root-cause,
+a 2m-pole/3m-shadow similar-triangles problem) were abandoned after search turned up
+near-identical existing rows; picked fresh specifics instead. Inserted 4 new verified
+`reviewed_approved` rows, each hand re-derived (not approved from explanation text alone),
+correct answers spread across index 0,1,2,3 (not clustered):
+- `university-cognitive-skills`/numerical: two fill-pipes (10h, 15h) + one drain pipe (30h)
+  opened together -> combined rate 2/15 tank/hr -> 7.5 hours.
+- `university-iq-preparation`/analytical: 3-person Knights-and-Knaves (Hassan says "Mona and
+  Tarek are both Knaves"; Mona says "exactly one of Hassan/Tarek is a Knight") -> case
+  analysis gives a unique solution, Hassan=Knave, Mona=Knight, Tarek=Knight.
+- `university-iq-preparation`/visual: clock-hand angle at 8:40 -> minute hand 240°, hour hand
+  260°, angle 20°.
+- `university-iq-preparation`/spatial: similar-triangles shadow problem, 5m streetlamp/2m
+  shadow vs. 30m building shadow -> building height 75m.
+
+English-only this run (`english_only:true`, `options_ar`/`prompt_ar` left null), consistent
+with the recent translation-backlog gap noted by prior runs; content is mathematically/
+logically verified either way.
+
+New totals: 3,843 `reviewed_approved` rows for the two university exams combined (2,048
+`university-iq-preparation` across 8 domains, tightest now creative=255; 1,793
+`university-cognitive-skills`, lowest now analytical/visual/spatial/creative=256; 2
+dual-tagged), 38.43% of the combined 10,000-row target.
+
+Secondary/`university-iq-preparation`-serving-path work: re-confirmed (not just re-read
+prior notes) that `iq-prep.html`, `iq-prep-client.js` and `iq-prep-config.js` exist in this
+branch and that `iq-prep-config.js`'s live block still reads
+`enabled: false, examTag: "university-iq-preparation"` -- unchanged. `university-config.js`
+(Cognitive Skills) still reads `enabled: true` per Mohamed's 2026-11-17 decision --
+unchanged. `university-challenge` edge function still active at version 33 per the Supabase
+MCP's `list_edge_functions`. No browser/E2E tool was available this run, so no live round
+trip was attempted for either exam; that remains Mohamed's own step for the IQ-Prep flag.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted. Hourly status email sent.
