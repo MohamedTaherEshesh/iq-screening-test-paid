@@ -1233,3 +1233,65 @@ this run -- both config flags left exactly as found (Cognitive Skills
 serving-path work: none needed this run (path remains code/config-complete
 per every recent run's notes; only remaining gap is Mohamed's own live
 verification). Hourly status email sent.
+
+## RE-CHECK 2026-12-29 ~06:2x UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,779
+`reviewed_approved` rows for the two university exam_tags combined at start
+of run (2,016 `university-iq-preparation` across 8 domains, 251-255 each;
+1,761 `university-cognitive-skills` across 7 domains, 251-252 each; 2
+dual-tagged) -- consistent with the previous run's logged new-total note
+(3,779 at 2026-12-29 ~05:2x UTC); no discrepancy found this time. Backlog
+unchanged: 26 `needs_fix`, 35 `rejected`.
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33, unchanged (serves both exam_tags via `examTag` +
+`settingsPolicy`). `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's own 2026-11-17 live-verified decision, untouched
+this run). `iq-prep-config.js` (`university-iq-preparation`) remains
+`enabled: false`, pending Mohamed's own live round trip -- no browser/E2E
+tool was available in this run's session, so none was attempted or claimed.
+The serving-path code for both exams remains code/config-complete and
+consistent with the deployed backend; no code changes made this run.
+
+`question_bank`'s grand total across ALL exam_tags is far larger than the
+two university exam_tags combined, because it also serves several
+corporate-tier exam_tags (c-level-*, senior-manager-*, manager-*, junior-*)
+entirely outside this project's two university exam_tags -- a known,
+pre-existing (bulk-loaded 2026-12-09 through 2026-12-13, well before this
+project's hourly cadence) expansion, not touched this run and out of scope
+for the 10,000-row target this task tracks.
+
+Added exactly 2 new individually re-derived questions this run, both
+dedup-checked via ILIKE bank-wide (prompt_en/options_en) before insertion,
+1 per exam_tag, both in the `logical` domain (tied-lowest in both exams at
+251):
+
+- `university-iq-preparation`/logical: a chained-modus-tollens syllogism
+  ("all athletes are disciplined" + "no disciplined person procrastinates"
+  + "Maya procrastinates" -> Maya is not an athlete), re-derived via two
+  contrapositives in sequence. 0 bank-wide hits for "procrastinat" before
+  insertion. Two other candidate ideas (OBSEQUIOUS vocabulary analogy, a
+  cube space-diagonal count, and a dozen Euler's-formula polyhedron
+  variants) were all found saturated/near-duplicate via ILIKE and dropped
+  before landing on this one.
+- `university-cognitive-skills`/logical: a biconditional-negation puzzle
+  (dashboard shows "All Systems Operational" iff power AND network modules
+  are both up; power is up, dashboard is down -> network must be down),
+  re-derived via biconditional negation (NOT(A AND B) with A true forces
+  NOT B). 0 bank-wide hits for "network module" before insertion. TACITURN
+  vocabulary and an x-axis/y-axis point-reflection idea were both found
+  saturated/near-duplicate via ILIKE and dropped before landing on this one.
+
+New totals: 3,781 `reviewed_approved` rows for the two university exams
+combined (2,017 `university-iq-preparation`; 1,762
+`university-cognitive-skills`; 2 dual-tagged), 37.81% of the combined
+10,000-row target. No production, main-branch, or live-Paymob access this
+run; no destructive actions; no live browser/E2E testing attempted (no
+browser tool in this session; reserved for Mohamed per standing
+instruction). No changes to `university-config.js` or `iq-prep-config.js`
+this run -- both config flags left exactly as found (Cognitive Skills
+`enabled:true`, iq-prep `enabled:false`). Secondary/university-iq-preparation-
+serving-path work: none needed this run (path remains code/config-complete
+per every recent run's notes; only remaining gap is Mohamed's own live
+verification). Hourly status email sent.
