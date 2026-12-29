@@ -1360,3 +1360,66 @@ config flags left exactly as found (Cognitive Skills `enabled:true`, iq-prep
 needed this run (path remains code/config-complete per every recent run's
 notes; only remaining gap is Mohamed's own live verification). Hourly status
 email sent.
+
+---
+
+## Hourly QA run - 2026-12-29 08:23 UTC
+
+Added 5 new verified bilingual (EN+AR) `reviewed_approved` rows after ILIKE
+dedup sweeps confirmed "retronym", "expired gift card", "capitonym",
+"eggcorn", "thread spool", "bottle cap", "odd sock" and "matchstick" were
+all already saturated in the bank (avoided):
+
+- `university-iq-preparation`/linguistic: aptronym (a name humorously
+  well-suited to its owner's occupation, e.g. a baker named "Mr. Baker").
+  0 bank-wide hits for "aptronym" before insertion.
+- `university-cognitive-skills`/creative: divergent use of a worn rubber
+  flip-flop -> improvised paint-stirring paddle (genuine functional
+  repurposing vs. mundane footwear-related distractors).
+- `university-cognitive-skills`/numerical: Kaprekar's constant (6174),
+  hand-verified by running the routine on 3524: 5432-2345=3087,
+  8730-0378=8352, 8532-2358=6174 (fixed point).
+- `university-cognitive-skills`/spatial: icosidodecahedron edge count
+  (60), re-derived via Euler's formula V-E+F=2 with V=30, F=20+12=32.
+- `university-cognitive-skills`/logical: torus Euler characteristic (0),
+  re-derived via chi=2-2g with genus g=1 (cross-checked vs. sphere g=0,
+  chi=2).
+
+Each full derivation is in its own row's `review_notes` column in Supabase.
+
+MAJOR FINDING: the standing "linguistic-domain trigger forces
+english_only=true and overwrites Arabic" bug (flagged every run since
+2026-12-09) appears FIXED. Pulled the live
+`enforce_english_only_questions()` trigger function definition this run;
+it now reads `if new.english_only and prompt_en is not null and
+prompt_ar is null then prompt_ar := prompt_en` -- i.e. it only backfills
+Arabic when `english_only=true` AND `prompt_ar` is still null, and no
+longer unconditionally clobbers genuine Arabic translations on
+`domain='linguistic'` rows. Confirmed empirically: this run's aptronym
+linguistic insert kept its real, distinct Arabic translation
+(`prompt_ar <> prompt_en`, `english_only=false`). True bilingual-ready
+(EN+AR, real distinct Arabic) across both exams is now 3,590/3,789
+(94.7%).
+
+New totals: 3,789 `reviewed_approved` rows for the two university exams
+combined (2,019 `university-iq-preparation`; 1,768
+`university-cognitive-skills`; 2 dual-tagged), 37.89% of the combined
+10,000-row target. NULL-legacy_id (university rows) now 284 (up from 128
+on 2026-12-20, from other concurrent sessions, not touched). Reconfirmed
+the out-of-scope corporate-tier rows (c-level/junior/manager/
+senior-manager cognitive-assessment + reasoning-score, served by a
+separate `corporate-q2c` edge function) have grown to 13,462 total rows
+(was 651 on 2026-12-10) -- not part of the 10,000 university target, not
+touched, flagged to Mohamed given the scale of growth.
+
+No production, main-branch, or live-Paymob access this run; no
+destructive actions; no live browser/E2E testing attempted (no browser
+tool in this session; reserved for Mohamed per standing instruction). No
+changes to `university-config.js` or `iq-prep-config.js` this run -- both
+config flags left exactly as found (Cognitive Skills `enabled:true`,
+iq-prep `enabled:false`). `university-challenge` edge function still v33.
+Gradient red/green/blue "Coming soon" badge on assessments.html confirmed
+intact (line 88). Secondary/university-iq-preparation-serving-path work:
+none needed this run (path remains code/config-complete per every recent
+run's notes; only remaining gap is Mohamed's own live verification).
+Hourly status email sent.
