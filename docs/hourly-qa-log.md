@@ -1029,3 +1029,66 @@ Mohamed per standing instruction). No changes to `university-config.js` or
 Secondary/university-iq-preparation-serving-path work: none needed this run
 (path already code/config-complete per every recent run's notes; only gap is
 Mohamed's own live verification). Hourly status email sent.
+
+## Hourly QA 2026-12-29 ~02:23 UTC (data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,768 `reviewed_approved`
+rows for the two university exam_tags combined at start of run (2,010
+`university-iq-preparation` across 8 domains, 250-254 each; 1,754
+`university-cognitive-skills` across 7 domains, 250-251 each; 2 dual-tagged).
+Matches the last committed note (ba76cd2, 3,768) exactly -- no drift since the
+last run. Backlog untouched: 26 rows in needs_fix (13 IQP/13 UCS), 35 rejected
+(17 IQP/18 UCS).
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33, unchanged (serves both exam_tags via `examTag` +
+`settingsPolicy`); the two old incompatible `start-university-test`/
+`submit-university-test` functions are still present and still unused by any
+current frontend page. `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's 2026-11-17 decision, untouched this run).
+`iq-prep-config.js` (`university-iq-preparation`) remains `enabled: false`,
+pending Mohamed's own live round trip -- no browser/E2E tool was available in
+this run's session, so none was attempted or claimed. `iq-prep.html`/
+`iq-prep-client.js` and `university.html`/`university-client.js` unchanged; the
+serving-path code for both exams remains code/config-complete and consistent
+with the deployed backend, per every recent run's notes. `university_challenge_sessions`
+holds 101 rows total (unchanged in shape from recent checks), consistent with
+genuine prior live usage of the Cognitive Skills path.
+
+Before adding anything, ILIKE-searched `prompt_en`/`options_en` bank-wide (both
+university exam_tags, several checks scoped across all exam_tags to also catch
+corporate-tier duplicates) for several fresh candidate ideas: OBDURATE/
+PERNICIOUS/TACITURN-family vocabulary (all heavily saturated), umbrella/candle/
+brick/paperclip/toothbrush alternative-use items (heavily saturated), seating/
+ranking/blood-relation logic puzzles (heavily saturated), mixture/alloy/
+partnership-investment numerical word problems (saturated or near-duplicate),
+RECALCITRANT/SANGUINE/AUSTERE/INSIPID vocabulary (saturated), nine-dots puzzle
+(saturated), knights-and-knaves/truth-teller logic (heavily saturated), clock-
+hand-angle and letter-shift-cipher items (heavily saturated), handshake
+combinatorics (saturated), categorical syllogisms (heavily saturated). Found
+two genuinely unused, individually re-derived ideas and inserted them, each
+dedup-checked via ILIKE bank-wide before insertion:
+
+- `university-cognitive-skills`/numerical (this run's lowest-populated cell,
+  250 rows) -- a two-dice sum-equals-5 probability item (P = 4/36 = 1/9, via
+  the 4 ordered pairs (1,4)/(2,3)/(3,2)/(4,1)), re-derived and re-counted by
+  hand; only sum=7 and sum=9 variants existed in the bank before this.
+- `university-cognitive-skills`/creative (tied lowest-populated, 250 rows) --
+  a functional-fixedness item on using a coin's edge as an improvised flathead
+  screwdriver substitute, re-checked against each distractor's real-world
+  mechanics (credit card too flexible, pencil tip not rigid/slim enough,
+  rubber-band-for-grip is a different real trick); confirmed distinct from the
+  bank's existing candle/thumbtack, rubber-band-other-use and wine-cork
+  functional-fixedness items.
+
+Each full derivation is in its own row's `review_notes` column in Supabase.
+New totals: 3,770 `reviewed_approved` rows for the two university exams
+combined (2,010 `university-iq-preparation`; 1,756 `university-cognitive-skills`;
+2 dual-tagged), 37.70% of the combined 10,000-row target. No production,
+main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted (no browser tool in this session; reserved for
+Mohamed per standing instruction). No changes to `university-config.js` or
+`iq-prep-config.js` this run -- both config flags left exactly as found.
+Secondary/university-iq-preparation-serving-path work: none needed this run
+(path already code/config-complete per every recent run's notes; only gap is
+Mohamed's own live verification). Hourly status email sent.
