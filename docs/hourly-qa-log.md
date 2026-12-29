@@ -1891,3 +1891,72 @@ trip was attempted for either exam; that remains Mohamed's own step for the IQ-P
 
 No production, main-branch, or live-Paymob access this run; no destructive actions; no live
 browser/E2E testing attempted. Hourly status email sent.
+
+## RUN 2026-12-29 ~18:23 UTC (hourly QA run, data/code-level only)
+
+Read `question_bank` fresh before adding anything: 3,843 `reviewed_approved` rows for the
+two university exams combined (2,048 `university-iq-preparation` across 8 domains, tightest
+at creative=255; 1,793 `university-cognitive-skills` across 7 domains, tightest at
+analytical/creative/spatial/visual=256; 2 dual-tagged), matching the prior (~17:23 UTC) run's
+closing figures. Grand total across ALL `exam_tags` in the table is far higher (~17,916 rows)
+because it also serves several corporate-tier exam_tags (c-level-*/senior-manager-*/
+manager-*/junior-* cognitive-assessment + reasoning-score) entirely outside this project's two
+university exam_tags -- reconfirmed this is the same known, already-explained expansion noted
+by dozens of prior runs, not touched this run. Also noticed this run (new, not previously
+logged): the most recent `university-iq-preparation`/`university-cognitive-skills` rows have
+`prompt_ar` populated with a verbatim copy of the English `prompt_en` text rather than left
+`NULL` as several recent run-notes in `iq-prep-config.js` claimed ("prompt_ar left null") --
+since `supabase/functions/university-challenge/index.ts` reads `prompt_ar` directly when
+`language==='ar'`, a `NULL` would show Arabic-language test-takers a blank prompt, so the
+English-copy fallback actually in the data is safer than what the prior notes described, but
+the notes themselves were inaccurate. Flagging for Mohamed: this bank still has no real Arabic
+translations for the `english_only:true` rows (a known backlog, not new), and the "left null"
+claim in several prior hourly notes does not match live data -- not fixed this run (translation
+work is out of scope for an hourly QA pass), noted here for accuracy.
+
+Dedup-checked several fresh candidate ideas via ILIKE bank-wide (`prompt_en`) before landing on
+5 confirmed-unused ones (0 hits each before insertion): "coworkers" + "beverage" assignment
+puzzles, `TWO`/`FOUR`-style sequences, dodecagon/hexagram/star-of-David/snowflake visual items,
+seesaw/pivot physics, egg-carton/coat-hanger/wire-hanger divergent-use, tridecagon interior
+angle, SEND+MORE=MONEY cryptarithm, and several rare-vocabulary words (EPHEMERAL/MERCURIAL/
+VOLUBLE) were all confirmed already present (several heavily saturated, reconfirming every
+recent run's saturation finding). Found 5 genuinely unused ideas instead and added exactly 5
+new individually re-derived questions, 1 per domain needed to keep both exams' domains
+balanced:
+- `university-iq-preparation`/creative: yogurt-container divergent-use item (LEAST practical
+  use = acting as a cabinet hinge, since thin molded plastic cannot bear repeated mechanical
+  load; the other three options are common documented reuses).
+- `university-cognitive-skills`/creative: garden-trellis divergent-use item (LEAST practical
+  use = a load-bearing car ramp, since a lightweight lattice cannot carry a vehicle's weight).
+- `university-cognitive-skills`/analytical: a TWO+TWO=FOUR alphametic (distinct from the
+  bank's existing SEND+MORE=MONEY cryptarithm), re-derived by hand: TWO=734, FOUR=1468
+  (734+734=1468), so O=4; F is forced to 1 since doubling a 3-digit number can only reach a
+  4-digit number starting with 1.
+- `university-cognitive-skills`/spatial: a bungee-cord sag problem (posts 2.4 m apart, 0.9 m
+  sag -> each half-cord = 1.5 m via Pythagoras on legs 1.2 m/0.9 m, a 0.3-scaled 3-4-5
+  triangle).
+- `university-cognitive-skills`/visual: a regular icosagon (20-gon) interior-angle item -> 162
+  degrees via (20-2)*180/20, cross-checked via the exterior-angle method 180-360/20=162.
+
+Each full derivation (re-checked by hand a second time, not approved from explanation text
+alone) is in its own row's `review_notes` column in Supabase. Correct-answer index spread
+across 1, 2, 2, 2, 3 this run (not all at one slot, though 3 land on index 2 since several of
+this run's distractor sets naturally put the correct option third).
+
+New totals: 3,848 `reviewed_approved` rows for the two university exams combined (2,051
+`university-iq-preparation`; 1,799 `university-cognitive-skills`; 2 dual-tagged), 38.48% of
+the combined 10,000-row target.
+
+Secondary/`university-iq-preparation`-serving-path work: none needed this run -- re-confirmed
+`iq-prep.html` + `iq-prep-client.js` + the shared `university-challenge` edge function (still
+version 33 per Supabase MCP `list_edge_functions`) remain code-complete per every recent run's
+notes; the only remaining gap is Mohamed's own live round-trip verification, not missing code.
+Neither config file's `enabled` flag was touched: `university-config.js` (Cognitive Skills)
+stays `true` per Mohamed's 2026-11-17 decision; `iq-prep-config.js` stays `false`, still
+waiting on his own live verification (no browser/E2E tool available in this session; reserved
+for him per standing instruction).
+
+No production, main-branch, or live-Paymob access this run; no destructive actions; no live
+browser/E2E testing attempted. Gradient red/green/blue "Coming soon" badge on
+assessments.html not touched this run (not re-verified visually, no browser tool available;
+no code change made to it). Hourly status email sent.
