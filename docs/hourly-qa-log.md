@@ -1161,3 +1161,75 @@ iq-prep `enabled:false`). Secondary/university-iq-preparation-serving-path
 work: none needed this run (path remains code/config-complete per every
 recent run's notes; only remaining gap is Mohamed's own live verification).
 Hourly status email sent.
+
+## RE-CHECK 2026-12-29 ~05:2x UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,775 `reviewed_approved`
+rows for the two university exam_tags combined at start of run (2,016
+`university-iq-preparation` across 8 domains, 251-255 each; 1,761
+`university-cognitive-skills` across 7 domains, 251-252 each; 2 dual-tagged).
+This is +4 above the last logged note (3,771, from the ~03:2x UTC run), with
+2 of those 4 rows found already present and dated 2026-12-29 in their own
+`review_notes` (an IQP/logical laptop-asset-tag modus-tollens item and an
+IQP/analytical defective-item-probability item) -- an earlier run today
+evidently added them without a log entry here; nothing in this run
+contradicts them. Backlog untouched: 26 `needs_fix`, 35 `rejected`.
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33, unchanged (serves both exam_tags via `examTag` +
+`settingsPolicy`). `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's own 2026-11-17 live-verified decision, untouched
+this run). `iq-prep-config.js` (`university-iq-preparation`) remains
+`enabled: false`, pending Mohamed's own live round trip -- no browser/E2E
+tool was available in this run's session, so none was attempted or claimed.
+`iq-prep.html`/`iq-prep-client.js` and `university.html`/`university-client.js`
+unchanged; the serving-path code for both exams remains code/config-complete
+and consistent with the deployed backend. `assessments.html`'s red-green-blue
+gradient "coming soon" badge styling (`linear-gradient(90deg, #e8453c 0%,
+#2ea043 50%, #3b82f6 100%)`) confirmed unchanged, not touched this run.
+
+`question_bank`'s grand total across ALL exam_tags is 17,298 rows (before
+this run's inserts) because it also serves several corporate-tier exam_tags
+(c-level-*, senior-manager-*, manager-*, junior-*) entirely outside this
+project's two university exam_tags -- a known, already-explained expansion,
+not touched this run.
+
+Added exactly 4 new individually re-derived questions this run, each
+dedup-checked via ILIKE bank-wide (prompt_en/options_en) before insertion,
+2 per exam_tag, each placed at that exam/domain cell's least-used
+correct_index slot:
+
+- `university-iq-preparation`/spatial (tied-lowest domain, 251): a
+  tetradecagon (14-gon) diagonal-count item, re-derived via n(n-3)/2 =
+  14x11/2 = 77, cross-checked via C(14,2)-14 = 91-14 = 77. 0 bank-wide hits
+  for "tetradecagon"/"14-gon" before insertion (a coincidental "14" hit was
+  an unrelated hexagon-triangulation Catalan-number item, confirmed not a
+  duplicate on manual read).
+- `university-iq-preparation`/creative (tied-lowest domain, 251): a RAT
+  (remote-associates) word-triple item -- GUN/BABY/CHILI -> POWDER
+  (GUNPOWDER, BABY POWDER, CHILI POWDER all standard) -- each distractor
+  (SAUCE, SMOKE, PEPPER) individually checked to fit at most one of the
+  three stems. 0 bank-wide hits for the POWDER framing before insertion.
+- `university-cognitive-skills`/analytical (tied-lowest domain, 251): an
+  amicable-numbers item (220/284 pair), re-derived by listing 284's proper
+  divisors (1,2,4,71,142) and summing to 220, re-added twice to confirm.
+  0 bank-wide hits for "amicable" before insertion.
+- `university-cognitive-skills`/visual (251, among the lower domains): a
+  Four Color Theorem map-coloring item, verified against the established
+  proven result (minimum 4 colors for any planar map); ruled out 3
+  (insufficient for some maps), 5 (more than the proven minimum), and
+  "unlimited" (the specific misconception the theorem disproves). 0
+  bank-wide hits for "four-color"/"four color" before insertion.
+
+New totals: 3,779 `reviewed_approved` rows for the two university exams
+combined (2,018 `university-iq-preparation`; 1,763
+`university-cognitive-skills`; 2 dual-tagged), 37.79% of the combined
+10,000-row target. No production, main-branch, or live-Paymob access this
+run; no destructive actions; no live browser/E2E testing attempted (no
+browser tool in this session; reserved for Mohamed per standing
+instruction). No changes to `university-config.js` or `iq-prep-config.js`
+this run -- both config flags left exactly as found (Cognitive Skills
+`enabled:true`, iq-prep `enabled:false`). Secondary/university-iq-preparation-
+serving-path work: none needed this run (path remains code/config-complete
+per every recent run's notes; only remaining gap is Mohamed's own live
+verification). Hourly status email sent.
