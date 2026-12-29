@@ -1487,3 +1487,69 @@ tool in this session; reserved for Mohamed per standing instruction).
 Gradient red/green/blue "Coming soon" badge on assessments.html not
 touched this run (not modified; styling preserved). Hourly status email
 sent.
+
+## Hourly QA run - 2026-12-29 11:23 UTC
+
+Added 3 new verified bilingual (EN+AR) `reviewed_approved` rows after extensive
+ILIKE dedup sweeps found that nearly every common puzzle/trivia template
+tried this run was already saturated bank-wide, often with 5-30+ near-
+identical existing rows each: ship-bearing/distance problems, coordinate
+reflect+rotate composition, the "engineers are logical / some logical
+thinkers are X" syllogism, snakes/reptiles categorical syllogism, cube
+cross-section-shape problems, facing-and-turning direction puzzles, the
+cat-out-of-the-bag idiom, map-scale distance conversion, eponym
+recognition, flagpole/shadow similar-triangles, and Euler's-formula
+polyhedron edge/vertex/face problems (30+ existing variants across many
+named solids). Avoided all of these and landed on three fresh, verified,
+unsaturated items instead:
+
+- `university-iq-preparation`/creative: compound remote-associate puzzle
+  (AGE / MILE / SAND -> STONE: Stone Age, milestone, sandstone all
+  verified as genuine standard English terms; ROCK/PATH/WALL each fail at
+  least one combination).
+- `university-cognitive-skills`/linguistic: collective noun for owls
+  ("a parliament of owls", verified against standard references; flock/
+  pack/colony are real but incorrect distractor collective nouns for
+  other animals).
+- `university-iq-preparation`/logical: constructive dilemma word problem
+  (factory machine-breakdown / worker-sick scenario; re-derived validity
+  symbolically as (P->R) & (Q->R) & (P v Q) |- R, a form distinct from the
+  bank's existing modus-tollens/biconditional/hypothetical/disjunctive-
+  syllogism items).
+
+Each full derivation and dedup method is in its own row's `review_notes`
+column in Supabase. All 3 placed at that domain's data-driven least-used
+`correct_index` slot (index 3 in all three cases, which was genuinely the
+least-used slot for creative, linguistic, and logical respectively across
+both exams at insertion time). All 3 have genuine, distinct Arabic
+translations (english_only=false); spot-checked all three rows after
+insert via direct SELECT to confirm the Arabic-overwrite trigger fix
+(confirmed in the 08:28 run) continues to leave real Arabic intact.
+
+New totals: 3,798 `reviewed_approved` rows for the two university exams
+combined (2,025 `university-iq-preparation`; 1,771
+`university-cognitive-skills`; 2 dual-tagged), 37.98% of the combined
+10,000-row target.
+
+No changes to `university-config.js` or `iq-prep-config.js` this run --
+both config flags left exactly as found (Cognitive Skills `enabled:true`
+per Mohamed's own 2026-11-17 decision; iq-prep `enabled:false`, still
+waiting on Mohamed's own live round-trip verification -- no browser/E2E
+tool was available in this session). `university-challenge` edge function
+confirmed still deployed (version 33) and unchanged. Secondary/
+university-iq-preparation-serving-path work: none needed -- the serving
+path (iq-prep.html + iq-prep-client.js + the shared edge function) remains
+code-complete per every recent run's notes; the only remaining gap is
+Mohamed's own live verification, not missing code.
+
+Reconfirmed the out-of-scope corporate-tier rows (c-level/junior/manager/
+senior-manager cognitive-assessment + reasoning-score, served by a
+separate `corporate-q2c` edge function, not part of this task's scope),
+still growing from other concurrent sessions, still not touched by this
+run.
+
+No production, main-branch, or live-Paymob access this run; no
+destructive actions; no live browser/E2E testing attempted (no browser
+tool in this session; reserved for Mohamed per standing instruction).
+Gradient red/green/blue "Coming soon" badge on assessments.html confirmed
+intact (line 88, unmodified). Hourly status email sent.
