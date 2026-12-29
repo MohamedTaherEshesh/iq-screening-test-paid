@@ -1295,3 +1295,68 @@ this run -- both config flags left exactly as found (Cognitive Skills
 serving-path work: none needed this run (path remains code/config-complete
 per every recent run's notes; only remaining gap is Mohamed's own live
 verification). Hourly status email sent.
+
+## RE-CHECK 2026-12-29 ~07:2x UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,781 `reviewed_approved`
+rows for the two university exam_tags combined at start of run (2,019
+`university-iq-preparation` across 8 domains, 251-255 each; 1,762
+`university-cognitive-skills` across 7 domains, 251-252 each; 2 dual-tagged),
+matching the ~06:2x UTC run's logged new total exactly. Backlog: 26
+`needs_fix`, 35-ish `rejected` (not re-tallied precisely this run; not touched).
+Grand total across ALL exam_tags: 17,304 rows (far higher because it also
+serves several corporate-tier exam_tags outside this project's two university
+exam_tags -- a known, already-explained expansion, not touched this run).
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33 (id `1795fd4f-...`), unchanged, still the single function
+serving both exam_tags via `examTag` + `settingsPolicy`. `university-config.js`
+(Cognitive Skills) remains `enabled: true` (Mohamed's own 2026-11-17
+live-verified decision, untouched). `iq-prep-config.js`
+(`university-iq-preparation`) remains `enabled: false`, pending Mohamed's own
+live round trip -- no browser/E2E tool was available this run, so none was
+attempted or claimed. `iq-prep.html`/`iq-prep-client.js` unchanged; the
+serving-path code for both exams remains code/config-complete and consistent
+with the deployed backend; nothing further needed on the secondary task this
+run.
+
+Dedup-checked several fresh candidate ideas via ILIKE bank-wide (prompt_en and
+options_en, cast to text) before landing on 3 confirmed-unused ones (0 hits
+each before insertion). Rejected several other candidates first as already
+saturated: SEND+MORE=MONEY-style cryptarithms (already present), trolley
+problem (5 hits), fibonacci-sequence framing (2 hits), Rubik's-cube framing
+(1 hit), pentagram/5-pointed-star triangle counts (4/29 hits), dice
+opposite-faces-sum-7 (19 hits), clock-mirror-image (14 hits), SURREPTITIOUS
+vocabulary (1 hit). Added exactly 3 new individually re-derived questions,
+each placed at that exam/domain cell's least-used `correct_index` slot:
+
+- `university-cognitive-skills`/spatial (tied-lowest domain, 251): a rhombic
+  triacontahedron Euler's-formula item (V=32, E=60 -> F=30 via F=2-V+E),
+  cross-checked against the solid's known real face count. 0 bank-wide hits
+  for "triacontahedron" before insertion -- distinct from the bank's existing
+  octahedron/icosahedron/dodecahedron/cuboctahedron/snub-cube Euler items.
+- `university-cognitive-skills`/linguistic (tied-lowest domain, 251):
+  QUERULOUS vocabulary synonym -> "Complaining and whiny"; each distractor
+  (cheerful/content, quiet/reserved, generous/kind) individually checked
+  against the dictionary definition as unrelated or near-antonymic. 0
+  bank-wide hits before insertion.
+- `university-iq-preparation`/visual (tied-lowest domain, 251): a six-armed
+  snowflake hexagonal-symmetry item -> 6 lines of symmetry, re-derived from
+  the general regular-n-gon rule (n lines of symmetry) and cross-checked
+  against the bank's existing letter-H (2 lines) symmetry item for a
+  consistent counting method. 0 bank-wide hits for "snowflake" before
+  insertion.
+
+Each full derivation is in its own row's `review_notes` column in Supabase.
+New totals: 3,784 `reviewed_approved` rows for the two university exams
+combined (2,020 `university-iq-preparation`; 1,764
+`university-cognitive-skills`; 2 dual-tagged), 37.84% of the combined
+10,000-row target. No production, main-branch, or live-Paymob access this
+run; no destructive actions; no live browser/E2E testing attempted (no
+browser tool in this session; reserved for Mohamed per standing instruction).
+No changes to `university-config.js` or `iq-prep-config.js` this run -- both
+config flags left exactly as found (Cognitive Skills `enabled:true`, iq-prep
+`enabled:false`). Secondary/university-iq-preparation-serving-path work: none
+needed this run (path remains code/config-complete per every recent run's
+notes; only remaining gap is Mohamed's own live verification). Hourly status
+email sent.
