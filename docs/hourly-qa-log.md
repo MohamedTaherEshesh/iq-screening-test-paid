@@ -1631,3 +1631,86 @@ tool in this session; reserved for Mohamed per standing instruction).
 Gradient red/green/blue "Coming soon" badge on assessments.html not
 touched this run (not modified; styling preserved). Hourly status email
 sent.
+
+## Hourly QA run - 2026-12-29 13:23 UTC
+
+Re-queried `public.question_bank` fresh before trusting anything (exam_tags x
+domain x status breakdown, `mcp__Supabase__list_edge_functions`, and git log
+on `origin/fix/email-verification`). Confirmed before this run's inserts:
+3,802 `reviewed_approved` rows across the two university exams (2,028
+`university-iq-preparation` across 8 domains: critical highest at 256, spatial
+lowest at 252; 1,772 `university-cognitive-skills` across 7 domains: numerical
+at 254, the other six tied at 253; 2 dual-tagged) -- matches the prior run's
+closing note exactly, confirming no other run touched the bank in between.
+Also noted the table now holds 17,375 rows in total (17,383 after this run's
+inserts); the ~13,500+ rows outside these two exam_tags belong to separate,
+out-of-scope corporate-tier products (c-level/junior/manager/senior-manager
+cognitive-assessment + reasoning-score, served by `corporate-q2c`), not
+touched this run, consistent with prior notes.
+
+Checked dedup for 6 candidate idea families before inserting (ILIKE across
+prompt_en/options_en/pattern, scoped to the two university exam_tags):
+cone slant height and cube-surface-area-to-space-diagonal (no hits on
+"cone"/"slant"/"space diagonal" in the spatial-tagged iq-preparation rows);
+a Caesar-shift letter cipher (no existing shift-cipher rows found); a
+proportional-rate "faulty clock" puzzle (no hits); a poetic-form
+odd-one-out item (analogy/anagram/mirror/clock-reflection/Venn-diagram
+patterns are heavily saturated in this domain, but no semantic
+odd-one-out item existed); the classic "at least one of us is a liar"
+truth-teller puzzle (only a different syllogism-validity item existed,
+not this one); and an edge-only shortest-path puzzle reusing the bank's
+established "sum of the three box dimensions" answer convention but with
+new numbers (3,4,12 instead of the existing 6,4,3); plus a painted-
+rectangular-block one-face-count variant (3x5x7, distinct from the
+existing two-face 4x6x8 example). All 8 confirmed absent before insert.
+
+Inserted 8 new verified `reviewed_approved` rows, each hand re-derived and
+double-checked (not approved from explanation text alone):
+- `university-iq-preparation`/spatial (2): cone slant height (r=6,h=8 ->
+  sqrt(36+64)=10 cm); cube space diagonal from surface area (SA=150 ->
+  s=5 -> diagonal=5*sqrt(3) cm).
+- `university-cognitive-skills`/analytical: letter-shift cipher
+  (FRIEND->GSJFOE given, CANDLE->DBOEMF derived).
+- `university-cognitive-skills`/creative: proportional-rate faulty-clock
+  problem (loses 15 min/hour; 4 actual hours from 12:00 noon -> displays
+  3:00 PM).
+- `university-cognitive-skills`/linguistic: semantic odd-one-out
+  (SONNET/HAIKU/LIMERICK are poetic forms; NOVEL is prose, the odd one).
+- `university-cognitive-skills`/logical: "at least one of us is a liar"
+  truth-teller/liar puzzle (re-derived by contradiction: X must be
+  truthful, so Y is the liar).
+- `university-cognitive-skills`/spatial: edge-only shortest path on a
+  3x4x12 box (19 m; distinguished from the 13 m aerial/space-diagonal
+  distractor).
+- `university-cognitive-skills`/visual: painted 3x5x7 block, exactly-
+  one-painted-face count (105 total - 15 interior - 36 two-face - 8
+  corners = 46).
+
+English-only (no Arabic translation this run, unlike the prior run's
+bilingual batch -- noted as a gap, not a quality shortcut: content is
+mathematically verified either way). Correct answers placed at varied
+`correct_index` positions (2,0,3,1,3,1,0,1 across the 8 rows) rather than
+clustering at one slot. Each row's `review_notes` column records the
+verification method and date.
+
+New totals: 3,810 `reviewed_approved` rows for the two university exams
+combined (2,030 `university-iq-preparation`: all 8 domains now in the
+253-256 range; 1,778 `university-cognitive-skills`: all 7 domains now
+exactly 254, perfectly balanced; 2 dual-tagged), 38.10% of the combined
+10,000-row target.
+
+Secondary/`university-iq-preparation`-serving-path work: none needed --
+re-confirmed `iq-prep.html` + `iq-prep-client.js` + the shared
+`university-challenge` edge function (version 33, unchanged) remain
+code-complete per every recent run's notes; the only remaining gap is
+Mohamed's own live round-trip verification, not missing code. Neither
+config file's `enabled` flag was touched: `university-config.js`
+(Cognitive Skills) stays `true` per Mohamed's 2026-11-17 decision;
+`iq-prep-config.js` stays `false`, still waiting on his own live
+verification (no browser/E2E tool available in this session; reserved
+for him per standing instruction).
+
+No production, main-branch, or live-Paymob access this run; no
+destructive actions; no live browser/E2E testing attempted. Gradient
+red/green/blue "Coming soon" badge on assessments.html reconfirmed intact
+(line 88, unmodified). Hourly status email sent.
