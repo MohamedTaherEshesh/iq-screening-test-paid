@@ -1092,3 +1092,72 @@ Mohamed per standing instruction). No changes to `university-config.js` or
 Secondary/university-iq-preparation-serving-path work: none needed this run
 (path already code/config-complete per every recent run's notes; only gap is
 Mohamed's own live verification). Hourly status email sent.
+
+## RE-CHECK 2026-12-29 ~03:2x UTC (hourly QA run, data/code-level only)
+
+Re-read live `question_bank` fresh before adding anything: 3,768 `reviewed_approved`
+rows for the two university exam_tags combined at start of run (2,010
+`university-iq-preparation` across 8 domains, 250-254 each; 1,756
+`university-cognitive-skills` across 7 domains, 250-252 each; 2 dual-tagged).
+Matches the last commit's note (4c03c33) math error aside -- that commit's own
+claimed "3,770" was off by 2 vs. a fresh direct count; this run's own fresh
+query is authoritative and is what all figures below are based on. Backlog
+untouched: 26 `needs_fix` (13 IQP / 13 UCS), 35 `rejected` (17 IQP / 18 UCS).
+
+Re-confirmed via Supabase MCP: deployed `university-challenge` edge function
+still version 33, unchanged (serves both exam_tags via `examTag` +
+`settingsPolicy`; `KNOWN_EXAM_TAGS`/`resolveExamTag()` still cover both
+university tags). The two old incompatible `start-university-test`/
+`submit-university-test` functions are still present and still unused by any
+current frontend page. `university-config.js` (Cognitive Skills) remains
+`enabled: true` (Mohamed's own 2026-11-17 live-verified decision, untouched
+this run). `iq-prep-config.js` (`university-iq-preparation`) remains
+`enabled: false`, pending Mohamed's own live round trip -- no browser/E2E tool
+was available in this run's session, so none was attempted or claimed.
+`iq-prep.html`/`iq-prep-client.js` and `university.html`/`university-client.js`
+unchanged; the serving-path code for both exams remains code/config-complete
+and consistent with the deployed backend.
+
+question_bank's grand total across ALL exam_tags is 17,291 rows (status
+breakdown re-read fresh this run) because it also serves several corporate-tier
+exam_tags (c-level-*, senior-manager-*, manager-*, junior-*) entirely outside
+this project's two university exam_tags -- a known, already-explained
+expansion, not touched this run.
+
+Added exactly 3 new individually re-derived questions this run, each
+dedup-checked via ILIKE bank-wide (prompt_en/options_en/review_notes) before
+insertion, placed at each exam/domain cell's least-used correct_index slot
+where the answer's natural phrasing allowed:
+
+- `university-iq-preparation`/linguistic (tied-lowest domain, 250): NEBULOUS
+  vocabulary synonym -> "Vague or unclear"; distractors "Rigid and fixed"
+  (near-antonym), "Bright and vivid" (unrelated/antonymic connotation), "Loud
+  and abrasive" (unrelated trait) individually checked against the dictionary
+  definition. 0 bank-wide hits for "nebulous" before insertion.
+- `university-iq-preparation`/critical: a false-balance media-fallacy item (a
+  news program gives a lone skeptic and a supported researcher equal airtime
+  despite 99/100 studies confirming safety), verified by elimination against
+  sunk-cost/survivorship-bias/slippery-slope distractors, none of which fit
+  the described mechanism. 0 bank-wide hits for "false balance" before
+  insertion.
+- `university-cognitive-skills`/numerical: a 4-branch, 2-week units-sold data
+  table item asking which branch had the largest percentage increase (Branch
+  A 240->300 = 25%, unique largest vs. B 14%, C 10%, D 15%, each division
+  re-checked by hand a second time) -- a data-table-interpretation format,
+  following up on many prior runs' recommendation that this format has more
+  unused room than classic puzzle archetypes. 0 bank-wide hits for the table's
+  wording before insertion.
+
+Each full derivation is in its own row's `review_notes` column in Supabase.
+New totals (fresh query after insertion): 3,771 `reviewed_approved` rows for
+the two university exams combined (2,014 `university-iq-preparation`; 1,759
+`university-cognitive-skills`; 2 dual-tagged), 37.71% of the combined
+10,000-row target. No production, main-branch, or live-Paymob access this run;
+no destructive actions; no live browser/E2E testing attempted (no browser
+tool in this session; reserved for Mohamed per standing instruction). No
+changes to `university-config.js` or `iq-prep-config.js` this run -- both
+config flags left exactly as found (Cognitive Skills `enabled:true`,
+iq-prep `enabled:false`). Secondary/university-iq-preparation-serving-path
+work: none needed this run (path remains code/config-complete per every
+recent run's notes; only remaining gap is Mohamed's own live verification).
+Hourly status email sent.
