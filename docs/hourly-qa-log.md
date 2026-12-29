@@ -1553,3 +1553,81 @@ destructive actions; no live browser/E2E testing attempted (no browser
 tool in this session; reserved for Mohamed per standing instruction).
 Gradient red/green/blue "Coming soon" badge on assessments.html confirmed
 intact (line 88, unmodified). Hourly status email sent.
+
+## Hourly QA run - 2026-12-29 12:23 UTC
+
+Re-queried `public.question_bank` fresh (exam_tags x domain x status
+breakdown, plus `mcp__Supabase__list_edge_functions`) rather than trusting
+the prior run's note. Confirmed before this run's inserts: 3,798
+`reviewed_approved` rows across the two university exams (2,025
+`university-iq-preparation`, 1,771 `university-cognitive-skills`, 2
+dual-tagged); `university-challenge` edge function still deployed
+(version 33, unchanged); `university-config.js` (Cognitive Skills)
+still `enabled:true` per Mohamed's own 2026-11-17 live-verified decision
+(not touched this run); `iq-prep-config.js` still `enabled:false`,
+still waiting on Mohamed's own live round-trip verification (no browser
+tool in this session, reserved for him per standing instruction).
+
+Added 4 new verified bilingual (EN+AR) `reviewed_approved` rows after an
+extensive ILIKE dedup sweep found the common template space even more
+saturated than prior runs' notes suggested. Tried first: five-friends/
+colleagues seating-and-drink elimination puzzles, shipping/vending-
+machine conditional-logic (modus ponens/tollens) word problems, paper-
+folded-twice hole-punch counting, 3x3x3 painted-cube face-count variants,
+rectangular-box space-diagonal problems (4x5x6 -> turned out to be an
+exact existing duplicate, caught before insert), ladder-against-wall
+Pythagorean-triple problems (5-12-13, 6-8-10, 9-12-15 all already present
+many times over), cylindrical-tank volume problems, streetlights-
+reduce-crime/accidents correlation-vs-causation critical-thinking items,
+the FRUGAL antonym (7+ existing near-duplicates found), and several
+scalpel-is-to-surgeon-style analogies (surgeon/sculptor/judge/captain
+variants all already present). Abandoned all of the above as too close to
+existing rows and landed on four fresh, individually re-derived,
+confirmed-unsaturated items instead:
+
+- `university-cognitive-skills`/numerical: saline-dilution mixture problem
+  (40 L at 15% salt diluted to 10% by adding pure water; re-solved via
+  constant-salt-mass algebra: 0.15*40=6 L salt, 6/(40+x)=0.10 => x=20 L).
+- `university-iq-preparation`/numerical: percentage-of-total capacity
+  problem (210 students = 70% full lecture hall; capacity =
+  210/0.70=300).
+- `university-iq-preparation`/logical: contrapositive-of-a-necessary-
+  condition word problem (certified-translator/fluent-in->=2-languages
+  rule; Farah fluent in only 1 language => not certified). Note: the
+  "Farah" name and the general necessary-condition template are both
+  heavily reused bank-wide, but this specific translator/fluency framing
+  was individually confirmed absent before insert.
+- `university-iq-preparation`/critical: unfalsifiability reasoning-flaw
+  item (fortune-teller/"hidden negative energy" claim restated to fit any
+  outcome; distinguished from the bank's existing correlation-causation,
+  sampling-bias, and slippery-slope critical-thinking items).
+
+Each full derivation and dedup method is recorded in its own row's
+`review_notes` column in Supabase. Correct answers placed at varied
+`correct_index` positions (2, 2, 0, 0) rather than clustering at one
+slot. All 4 have genuine, distinct Arabic translations (english_only
+left false).
+
+New totals: 3,802 `reviewed_approved` rows for the two university exams
+combined (2,028 `university-iq-preparation`; 1,772
+`university-cognitive-skills`; 2 dual-tagged), 38.02% of the combined
+10,000-row target. Re-verified via direct SELECT after insert.
+
+Secondary/`university-iq-preparation`-serving-path work: none needed --
+re-confirmed `iq-prep.html` + `iq-prep-client.js` + the shared
+`university-challenge` edge function remain code-complete per every
+recent run's notes; the only remaining gap is Mohamed's own live
+verification, not missing code. No changes made to either config file.
+
+Reconfirmed the out-of-scope corporate-tier rows (c-level/junior/manager/
+senior-manager cognitive-assessment + reasoning-score, served by a
+separate `corporate-q2c` edge function, not part of this task's scope):
+still growing from other concurrent sessions (17,321 total rows in the
+table now vs 17,312 two hours ago), still not touched by this run.
+
+No production, main-branch, or live-Paymob access this run; no
+destructive actions; no live browser/E2E testing attempted (no browser
+tool in this session; reserved for Mohamed per standing instruction).
+Gradient red/green/blue "Coming soon" badge on assessments.html not
+touched this run (not modified; styling preserved). Hourly status email
+sent.
