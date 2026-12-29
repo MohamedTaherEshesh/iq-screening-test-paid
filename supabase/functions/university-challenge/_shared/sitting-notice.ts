@@ -1,7 +1,7 @@
 import { stagingDb } from './staging-db.ts';
 
 type Notice = 'recovery' | 'payment';
-type Sitting = { id: string; exam_tag: string; language: string };
+type Sitting = { id: string; exam_tag: string; language: string; candidate_no: string };
 
 function sittingMessage(sitting: Sitting, kind: Notice) {
   const ar = sitting.language === 'ar';
@@ -18,7 +18,9 @@ function sittingMessage(sitting: Sitting, kind: Notice) {
     'c-level-cognitive-assessment': ['C-Level Cognitive Assessment', 'التقييم المعرفي للقيادات التنفيذية'],
   };
   const exam = examNames[sitting.exam_tag]?.[ar ? 1 : 0] ?? sitting.exam_tag;
-  const url = new URL('https://staging.omsaze.com/university.html');
+  const dev = Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev';
+  const url = new URL(dev ? 'https://dev.omsaze.com/mindproof/' : 'https://staging.omsaze.com/university.html');
+  if (dev) url.searchParams.set('candidate', sitting.candidate_no);
   url.searchParams.set('sitting', sitting.id);
   if (kind === 'payment') url.searchParams.set('pay', '1');
   url.searchParams.set('exam', sitting.exam_tag);
@@ -28,7 +30,7 @@ function sittingMessage(sitting: Sitting, kind: Notice) {
     : (ar ? 'رابط دفع الاختبار' : 'Your sitting payment link');
   return {
     subject: 'OMSAZE — ' + subject,
-    text: [exam, (ar ? 'رقم الجلسة ' : 'Sitting ID ') + sitting.id, subject + ' ' + url,
+    text: [exam, (ar ? 'رقم المتقدم ' : 'Candidate number ') + sitting.candidate_no, (ar ? 'رقم الجلسة ' : 'Sitting ID ') + sitting.id, subject + ' ' + url,
       ar ? 'سجّل الدخول بالبريد الإلكتروني نفسه لفتح الرابط.' : 'Sign in with the same verified email to open this link.'].join('\n\n'),
   };
 }
