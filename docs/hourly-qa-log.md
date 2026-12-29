@@ -1788,3 +1788,59 @@ No production, main-branch, or live-Paymob access this run; no destructive actio
 red/green/blue "Coming soon" badge on assessments.html reconfirmed intact (line 88,
 unmodified, `linear-gradient(90deg, #e8453c 0%, #2ea043 50%, #3b82f6 100%)`). Hourly status
 email sent.
+
+## RUN 2026-12-29 ~16:23 UTC (hourly QA run, data/code-level only)
+
+Read `question_bank` fresh before adding anything: 3,886 rows combined for the two
+university `exam_tags` (2,046 `university-iq-preparation` all-statuses, 1,840
+`university-cognitive-skills` all-statuses, 2 dual-tagged), of which 3,833 were
+`reviewed_approved` (2,042 `university-iq-preparation`: 254-258 across 8 domains,
+tightest at analytical/creative/visual=254; 1,789 `university-cognitive-skills`:
+255-256 across 7 domains, tightest at creative/spatial/visual=255; 2 dual-tagged) --
+matches the prior (~14:30 UTC) run's closing figures. Grand total across ALL
+`exam_tags` in the table re-confirmed as the same known out-of-scope corporate-tier
+expansion noted by prior runs (c-level/junior/manager/senior-manager
+cognitive-assessment + reasoning-score, served by `corporate-q2c`); left untouched.
+
+Checked the 6 candidate `idea_fingerprint` values against the bank before inserting;
+none collided. Inserted 6 new verified `reviewed_approved` rows, one each into the
+tied-lowest domain of each exam, each hand re-derived (not approved from explanation
+text alone), correct answers spread across index 0,0,1,1,2,2 (not clustered):
+- `university-iq-preparation`/analytical: 5-runner relative-order deduction (case
+  analysis over all valid positions for J confirms J finishes 3rd).
+- `university-iq-preparation`/creative: landslide-blocked mountain research station,
+  freezer-less cold-sample preservation (natural snow/ice vs. the fuel-/road-dependent
+  distractors).
+- `university-iq-preparation`/visual: 5-shape repeating-polygon cycle, position 37
+  (37 mod 5 = 2 -> Square).
+- `university-cognitive-skills`/creative: scaffolding-blocked clinic ramp, one-week
+  wheelchair-access fix (portable ramps + volunteers vs. the detour/closure/new-ramp
+  distractors).
+- `university-cognitive-skills`/spatial: cube corner-midpoint cross-section (re-derived
+  via corner symmetry -> equilateral triangle).
+- `university-cognitive-skills`/visual: 4-letter repeating cycle B/D/F/H, position 50
+  (50 mod 4 = 2 -> D).
+
+English-only this run (`english_only:true`, `options_ar` mirrors `options_en`),
+consistent with the recent-runs translation-backlog gap noted previously; content is
+mathematically/logically verified either way.
+
+New totals: 3,839 `reviewed_approved` rows for the two university exams combined
+(2,045 `university-iq-preparation`: 255-258 across 8 domains; 1,792
+`university-cognitive-skills`: all 7 domains exactly 256; 2 dual-tagged), 38.39% of
+the combined 10,000-row target.
+
+Secondary/`university-iq-preparation`-serving-path work: none needed this run --
+re-confirmed `iq-prep.html` + `iq-prep-client.js` + the shared `university-challenge`
+edge function (still version 33 per Supabase MCP) remain code-complete per every
+recent run's notes; the only remaining gap is Mohamed's own live round-trip
+verification, not missing code. Neither config file's `enabled` flag was touched:
+`university-config.js` (Cognitive Skills) stays `true` per Mohamed's 2026-11-17
+decision; `iq-prep-config.js` stays `false`, still waiting on his own live
+verification (no browser/E2E tool available in this session; reserved for him per
+standing instruction).
+
+No production, main-branch, or live-Paymob access this run; no destructive actions;
+no live browser/E2E testing attempted. Gradient red/green/blue "Coming soon" badge on
+assessments.html reconfirmed intact (`linear-gradient(90deg, #e8453c 0%, #2ea043 50%,
+#3b82f6 100%)`, unmodified). Hourly status email sent.
