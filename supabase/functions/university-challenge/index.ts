@@ -121,6 +121,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
   const language = row.language === 'ar' ? 'ar' : 'en';
   const isAbandoned = abandoned(row);
   const questions = isAbandoned || row.submitted ? [] : await buildQuestionsFor(db, row, language);
+  const paid = row.submitted && !isAbandoned && await isPaid(db,row.id,candidateId);
   const result = row.submitted && !isAbandoned
     ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length) : null;
   if (!questions) return null;
@@ -130,7 +131,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     questions, answers:row.answers, language, expiresAt:row.expires_at,
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
     submitted:row.submitted === true && !isAbandoned,
-    screen:isAbandoned?'abandoned':row.submitted?(result?.locked?'pay':'result'):'exam',
+    screen:isAbandoned?'abandoned':row.submitted?(paid?'result':'pay'):'exam',
     result,
   };
 }
