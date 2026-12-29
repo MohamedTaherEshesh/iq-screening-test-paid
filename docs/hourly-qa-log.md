@@ -1714,3 +1714,77 @@ No production, main-branch, or live-Paymob access this run; no
 destructive actions; no live browser/E2E testing attempted. Gradient
 red/green/blue "Coming soon" badge on assessments.html reconfirmed intact
 (line 88, unmodified). Hourly status email sent.
+
+## RUN 2026-12-29 ~14:30 UTC (hourly QA run, data/code-level only)
+
+Read `question_bank` fresh before adding anything: 3,871 rows combined for the two
+university `exam_tags` (2,060 `university-iq-preparation`, 1,809 `university-cognitive-skills`,
+2 dual-tagged), of which 3,810 were `reviewed_approved` -- matching the prior
+(~13:28 UTC) run's note exactly. Domains were already tightly balanced in both exams
+(all 8 `university-iq-preparation` domains at 253-257; all 7 `university-cognitive-skills`
+domains at 254-256), so this run added one new item per domain in each exam rather than
+concentrating on any one domain. Checked all 15 candidate `prompt_en` strings against the
+bank before inserting; none collided.
+
+Inserted 15 new verified `reviewed_approved` rows, each hand re-derived/re-checked (not
+approved from explanation text alone), correct answers spread across index 0-3:
+- `university-iq-preparation` (1 each, 8 domains): analytical (thermometer:temperature ::
+  barometer:pressure analogy); creative (congestion-charge vs. outright-ban lateral
+  solution); critical (funding/conflict-of-interest flaw in a company's self-funded safety
+  studies); linguistic (CONCISE/TERSE/SUCCINCT vs. odd-one-out VERBOSE); logical
+  (contrapositive inference: afraid-of-pointers -> does-not-know-Rust); numerical
+  (combined fill/drain pipe rates, 1/6-1/10=1/15 -> 15 h); spatial (4x3x12 cm box space
+  diagonal, sqrt(169)=13 cm); visual (4x4x4 painted-cube one-face count, 6*(4-2)^2=24).
+- `university-cognitive-skills` (1 each, 7 domains): numerical (5:7 ratio with a
+  18-student difference -> 108 total); analytical (4-runner relative-order puzzle,
+  Dara/Chen/Ana/Ben); visual (fold-in-half-twice hole-punch-at-center puzzle, re-derived
+  that the center point maps to itself under both folds so only 1 hole results, not 4);
+  spatial (three 2-unit cubes in a row, 2x2x6 block surface area, verified two ways =56);
+  logical (modus tollens on a QC/export-approval conditional); linguistic (PESSIMIST:CYNICAL
+  :: OPTIMIST:HOPEFUL analogy); creative (scan-to-unlock discount nudge vs. fines/ID-checks/
+  legal-notice enforcement options for packaging returns).
+
+English-only this run (prompt_ar/options_ar mirror the English text, `english_only:true`),
+consistent with several recent runs' gap note -- content is verified either way, translation
+is a separate backlog item, not a quality shortcut.
+
+New totals: 3,886 rows combined for the two university `exam_tags` (3,825 `reviewed_approved`,
+38.25% of the 10,000 combined target); domain balance preserved (`university-iq-preparation`
+254-257 across 8 domains; `university-cognitive-skills` 255-256 across 7 domains).
+
+Also re-confirmed (informational, not touched): `question_bank`'s grand total across ALL
+`exam_tags` is 17,383 rows, because it also serves several corporate-tier `exam_tags`
+(`c-level-*`, `senior-manager-*`, `manager-*`, `junior-*`) entirely outside this run's two
+university `exam_tags` -- same known, already-logged expansion from prior runs, left alone.
+
+Backend verification this run went one level deeper than a quick re-read: compared the
+**locally checked-out** `supabase/functions/university-challenge/index.ts` (on
+`fix/email-verification`, as last committed) against the **actually deployed** function
+(still version 33, fetched live via the Supabase MCP tool) and found they differ -- the
+local git copy only has the hardcoded 7-domain `DOMAINS` constant/`POLICY` with no
+`settingsPolicy` branch, while the deployed version additionally supports a
+`b.settingsPolicy===true` path that calls `exam_settings_current(exam_tag)` and accepts any
+of `[...DOMAINS, 'critical']`. The local repo file is therefore stale relative to what is
+live; a future run or Mohamed should either pull/sync the real deployed source into git or
+treat the Supabase MCP `get_edge_function` read as the source of truth until it is.
+
+Confirmed via that live source + a direct SQL call to `exam_settings_current('university-iq-preparation')`
+that the active config is version 2: `domains` = all 8 (`numerical, analytical, visual,
+spatial, logical, linguistic, creative, critical`), `question_count` 80, `duration_seconds`
+4200 (70 min) -- so the backend is correctly exam-aware and NOT dropping the `critical`
+domain for `university-iq-preparation`, contrary to what an earlier (2026-12-10-era) log
+entry worried about; that gap appears to have been fixed in a since-deployed version that
+just never made it back into this git branch. `iq-prep-client.js` already sends
+`examTag:'university-iq-preparation', settingsPolicy:true` on `start`, matching this path.
+`question_bank` has ample approved `critical`-domain supply (257) for an 80-question/8-domain
+paper (10/domain average).
+
+`university-config.js` (Cognitive Skills): `enabled:true`, unchanged, per Mohamed's own
+2026-11-17 decision -- not touched. `iq-prep-config.js`: `enabled:false`, unchanged -- the
+one remaining step is still Mohamed's own live round-trip verification; no browser/E2E tool
+was available in this session and none was attempted, per standing instruction.
+
+No production, main-branch, or live-Paymob access this run; no destructive actions. Gradient
+red/green/blue "Coming soon" badge on assessments.html reconfirmed intact (line 88,
+unmodified, `linear-gradient(90deg, #e8453c 0%, #2ea043 50%, #3b82f6 100%)`). Hourly status
+email sent.
