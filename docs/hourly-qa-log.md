@@ -1423,3 +1423,67 @@ intact (line 88). Secondary/university-iq-preparation-serving-path work:
 none needed this run (path remains code/config-complete per every recent
 run's notes; only remaining gap is Mohamed's own live verification).
 Hourly status email sent.
+
+## Hourly QA run - 2026-12-29 09:23 UTC
+
+Added 5 new verified bilingual (EN+AR) `reviewed_approved` rows after ILIKE
+dedup sweeps found the common puzzle templates (painted-cube variants,
+race/finishing-order logic puzzles, icosahedron edge-count, sum-of-odd-
+integers) already heavily saturated (dozens of near-duplicate existing
+rows each) -- avoided all of those and found fresh, verified, unsaturated
+topics instead:
+
+- `university-iq-preparation`/numerical: deficient numbers (9 is deficient:
+  proper divisors 1+3=4<9; checked 6/12/28 are perfect/abundant/perfect).
+- `university-iq-preparation`/analytical: Goldbach's conjecture, closest
+  prime pair summing to 50 (exhaustively found all 4 valid pairs, picked
+  (19,31) as the minimum-difference pair, diff=12).
+- `university-cognitive-skills`/analytical: semordnilap wordplay
+  ("stressed" -> "desserts" reversed; checked all 4 options letter-by-
+  letter).
+- `university-cognitive-skills`/visual: pandigital number (digit-by-digit
+  scan confirming 3254176980 uses each of 0-9 exactly once; other 3
+  options verified to have a repeat + omission).
+- `university-iq-preparation`/visual: square-free numbers (42=2x3x7 has no
+  repeated prime factor; 18/50/72 each verified divisible by a perfect
+  square).
+
+Each full derivation is in its own row's `review_notes` column in
+Supabase. All 5 placed at that domain's data-driven least-used
+`correct_index` slot (not defaulting to 0). All 5 have genuine, distinct
+Arabic translations (not auto-copied); spot-checked one row after insert
+to confirm the fixed Arabic-overwrite trigger left the real Arabic intact.
+
+New totals: 3,796 `reviewed_approved` rows for the two university exams
+combined (2,024 `university-iq-preparation` across 8 domains: critical
+255, analytical/linguistic/logical/numerical/visual 253 each, creative/
+spatial 252; 1,772 `university-cognitive-skills` across 7 domains: logical
+254, the other 6 at 253 each), 37.96% of the combined 10,000-row target.
+
+No changes to `university-config.js` or `iq-prep-config.js` this run --
+both config flags left exactly as found (Cognitive Skills `enabled:true`
+per Mohamed's own 2026-11-17 decision; iq-prep `enabled:false`, still
+waiting on Mohamed's own live round-trip verification -- no browser/E2E
+tool was available in this session). `university-challenge` edge function
+confirmed still deployed (version 33) and unchanged. Secondary/
+university-iq-preparation-serving-path work: none needed -- the serving
+path (iq-prep.html + iq-prep-client.js + the shared edge function) remains
+code-complete per every recent run's notes; the only remaining gap is
+Mohamed's own live verification, not missing code.
+
+Reconfirmed the out-of-scope corporate-tier rows (c-level/junior/manager/
+senior-manager cognitive-assessment + reasoning-score, served by a
+separate `corporate-q2c` edge function, not part of this task's scope)
+total 15,924 rows now (13,462 two hours ago at the 08:23 run, before that
+651 on 2026-12-10) -- still growing fast from other concurrent sessions,
+still not touched by this run, still flagged to Mohamed given the scale.
+Full `question_bank` status breakdown this run: 15,429 reviewed_approved,
+1,170 rejected, 713 needs_fix, 17,312 rows total (spans both the
+university scope above and the out-of-scope corporate-tier rows).
+
+No production, main-branch, or live-Paymob access this run; no
+destructive actions; no live browser/E2E testing attempted (no browser
+tool in this session; reserved for Mohamed per standing instruction).
+Gradient red/green/blue "Coming soon" badge on assessments.html not
+touched this run (not modified; styling preserved). Hourly status email
+sent.
