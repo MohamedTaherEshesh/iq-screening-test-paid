@@ -63,28 +63,52 @@ Deno.serve(async (req) => {
       reply({id:row.id,state:row.state,amountCents:row.amount_cents,currency:'EGP',
         checkoutUrl:['ready','pending'].includes(row.state) ? row.checkout_url ?? null : null, mode:'sandbox'},200);
 
+    const readSitting = (testId: string) => db.from('university_challenge_sessions')
+      .select('candidate_no,submitted,answers,remaining_ms,expires_at,clock_checkpoint_at')
+      .eq('id',testId).eq('candidate_id',candidateId).maybeSingle();
+    const hasAnswers = (answers: unknown) => Array.isArray(answers) && answers.some(a => Number.isInteger(a));
+    const notPayable = () => reply({error:'This sitting has no submitted answers to pay for.'},409);
+
     if (b.action === 'quote') {
+      if (b.testId !== undefined) {
+        if (!isUuid(b.testId)) return reply({error:'Invalid test reference'},400);
+        const {data,error} = await readSitting(b.testId);
+        if (error) return reply({error:'Could not verify sitting'},503);
+        if (!data?.submitted || !hasAnswers(data.answers)) return notPayable();
+      }
       try { return reply({price: await currentSignedPrice(db)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
     }
 
     if (b.action === 'status') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
+      const {data:sitting,error:sittingError} = await readSitting(b.testId);
+      if (sittingError) return reply({error:'Could not verify sitting'},503);
+      if (!sitting) return reply({error:'Sitting not found'},404);
+      const identity = {candidate_no:sitting.candidate_no, testId:b.testId};
+      if (!hasAnswers(sitting.answers)) {
+        const remaining = sitting.remaining_ms ?? Date.parse(sitting.expires_at) - Date.now();
+        const running = sitting.clock_checkpoint_at ? Math.max(0, Date.now() - Date.parse(sitting.clock_checkpoint_at)) : 0;
+        return reply({payment:null, ...identity, abandoned:sitting.submitted || remaining <= running},200);
+      }
       if (!recoveryCheckout) {
         const {data,error} = await db.from('exam_payments')
           .select('id,state,paymob_order_id,transaction_id,created_at,amount_cents,usd_cents,fx_rate,fx_as_of,fx_source,report_emailed_at')
           .eq('test_id',b.testId).eq('candidate_id',candidateId).maybeSingle();
-        return error ? reply({error:'Could not read payment status'},503) : reply({payment:data??null},200);
+        return error ? reply({error:'Could not read payment status'},503) : reply({payment:data??null,...identity},200);
       }
       const {data,error} = await payableRow(b.testId);
       if (error) return reply({error:'Could not read payment status'},503);
       const payment = data ? {...data,currency:'EGP',
         checkout_url:['ready','pending'].includes(data.state) ? data.checkout_url : null} : null;
-      return reply({payment},200);
+      return reply({payment,...identity},200);
     }
 
     if (b.action === 'create') {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
+      const {data:sitting,error:sittingError} = await readSitting(b.testId);
+      if (sittingError) return reply({error:'Could not verify sitting'},503);
+      if (!sitting?.submitted || !hasAnswers(sitting.answers)) return notPayable();
       if (recoveryCheckout) {
         const previous = await payableRow(b.testId);
         if (previous.error) return reply({error:'Could not read the existing payment.'},503);

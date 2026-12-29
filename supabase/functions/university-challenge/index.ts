@@ -1,5 +1,5 @@
 import {requireVerifiedEmailStart, requireVerifiedSession, EmailVerificationRequired} from './_shared/verified-email-gate.ts';
-import {requireStaging, stagingDb} from './_shared/staging-db.ts';
+import {requireStaging, stagingDb, timingSafeEqual} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {queueSittingDelivery} from './_shared/sitting-notice.ts';
@@ -93,7 +93,25 @@ async function buildQuestionsFor(sb: ReturnType<typeof stagingDb>, existing: Rec
 const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:string; language:string}, email: string|null, kind: 'recovery'|'payment') {
+const hasAnswer = (answers: unknown): boolean =>
+  Array.isArray(answers) && answers.some(answer => Number.isInteger(answer));
+
+function availableTime(row: Record<string, any>): number {
+  const now = Date.now();
+  const available = row.remaining_ms ?? (Date.parse(row.expires_at) - now);
+  const running = row.clock_checkpoint_at ? Math.max(0, now - Date.parse(row.clock_checkpoint_at)) : 0;
+  return available - running;
+}
+
+function abandoned(row: Record<string, any>): boolean {
+  return !hasAnswer(row.answers) && (row.submitted === true || availableTime(row) <= 0);
+}
+
+function openForStart(row: Record<string, any>): boolean {
+  return !row.submitted && availableTime(row) > 0;
+}
+
+function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:string; language:string; candidate_no:string}, email: string|null, kind: 'recovery'|'payment') {
   const task = queueSittingDelivery(db, sitting, email, kind);
   const runtime = (globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<void>):void}}).EdgeRuntime;
   if (task) runtime?.waitUntil(task);
@@ -101,15 +119,20 @@ function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:
 
 async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string) {
   const language = row.language === 'ar' ? 'ar' : 'en';
-  const questions = await buildQuestionsFor(db, row, language);
+  const isAbandoned = abandoned(row);
+  const questions = isAbandoned || row.submitted ? [] : await buildQuestionsFor(db, row, language);
+  const paid = row.submitted && !isAbandoned && await isPaid(db,row.id,candidateId);
+  const result = row.submitted && !isAbandoned
+    ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length) : null;
   if (!questions) return null;
   return {
     testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no,
     candidateNameAr:row.candidate_name_ar ?? null, policy:sessionPolicy(row),
     questions, answers:row.answers, language, expiresAt:row.expires_at,
     serverNow:new Date().toISOString(), remainingMs:row.remaining_ms, questionIndex:row.question_index,
-    submitted:row.submitted === true,
-    result:row.submitted ? await visibleResult(db,row.id,candidateId,row.result,row.item_codes.length) : null,
+    submitted:row.submitted === true && !isAbandoned,
+    screen:isAbandoned?'abandoned':row.submitted?(paid?'result':'pay'):'exam',
+    result,
   };
 }
 
@@ -187,7 +210,7 @@ Deno.serve(async (req) => {
       const language = b.language;
       if (language !== 'en' && language !== 'ar') return reply({error:'Invalid language'}, 400);
       const forceNew = b.forceNew === true;
-      const requestId = b.recovery === true && isUuid(b.requestId) ? b.requestId : null;
+      let requestId = b.recovery === true && isUuid(b.requestId) ? b.requestId : null;
       if (b.recovery === true && !requestId) return reply({error:'Invalid sitting request'}, 400);
       async function requestedSitting() {
         const {data,error} = await sb.from('university_challenge_sessions').select('*')
@@ -197,44 +220,23 @@ Deno.serve(async (req) => {
       }
 
       let existing: Record<string, any> | null = requestId ? await requestedSitting() : null;
-      if (!existing && !forceNew) {
-        // First: an in-progress, unexpired session for this candidate+exam resumes as before.
-        const { data: inProgress } = await sb.from('university_challenge_sessions')
-          .select('*')
-          .eq('candidate_id', candidateId)
-          .eq('exam_tag', EXAM_TAG)
-          .eq('submitted', false)
-          .or('remaining_ms.gt.0,and(remaining_ms.is.null,expires_at.gt.' + new Date().toISOString() + ')')
-          .order('started_at', {ascending:false})
-          .limit(1)
-          .maybeSingle();
-
-        existing = inProgress;
-        // Otherwise: fall back to the candidate's most recently SUBMITTED session for this
-        // exam, regardless of expiry, so a closed tab (which drops sessionStorage) still
-        // leads back to the result/certificate/payment screen instead of a dead end or an
-        // accidental new attempt. A submitted session's timer no longer matters for viewing.
-        if (!existing) {
-          const { data: completed } = await sb.from('university_challenge_sessions')
-            .select('*')
-            .eq('candidate_id', candidateId)
-            .eq('exam_tag', EXAM_TAG)
-            .eq('submitted', true)
-            .order('started_at', {ascending:false})
-            .limit(1)
-            .maybeSingle();
-          existing = completed;
-        }
+      if (existing && !openForStart(existing)) {
+        // A previously used terminal request cannot block a fresh attempt.
+        requestId = crypto.randomUUID();
+        existing = null;
       }
-      // forceNew===true deliberately skips both lookups above, so a candidate who
-      // explicitly asked for a brand-new attempt always gets a freshly generated
-      // session instead of being routed back to a prior in-progress or completed one.
-      // This never bypasses payment: a new session still has its own report lock.
+      if (!existing && !forceNew) {
+        const { data: open, error } = await sb.from('university_challenge_sessions')
+          .select('*').eq('candidate_id', candidateId).eq('exam_tag', EXAM_TAG)
+          .eq('submitted', false).order('started_at', {ascending:false});
+        if (error) return reply({error:'Unable to read open sittings'},503);
+        existing = open?.find(openForStart) ?? null;
+      }
 
       if (existing) {
         const snapshot = await sittingView(sb, existing, candidateId);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
-        if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language},email,'recovery');
+        if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language,candidate_no:existing.candidate_no},email,'recovery');
         return reply(snapshot, 200);
       }
 
@@ -367,11 +369,11 @@ Deno.serve(async (req) => {
         .single();
       if (insertErr?.code === '23505' && requestId) {
         const prior = await requestedSitting();
-        const snapshot = prior && await sittingView(sb, prior, candidateId);
+        const snapshot = prior && openForStart(prior) && await sittingView(sb, prior, candidateId);
         if (snapshot) return reply(snapshot, 200);
       }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
-      if (requestId) notice(sb, {id:inserted.id,exam_tag:EXAM_TAG,language},email,'recovery');
+      notice(sb, {id:inserted.id,exam_tag:EXAM_TAG,language,candidate_no:inserted.candidate_no},email,'recovery');
 
       const questions = allSelected.map((q) => ({
         itemCode: q.legacy_id,
@@ -396,13 +398,36 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'resume') {
-      const legacyDev = origin === 'https://dev.omsaze.com' && b.examTag === undefined && b.recovery !== true;
-      if (!recoveryOrigin || !isUuid(b.testId) || (!legacyDev && b.examTag !== EXAM_TAG)) return reply({error:'Invalid sitting reference'}, 400);
-      let lookup = sb.from('university_challenge_sessions').select('*').eq('id',b.testId).eq('candidate_id',candidateId);
-      if (!legacyDev) lookup = lookup.eq('exam_tag',EXAM_TAG);
-      const {data:row,error} = await lookup.maybeSingle();
-      if (error) return reply({error:'Unable to resume this sitting'}, 503);
-      if (!row) return reply({error:'This sitting is unavailable for this account and exam.'}, 404);
+      const number = typeof b.candidateNo === 'string' ? b.candidateNo.trim().toUpperCase() : null;
+      if (!recoveryOrigin || (number && !/^MP-[0-9]{4}-[0-9]{6}$/.test(number)) ||
+          (b.testId !== undefined && !isUuid(b.testId)) || (!number && !isUuid(b.testId)) ||
+          (b.examTag !== undefined && b.examTag !== EXAM_TAG)) {
+        return reply({error:'Invalid sitting reference'},400);
+      }
+      let lookup = sb.from('university_challenge_sessions').select('*').eq('candidate_id',candidateId);
+      if (number) lookup = lookup.eq('candidate_no',number);
+      if (isUuid(b.testId)) lookup = lookup.eq('id',b.testId);
+      if (b.examTag !== undefined) lookup = lookup.eq('exam_tag',EXAM_TAG);
+      const {data:rows,error} = await lookup.order('started_at',{ascending:false});
+      if (error) return reply({error:'Unable to resume this sitting'},503);
+      const row = isUuid(b.testId) ? rows?.[0] : rows?.find(row => !abandoned(row)) ?? rows?.[0];
+      if (!row) return reply({error:'This sitting is unavailable for this account and exam.'},404);
+      const snapshot = await sittingView(sb,row,candidateId);
+      return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
+    }
+
+    if (action === 'resume-link') {
+      if (!recoveryOrigin || !isUuid(b.testId) || typeof b.token !== 'string' || !/^[a-f0-9]{64}$/.test(b.token))
+        return reply({error:'Invalid sitting reference'},400);
+      const {data:row,error}=await sb.from('university_challenge_sessions').select('*')
+        .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
+      if (error) return reply({error:'Unable to resume this sitting'},503);
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b.token))),
+        byte => byte.toString(16).padStart(2,'0')).join('');
+      if (!row || !timingSafeEqual(row.resume_token_hash ?? '', hash) || row.resume_token_revoked_at)
+        return reply({error:'This sitting link is unavailable.'},404);
+      if (Date.parse(row.resume_token_expires_at) <= Date.now())
+        return reply({error:'This sitting link has expired.',code:'SITTING_LINK_EXPIRED'},410);
       const snapshot = await sittingView(sb,row,candidateId);
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
@@ -424,9 +449,9 @@ Deno.serve(async (req) => {
       if (data.status === 'inactive') return reply({error:'This sitting is open in another tab. Reload to continue here.'},409);
       if (data.status === 'expired') return reply({error:'The sitting time has expired.'},410);
       if (data.status === 'submitted' && data.result) {
-        const {data:row} = await sb.from('university_challenge_sessions').select('language')
+        const {data:row} = await sb.from('university_challenge_sessions').select('language,candidate_no')
           .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
-        if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language},email,'payment');
+        if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language,candidate_no:row.candidate_no},email,'payment');
         return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total)},200);
       }
       if (data.status === 'submitted') return reply({error:'This sitting has already been submitted.'},409);
@@ -473,6 +498,14 @@ Deno.serve(async (req) => {
         .select('*').eq('id', testId).eq('candidate_id', candidateId).maybeSingle();
       if (sessErr || !sess) return reply({error:'Session not found'}, 404);
       if (origin === 'https://staging.omsaze.com' || sess.remaining_ms !== null) return reply({error:'Reopen this sitting and submit from the exam runner.'},409);
+      if (!hasAnswer(sess.answers)) {
+        if (!sess.submitted) {
+          const {error} = await sb.from('university_challenge_sessions').update({remaining_ms:0,clock_lease:null,clock_checkpoint_at:null})
+            .eq('id',testId).eq('candidate_id',candidateId).eq('submitted',false).eq('answers',JSON.stringify(sess.answers));
+          if (error) return reply({error:'Unable to close sitting'},503);
+        }
+        return reply({status:'abandoned',candidate_no:sess.candidate_no},200);
+      }
       if (sess.submitted && sess.result) return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, sess.result, sess.item_codes.length)}, 200);
 
       const answers: (number|null)[] = Array.isArray(sess.answers) ? sess.answers : [];
