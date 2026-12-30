@@ -104,17 +104,20 @@ function availableTime(row: Record<string, any>): number {
 }
 
 function abandoned(row: Record<string, any>): boolean {
-  return !hasAnswer(row.answers) && (row.submitted === true || availableTime(row) <= 0);
+  return !!row.abandoned_at || (!hasAnswer(row.answers) && (row.submitted === true || availableTime(row) <= 0));
 }
 
 function openForStart(row: Record<string, any>): boolean {
-  return !row.submitted && availableTime(row) > 0;
+  return !row.submitted && !abandoned(row) && availableTime(row) > 0;
+}
+
+function keepRunning(task: Promise<void> | undefined) {
+  const runtime = (globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<void>):void}}).EdgeRuntime;
+  if (task) runtime?.waitUntil(task);
 }
 
 function notice(db: ReturnType<typeof stagingDb>, sitting: {id:string; exam_tag:string; language:string; candidate_no:string}, email: string|null, kind: 'recovery'|'payment') {
-  const task = queueSittingDelivery(db, sitting, email, kind);
-  const runtime = (globalThis as typeof globalThis & {EdgeRuntime?: {waitUntil(p:Promise<void>):void}}).EdgeRuntime;
-  if (task) runtime?.waitUntil(task);
+  keepRunning(queueSittingDelivery(db, sitting, email, kind));
 }
 
 async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string, any>, candidateId: string) {
@@ -145,6 +148,7 @@ Deno.serve(async (req) => {
     isKnownStagingOrigin(o);
   const originAllowed = isSiteOrigin(origin);
   const settingsOrigin = isSiteOrigin(origin);
+  const freshAttempts = origin === 'https://dev.omsaze.com' && Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev';
   const cors: Record<string,string> = originAllowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
@@ -209,7 +213,7 @@ Deno.serve(async (req) => {
     if (action === 'start') {
       const language = b.language;
       if (language !== 'en' && language !== 'ar') return reply({error:'Invalid language'}, 400);
-      const forceNew = b.forceNew === true;
+      const forceNew = freshAttempts || b.forceNew === true;
       let requestId = b.recovery === true && isUuid(b.requestId) ? b.requestId : null;
       if (b.recovery === true && !requestId) return reply({error:'Invalid sitting request'}, 400);
       async function requestedSitting() {
@@ -236,7 +240,7 @@ Deno.serve(async (req) => {
       if (existing) {
         const snapshot = await sittingView(sb, existing, candidateId);
         if (!snapshot) return reply({error:'Unable to resume session'}, 503);
-        if (!existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language,candidate_no:existing.candidate_no},email,'recovery');
+        if (!freshAttempts && !existing.submitted) notice(sb, {id:existing.id,exam_tag:EXAM_TAG,language:existing.language,candidate_no:existing.candidate_no},email,'recovery');
         return reply(snapshot, 200);
       }
 
@@ -373,7 +377,7 @@ Deno.serve(async (req) => {
         if (snapshot) return reply(snapshot, 200);
       }
       if (insertErr || !inserted) return reply({error:'Unable to create session'}, 503);
-      notice(sb, {id:inserted.id,exam_tag:EXAM_TAG,language,candidate_no:inserted.candidate_no},email,'recovery');
+      if (!freshAttempts) notice(sb, {id:inserted.id,exam_tag:EXAM_TAG,language,candidate_no:inserted.candidate_no},email,'recovery');
 
       const questions = allSelected.map((q) => ({
         itemCode: q.legacy_id,
@@ -397,6 +401,18 @@ Deno.serve(async (req) => {
       }, 200);
     }
 
+    if (action === 'submitted-sittings' && freshAttempts) {
+      const {data, error} = await sb.from('university_challenge_sessions')
+        .select('id, candidate_no, submitted_at, answers').eq('candidate_id',candidateId)
+        .eq('exam_tag',EXAM_TAG).eq('submitted',true).is('abandoned_at',null)
+        .not('result','is',null).not('submitted_at','is',null)
+        .order('submitted_at',{ascending:false}).limit(20);
+      if (error) return reply({error:'Unable to load submitted sittings'},503);
+      const sittings = (data ?? []).filter(row => hasAnswer(row.answers))
+        .map(({id,candidate_no,submitted_at}) => ({id,candidate_no,submitted_at}));
+      return reply({sittings},200);
+    }
+
     if (action === 'resume') {
       const number = typeof b.candidateNo === 'string' ? b.candidateNo.trim().toUpperCase() : null;
       if (!recoveryOrigin || (number && !/^MP-[0-9]{4}-[0-9]{6}$/.test(number)) ||
@@ -408,11 +424,13 @@ Deno.serve(async (req) => {
       if (number) lookup = lookup.eq('candidate_no',number);
       if (isUuid(b.testId)) lookup = lookup.eq('id',b.testId);
       if (b.examTag !== undefined) lookup = lookup.eq('exam_tag',EXAM_TAG);
+      if (freshAttempts) lookup = lookup.eq('submitted',true).is('abandoned_at',null);
       const {data:rows,error} = await lookup.order('started_at',{ascending:false});
       if (error) return reply({error:'Unable to resume this sitting'},503);
       const row = isUuid(b.testId) ? rows?.[0] : rows?.find(row => !abandoned(row)) ?? rows?.[0];
       if (!row) return reply({error:'This sitting is unavailable for this account and exam.'},404);
       const snapshot = await sittingView(sb,row,candidateId);
+      if (snapshot?.screen === 'pay' && freshAttempts) notice(sb,row,email,'payment');
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
 
@@ -426,9 +444,12 @@ Deno.serve(async (req) => {
         byte => byte.toString(16).padStart(2,'0')).join('');
       if (!row || !timingSafeEqual(row.resume_token_hash ?? '', hash) || row.resume_token_revoked_at)
         return reply({error:'This sitting link is unavailable.'},404);
+      if (freshAttempts && !row.submitted)
+        return reply({error:'Start a new attempt from the exam page.',code:'SITTING_CLOSED'},410);
       if (Date.parse(row.resume_token_expires_at) <= Date.now())
         return reply({error:'This sitting link has expired.',code:'SITTING_LINK_EXPIRED'},410);
       const snapshot = await sittingView(sb,row,candidateId);
+      if (snapshot?.screen === 'pay' && freshAttempts) notice(sb,row,email,'payment');
       return snapshot ? reply(snapshot,200) : reply({error:'Unable to resume this sitting'},503);
     }
 
@@ -439,19 +460,31 @@ Deno.serve(async (req) => {
         (action === 'answer' && b.answer !== null && !Number.isInteger(b.answer))) {
         return reply({error:'Invalid sitting operation'},400);
       }
-      const {data,error} = await sb.rpc('mindproof_sitting_clock', {
+      const operation = Promise.resolve(sb.rpc('mindproof_sitting_clock', {
         p_id:b.testId,p_candidate:candidateId,p_exam:EXAM_TAG,p_lease:b.lease,
         p_action:action,p_index:b.index ?? null,p_answer:b.answer ?? null,
-      });
+      }));
+      if (freshAttempts && (action === 'finish' || action === 'timeout')) {
+        // Keep the submission and its dispatch alive if the client closes before the response.
+        keepRunning(operation.then(async ({data}) => {
+          if (data?.status !== 'submitted' || !data.result) return;
+          const {data:row} = await sb.from('university_challenge_sessions').select('language,candidate_no')
+            .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
+          if (row) await queueSittingDelivery(sb,{id:b.testId as string,exam_tag:EXAM_TAG,...row},email,'payment');
+        }).catch(() => console.error('Unable to dispatch submitted sitting notice')));
+      }
+      const {data,error} = await operation;
       if (error || !data) return reply({error:'Unable to save sitting progress'},503);
       if (data.status === 'not_found') return reply({error:'This sitting is unavailable for this account and exam.'},404);
       if (data.status === 'invalid') return reply({error:'Invalid sitting operation'},400);
       if (data.status === 'inactive') return reply({error:'This sitting is open in another tab. Reload to continue here.'},409);
       if (data.status === 'expired') return reply({error:'The sitting time has expired.'},410);
       if (data.status === 'submitted' && data.result) {
-        const {data:row} = await sb.from('university_challenge_sessions').select('language,candidate_no')
-          .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
-        if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language,candidate_no:row.candidate_no},email,'payment');
+        if (!freshAttempts) {
+          const {data:row} = await sb.from('university_challenge_sessions').select('language,candidate_no')
+            .eq('id',b.testId).eq('candidate_id',candidateId).maybeSingle();
+          if (row) notice(sb,{id:b.testId,exam_tag:EXAM_TAG,language:row.language,candidate_no:row.candidate_no},email,'payment');
+        }
         return reply({...data,result:await visibleResult(sb,b.testId,candidateId,data.result,data.total)},200);
       }
       if (data.status === 'submitted') return reply({error:'This sitting has already been submitted.'},409);
@@ -527,6 +560,7 @@ Deno.serve(async (req) => {
       const { error: updErr } = await sb.from('university_challenge_sessions')
         .update({submitted:true, result, submitted_at: new Date().toISOString()}).eq('id', testId);
       if (updErr) return reply({error:'Unable to save result'}, 503);
+      if (freshAttempts) notice(sb,sess,email,'payment');
       return reply({candidate_no: sess.candidate_no, result: await visibleResult(sb, testId, candidateId, result, answerKey.length)}, 200);
     }
 

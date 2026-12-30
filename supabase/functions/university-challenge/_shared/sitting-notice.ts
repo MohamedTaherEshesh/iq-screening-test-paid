@@ -30,7 +30,11 @@ function sittingMessage(sitting: Sitting, kind: Notice) {
     : (ar ? 'رابط دفع الاختبار' : 'Your sitting payment link');
   return {
     subject: 'OMSAZE — ' + subject,
-    text: [exam, (ar ? 'رقم المتقدم ' : 'Candidate number ') + sitting.candidate_no, (ar ? 'رقم الجلسة ' : 'Sitting ID ') + sitting.id, subject + ' ' + url,
+    text: [exam, (ar ? 'رقم المتقدم ' : 'Candidate number ') + sitting.candidate_no, (ar ? 'رقم الجلسة ' : 'Sitting ID ') + sitting.id,
+      ...(dev && kind === 'payment' ? [ar
+        ? 'امتحانك متسجّل عندنا. ادخل اللينك ده وسدّد عشان تستلم النتيجة والشهادة.'
+        : 'Your exam was submitted. Open this link and pay to receive your result and certificate.'] : []),
+      subject + ' ' + url,
       ar ? 'سجّل الدخول بالبريد الإلكتروني نفسه لفتح الرابط.' : 'Sign in with the same verified email to open this link.'].join('\n\n'),
   };
 }
