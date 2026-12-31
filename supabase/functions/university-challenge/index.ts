@@ -6,6 +6,7 @@ import {queueSittingDelivery} from './_shared/sitting-notice.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
 import {renderableQuestion} from '../_shared/official-paper.ts';
 import { examName as documentExamName } from '../_shared/exam-catalog.ts';
+import qrcode from 'npm:qrcode-generator@1.4.4';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation',
   'junior-reasoning-score', 'junior-cognitive-assessment',
@@ -220,6 +221,27 @@ Deno.serve(async (req) => {
     }
 
     const sb = stagingDb();
+
+    if (action==='completion-badge' && payFirst) {
+      if (!isUuid(b.testId) || (b.publish !== undefined && typeof b.publish !== 'boolean')) {
+        return reply({error:'Invalid badge request.'},400);
+      }
+      const {data,error}=await sb.rpc('mindproof_manage_completion_badge',{
+        p_session:b.testId,p_candidate:candidateId,p_exam:EXAM_TAG,p_publish:b.publish??null,
+        p_title_en:documentExamName(EXAM_TAG,'en'),p_title_ar:documentExamName(EXAM_TAG,'ar'),
+      });
+      if (error) return reply({error:'Could not update the badge.'},503);
+      if (data?.status!=='published') return reply({status:data?.status??'unavailable'},200);
+      const id=String(data.badgeId);
+      if (!isUuid(id)) return reply({error:'Invalid badge record.'},503);
+      const link=new URL('/mindproof/badge.html','https://dev.omsaze.com');
+      link.searchParams.set('id',id);
+      if (b.language==='ar') link.searchParams.set('lang','ar');
+      const qr=qrcode(0,'M');
+      qr.addData(link.href);
+      qr.make();
+      return reply({status:'published',url:link.href,qr:qr.createDataURL(5,20)},200);
+    }
 
     if (action==='register-paid' && payFirst) {
       if (!isUuid(b.testId) || !isUuid(b.operationId)) return reply({error:'Invalid registration reference.'},400);
