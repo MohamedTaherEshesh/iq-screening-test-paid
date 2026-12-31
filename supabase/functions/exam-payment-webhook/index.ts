@@ -66,9 +66,12 @@ Deno.serve(async req=>{
   if(state==='paid') {
    if (Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev') {
     const { data: payment, error: lookupError } = await db.from('exam_payments')
-      .select('id,report_emailed_at').eq('paymob_order_id', event.order).maybeSingle();
+      .select('id,test_id,report_emailed_at').eq('paymob_order_id', event.order).maybeSingle();
     if (lookupError || !payment) return reply({error:'Could not queue paid report'},503);
-    if (!payment.report_emailed_at) await dispatchPaidReport(payment.id);
+    const {data:sitting,error:sittingError}=await db.from('university_challenge_sessions')
+      .select('lifecycle_state').eq('id',payment.test_id).single();
+    if (sittingError) return reply({error:'Could not verify paid sitting'},503);
+    if (!sitting.lifecycle_state && !payment.report_emailed_at) await dispatchPaidReport(payment.id);
    } else {
     await sendReportIfNewlyPaid(db, event.order);
    }
