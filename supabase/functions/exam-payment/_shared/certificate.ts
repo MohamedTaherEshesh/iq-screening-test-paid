@@ -19,15 +19,6 @@ export type CertData = { name: string; candidateNo?: string | null; nameAr?: str
 
 const AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
-// The candidate typed the name in lower case and it printed that way, which reads as a system field
-// leaking onto a certificate. Words the candidate capitalised are left exactly as typed; only an
-// all-lower-case word gets its first letter raised. Arabic names are never touched.
-function displayName(raw: string): string {
-  const s = String(raw ?? '').trim();
-  if (hasArabic(s)) return s;
-  return s.replace(/(^|[\s'\u2019\-])([a-z\u00e0-\u00f6\u00f8-\u00ff])/g, (_m: string, pre: string, ch: string) => pre + ch.toUpperCase());
-}
-
 // Arabic counts one and two differently from three to ten.
 function arabicQuestions(n: number): string {
   if (n === 1) return 'سؤال واحد';
@@ -78,13 +69,16 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   const ar = d.lang === 'ar';
   const arabicName = hasArabic(d.name);
-  const name = arabicName ? d.name.trim() : winAnsiSafe(displayName(d.name));
+  const name = arabicName ? d.name.trim() : winAnsiSafe(d.name.trim());
   // Registration asks for the Arabic name as well, so the Arabic certificate prints it instead of a
   // transliteration. A session with none prints the name exactly as the candidate typed it.
   const nameAr = typeof d.nameAr === 'string' && hasArabic(d.nameAr) ? d.nameAr.trim() : null;
   const shownName = ar ? (nameAr ?? name) : name;
   const C = d.correct, N = d.total;
   const t = (en: string, arText: string) => (ar ? arText : en);
+  const assessmentName = ar
+    ? examName(d.examTag, 'ar').replaceAll('MindProof', 'مايندبروف')
+    : examName(d.examTag, 'en');
 
   const pdf = await PDFDocument.create();
   const seal = await pdf.embedPng(omsazeSealBytes());
@@ -155,14 +149,16 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
       if (qr.isDark(r, c)) rawPage.drawRectangle({ x: qx + (c + 4) * cell, y: qy + qsize - (r + 5) * cell, width: cell + 0.02, height: cell + 0.02, color: OMS.NAVY });
     }
-    const codeW = brand.font.widthOfTextAtSize(d.verifyCode, 6.5);
-    rawPage.drawText(d.verifyCode, { x: qx + (qsize - codeW) / 2, y: qy - 11, size: 6.5, font: brand.font, color: OMS.INK });
+    if (!ar) {
+      const codeW = brand.font.widthOfTextAtSize(d.verifyCode, 6.5);
+      rawPage.drawText(d.verifyCode, { x: qx + (qsize - codeW) / 2, y: qy - 11, size: 6.5, font: brand.font, color: OMS.INK });
+    }
     const label = t('Scan to verify', 'امسح للتحقق');
     const lw = B.font.widthOfTextAtSize(label, 7);
-    page.drawText(label, { x: X(qx + (qsize - lw) / 2, lw), y: qy - 22, size: 7, font: B.font, color: OMS.MUTED });
+    page.drawText(label, { x: X(qx + (qsize - lw) / 2, lw), y: qy - (ar ? 11 : 22), size: 7, font: B.font, color: OMS.MUTED });
   }
 
-  if (d.candidateNo) {
+  if (d.candidateNo && !ar) {
     const width = brand.font.widthOfTextAtSize(d.candidateNo, 7.5);
     rawPage.drawText(d.candidateNo, {
       x: qx + (qsize - width) / 2, y: qy - 34, size: 7.5, font: brand.font, color: OMS.INK,
@@ -171,17 +167,17 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   // Title and the assessment line
   centerText(t('Certificate of Completion', 'شهادة إتمام'), 468, 34, B.displayX, OMS.NAVY);
-  centerText(examName(d.examTag, ar ? 'ar' : 'en'), 440, 12.5, B.font, OMS.MUTED);
+  centerText(assessmentName, 440, 12.5, B.font, OMS.MUTED);
 
   // Company line, name, rule
-  centerText(t('OMSAZE certifies that', 'تشهد OMSAZE للتقنية الرقمية بأن'), 400, 13, B.font, OMS.INK);
+  centerText(t('OMSAZE certifies that', 'تشهد أومسيز للتقنية الرقمية بأن'), 400, 13, B.font, OMS.INK);
   centerText(shownName, 356, 28, nameFont, OMS.NAVY);
   const nameW = nameFont.widthOfTextAtSize(shownName, 28);
   const ruleW = Math.min(nameW + 60, 520);
   page.drawLine({ start: { x: (W2 - ruleW) / 2, y: 344 }, end: { x: (W2 + ruleW) / 2, y: 344 }, thickness: 1, color: OMS.GOLD });
 
   // The three sentence lines, one idea per line as in the owner's design.
-  centerText(t(`has completed ${examName(d.examTag, 'en')}`, `قد أتم تقييم ${examName(d.examTag, 'ar')}`), 306, 13, B.font, OMS.INK);
+  centerText(t(`has completed ${assessmentName}`, `قد أتم ${assessmentName}`), 306, 13, B.font, OMS.INK);
   centerText(t(`on ${date}`, `بتاريخ ${arabicDate(date)}`), 284, 13, B.font, OMS.INK);
   centerText(t(`answering ${C} of ${N} questions correctly`, `بإجابة صحيحة على ${arabicQuestions(C)} من أصل ${arabicQuestions(N)}`), 262, 13, B.font, OMS.INK);
 
@@ -207,7 +203,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
 
   // Footer: a specimen says so; a real record carries the legal line.
   if (d.sample) {
-    if (ar) centerText('نسخة للعرض فقط / SAMPLE', inset + 16, 8, AR ? AR.font : B.font, OMS.MUTED);
+    if (ar) centerText('نسخة للعرض فقط', inset + 16, 8, B.font, OMS.MUTED);
     else {
       // Two draws, so neither script is reversed: the Latin run and the Arabic run are laid out separately.
       const sTxt = 'SAMPLE', aTxt = 'نسخة للعرض فقط', aFont = AR ? AR.font : B.font;
