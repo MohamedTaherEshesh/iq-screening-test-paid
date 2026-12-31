@@ -13,6 +13,7 @@ CREATE TABLE public.university_challenge_sessions (
   remaining_ms bigint, question_index integer NOT NULL DEFAULT 0, answers jsonb NOT NULL,
   item_codes text[] NOT NULL, answer_key integer[] NOT NULL, domains text[] NOT NULL,
   clock_lease uuid, clock_checkpoint_at timestamptz, result jsonb, language text DEFAULT 'en', candidate_no text,
+  candidate_name text, candidate_name_ar text, candidate_birthdate date, candidate_country text, candidate_city text,
   CONSTRAINT mindproof_submitted_requires_answer CHECK
     (NOT submitted OR jsonb_path_exists(answers, '$[*] ? (@.type() == "number")'))
 );
