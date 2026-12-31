@@ -5,6 +5,7 @@ import {verifyChallengeTestToken} from './_shared/university-challenge-test-acce
 import {queueSittingDelivery} from './_shared/sitting-notice.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
 import {renderableQuestion} from '../_shared/official-paper.ts';
+import { examName as documentExamName } from '../_shared/exam-catalog.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation',
   'junior-reasoning-score', 'junior-cognitive-assessment',
@@ -128,6 +129,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     const screen = {REGISTERED:'pay',PAID_READY:'ready',IN_PROGRESS:'resume',SUBMITTING:'processing',COMPLETED:'result'}[state as string];
     return {
       testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no, language, state, screen,
+      ...(state==='COMPLETED' ? {documentTitle:documentExamName(row.exam_tag,language)} : {}),
       paidRegistrationRequired:row.paid_registration_required===true && !row.paid_registration_at,
       policy:{...sessionPolicy(row),durationSeconds:row.lifecycle_duration_seconds},
       questions:[], submitted:state==='COMPLETED', result:state==='COMPLETED'?row.result:null,
