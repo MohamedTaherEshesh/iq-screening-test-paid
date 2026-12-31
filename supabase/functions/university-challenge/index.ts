@@ -131,6 +131,10 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
       questions:[], submitted:state==='COMPLETED', result:state==='COMPLETED'?row.result:null,
     };
   }
+  if (Deno.env.get('OMSAZE_ENVIRONMENT')==='dev' && !row.submitted) {
+    return {testId:row.id,examTag:row.exam_tag,candidate_no:row.candidate_no,language,
+      screen:'abandoned',submitted:false,questions:[]};
+  }
   const isAbandoned = abandoned(row);
   const questions = isAbandoned || row.submitted ? [] : await buildQuestionsFor(db, row, language);
   const paid = row.submitted && !isAbandoned && await isPaid(db,row.id,candidateId);
@@ -507,7 +511,10 @@ Deno.serve(async (req) => {
         if (!['ok','replayed'].includes(data.status)) return reply({error:'The sitting cannot take this action.',code:data.status,state:data.state},409);
         if (data.state==='SUBMITTING' || data.state==='COMPLETED')
           return reply({status:'processing',state:data.state},200);
-        if (action==='open') return reply({...data,questions},200);
+        if (action==='open') {
+          if (data.state!=='IN_PROGRESS') return reply({error:'Open question 1 with a new request key.'},409);
+          return reply({...data,questions},200);
+        }
         return reply(data,200);
       }
       const operation = Promise.resolve(sb.rpc('mindproof_sitting_clock', {
