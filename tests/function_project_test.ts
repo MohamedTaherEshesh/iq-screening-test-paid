@@ -7,8 +7,7 @@ import { resolveFunctionProject } from "../supabase/functions/_shared/function-p
 import { resolveVerificationSecret as assessmentSecret } from "../supabase/functions/university-challenge/_shared/email-verification.ts";
 import { resolveVerificationSecret as paymentSecret } from "../supabase/functions/exam-payment/_shared/email-verification.ts";
 import { resolveVerificationSecret as webhookSecret } from "../supabase/functions/exam-payment-webhook/_shared/email-verification.ts";
-import { createPaymentTestIntention, paymentTestConfig as checkoutConfig } from "../supabase/functions/exam-payment/_shared/payment-test-contract.ts";
-import { createPaymentTestIntention as webhookIntention, paymentTestConfig as webhookConfig } from "../supabase/functions/exam-payment-webhook/_shared/payment-test-contract.ts";
+import { checkoutForConfig, checkoutOrigin, createPaymobIntention, officialLifecycleEnabled, paymobConfig, paymobOutcome } from "../supabase/functions/_shared/paymob.ts";
 
 const existingProject = "cbklbucvidcutshhmwjy";
 const devProject = "rluubfkzsjglbjalogar";
@@ -51,60 +50,89 @@ Deno.test("OTP key derivation preserves existing proofs and isolates DEV", async
   assert.notEqual(salt(existingProject), salt(devProject));
 });
 
-Deno.test("checkout keeps the provider contract and sends the webhook to its own project", async () => {
-  const config = {
-    enabled: true, configured: true, secret: "sk_test_fixture", publicKey: "pk_test_fixture",
-    integration: 123, hmac: "unused-test-value", origin: "https://dev.omsaze.com",
-  };
-  for (const [mode, ref] of [["production", existingProject], ["dev", devProject]]) {
-    Deno.env.set("OMSAZE_ENVIRONMENT", mode);
-    Deno.env.set("SUPABASE_URL", supabaseUrl(ref));
-    Deno.env.set("DENO_DEPLOYMENT_ID", ref + "_fixture_1");
+const configuredFor = (mode: 'test' | 'live') => ({
+  OMSAZE_PAYMENTS_MODE: mode,
+  OMSAZE_PAYMENT_RETURN_ORIGIN: 'https://assessments.example.invalid',
+  PAYMOB_SECRET_KEY: 'sk_' + mode + '_fixture',
+  PAYMOB_PUBLIC_KEY: 'pk_' + mode + '_fixture',
+  PAYMOB_INTEGRATION_ID: '123',
+  PAYMOB_HMAC_SECRET: 'synthetic-hmac-fixture',
+  PAYMOB_BILLING_PHONE: '+201234567890',
+});
 
+Deno.test('test and live checkout use their own integration and the configured callback origin', async () => {
+  Deno.env.set('OMSAZE_ENVIRONMENT', 'dev');
+  Deno.env.set('SUPABASE_URL', supabaseUrl(devProject));
+  Deno.env.set('DENO_DEPLOYMENT_ID', devProject + '_fixture_1');
+  for (const mode of ['test','live'] as const) {
+    const env: Record<string,string> = configuredFor(mode);
+    const config = paymobConfig(key => env[key]);
+    assert.ok(config);
     const fetcher: typeof fetch = async (request, init) => {
-      assert.equal(request, "https://accept.paymob.com/v1/intention/");
+      assert.equal(request, 'https://accept.paymob.com/v1/intention/');
       const checkout = new Request(String(request), init as RequestInit);
-      assert.equal(checkout.headers.get("authorization"), "Token sk_test_fixture");
+      assert.equal(checkout.headers.get('authorization'), 'Token sk_' + mode + '_fixture');
       const body = await checkout.json();
-      assert.equal(body.notification_url, supabaseUrl(ref) + "/functions/v1/exam-payment-webhook");
-      assert.equal(body.redirection_url, config.origin + "/payment-return/");
+      assert.equal(body.notification_url, supabaseUrl(devProject) + '/functions/v1/exam-payment-webhook');
+      assert.equal(body.redirection_url, config.origin + '/payment-return/');
       assert.equal(body.amount, 5000);
-      assert.equal(body.currency, "EGP");
-      return Response.json({
-        intention_order_id: 11, client_secret: "csk_test_fixture",
-        payment_methods: [{ integration_id: 123, live: false }],
-      });
+      assert.equal(body.currency, 'EGP');
+      return Response.json({intention_order_id:11,client_secret:'csk_' + mode + '_fixture',
+        payment_methods:[{integration_id:123,live:mode==='live'}]});
     };
-    for (const create of [createPaymentTestIntention, webhookIntention]) {
-      const result = await create("test-order", "synthetic@example.invalid", config, 5000,
-        fetcher, "exam-payment-webhook", "/payment-return/");
-      assert.equal(result.orderId, 11);
-    }
+    const result = await createPaymobIntention('fixture-order','fixture@example.invalid',config,5000,'/payment-return/',fetcher);
+    assert.equal(result.orderId,11);
+    assert.equal(checkoutForConfig(result.url,config),result.url);
+    assert.equal(checkoutForConfig(result.url.replace('csk_'+mode, 'csk_other'),config),null);
+    await assert.rejects(
+      createPaymobIntention('fixture-order','fixture@example.invalid',config,5000,'//unexpected.example.invalid',fetcher),
+      /Invalid checkout return URL/,
+    );
+    await assert.rejects(
+      createPaymobIntention('fixture-order','fixture@example.invalid',config,5000,'/payment-return/',() =>
+        Promise.resolve(Response.json({intention_order_id:11,client_secret:'csk_'+mode+'_fixture',
+          payment_methods:[{integration_id:123,live:mode!=='live'}]}))),
+      /did not confirm/,
+    );
   }
 });
 
-Deno.test("only isolated DEV enables the exact DEV verification origin for sandbox payments", () => {
-  Deno.env.set("PAYMOB_SANDBOX_SECRET_KEY", "sk_test_fixture");
-  Deno.env.set("PAYMOB_SANDBOX_PUBLIC_KEY", "pk_test_fixture");
-  Deno.env.set("PAYMOB_SANDBOX_INTEGRATION_ID", "123");
-  Deno.env.set("PAYMOB_SANDBOX_HMAC_SECRET", "synthetic-hmac-fixture");
-  Deno.env.set("OMSAZE_PAYMENTS_MODE", "sandbox");
-  Deno.env.set("OMSAZE_PAYMOB_TEST_ENABLED", "true");
-  for (const { mode, ref, origin, expected } of [
-    { mode: "dev", ref: devProject, origin: "https://dev.omsaze.com", expected: true },
-    { mode: "dev", ref: devProject, origin: "https://dev.omsaze.com.example.invalid", expected: false },
-    { mode: "dev", ref: devProject, origin: "https://staging.omsaze.com", expected: false },
-    { mode: "staging", ref: existingProject, origin: "https://staging.omsaze.com", expected: true },
-    { mode: "production", ref: existingProject, origin: "https://staging.omsaze.com", expected: true },
-    { mode: "production", ref: existingProject, origin: "https://dev.omsaze.com", expected: false },
-  ]) {
-    Deno.env.set("OMSAZE_ENVIRONMENT", mode);
-    Deno.env.set("SUPABASE_URL", supabaseUrl(ref));
-    Deno.env.set("DENO_DEPLOYMENT_ID", ref + "_fixture_1");
-    Deno.env.set("OMSAZE_EMAIL_VERIFICATION_ORIGIN", origin);
-    for (const config of [checkoutConfig, webhookConfig]) {
-      assert.equal(config().enabled, true);
-      assert.equal(config().configured, expected, mode + ": " + origin);
-    }
+Deno.test('credentials, origin, and callbacks fail closed across modes', () => {
+  const env: Record<string,string> = configuredFor('live');
+  const get = (key: string) => env[key];
+  const config = paymobConfig(get);
+  assert.ok(config);
+  const transaction = {id:1,order:{id:11},integration_id:123,currency:'EGP',amount_cents:5000,is_live:true,
+    pending:false,success:true,error_occured:false,is_refunded:false,is_voided:false};
+  assert.equal(paymobOutcome(transaction,config).outcome,'paid');
+  for (const change of [{is_live:false},{integration_id:124},{currency:'USD'},{amount_cents:0},{order:{id:0}}]) {
+    assert.throws(()=>paymobOutcome({...transaction,...change},config),/Wrong payment data/);
   }
+  env.PAYMOB_PUBLIC_KEY='pk_test_fixture';
+  assert.equal(paymobConfig(get),null);
+  env.PAYMOB_PUBLIC_KEY='pk_live_fixture';
+  for (const origin of ['http://assessments.example.invalid','https://assessments.example.invalid/path',
+    'https://assessments.example.invalid?next=https://elsewhere.example.invalid','https://user@assessments.example.invalid']) {
+    env.OMSAZE_PAYMENT_RETURN_ORIGIN=origin;
+    assert.equal(checkoutOrigin(get),null);
+  }
+  delete env.OMSAZE_OFFICIAL_ASSESSMENT_ENABLED;
+  assert.equal(officialLifecycleEnabled(get), false);
+  env.OMSAZE_OFFICIAL_ASSESSMENT_ENABLED='true';
+  assert.equal(officialLifecycleEnabled(get), true);
+});
+
+Deno.test('existing test credentials remain usable without the retired test-enabled gate', () => {
+  const env: Record<string,string> = {
+    OMSAZE_PAYMENTS_MODE:'sandbox',OMSAZE_EMAIL_VERIFICATION_ORIGIN:'https://dev.omsaze.com',
+    PAYMOB_SANDBOX_SECRET_KEY:'sk_test_fixture',PAYMOB_SANDBOX_PUBLIC_KEY:'pk_test_fixture',
+    PAYMOB_SANDBOX_INTEGRATION_ID:'123',PAYMOB_SANDBOX_HMAC_SECRET:'synthetic-hmac-fixture',
+  };
+  const get = (key: string) => env[key];
+  assert.equal(paymobConfig(get)?.mode,'test');
+  env.PAYMOB_SECRET_KEY='sk_test_partial_config';
+  assert.equal(paymobConfig(get),null);
+  delete env.PAYMOB_SECRET_KEY;
+  env.OMSAZE_PAYMENTS_MODE='live';
+  assert.equal(paymobConfig(get),null);
 });

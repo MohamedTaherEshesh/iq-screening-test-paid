@@ -1,7 +1,6 @@
 import {requireVerifiedEmailStart, requireVerifiedSession, EmailVerificationRequired} from './_shared/verified-email-gate.ts';
 import {requireStaging, stagingDb, timingSafeEqual} from './_shared/staging-db.ts';
 import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
-import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {queueSittingDelivery} from './_shared/sitting-notice.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
 import {renderableQuestion} from '../_shared/official-paper.ts';
@@ -171,7 +170,7 @@ Deno.serve(async (req) => {
   const cors: Record<string,string> = originAllowed ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'content-type,authorization,apikey,x-omsaze-email-proof,x-omsaze-challenge-test-token',
+    'access-control-allow-headers': 'content-type,authorization,apikey,x-omsaze-email-proof',
   } : {};
   const reply = (body: unknown, status: number) => json(body, status, cors);
   if (req.method === 'OPTIONS') return new Response(null, {status: originAllowed?204:403, headers:{'cache-control':'no-store','vary':'origin',...cors}});
@@ -198,28 +197,9 @@ Deno.serve(async (req) => {
     if (recoveryAction && !recoveryOrigin) return reply({error:'Sitting recovery is unavailable on this site.'},403);
     const EXAM_TAG = resolveExamTag(b.examTag);
 
-    let candidateId: string; let emailVerificationId: string | null = null;
-    let email: string | null = null;
-    const testToken = req.headers.get('x-omsaze-challenge-test-token');
-    const configuredTestToken = Deno.env.get('OMSAZE_UNIVERSITY_CHALLENGE_TEST_TOKEN');
-    const testOk = !!(testToken && configuredTestToken && verifyChallengeTestToken(testToken, configuredTestToken));
-    try {
-      if (action === 'start') {
-        const verified = await requireVerifiedEmailStart(req);
-        email = verified.email; candidateId = verified.candidateId; emailVerificationId = verified.verificationId;
-      } else {
-        const verified = await requireVerifiedSession(req);
-        email = verified.email; candidateId = verified.candidateId;
-      }
-    } catch (gateErr) {
-      if (testOk && !b.recovery && !b.lease && action !== 'resume') {
-        candidateId = '00000000-0000-4000-8000-000000000001';
-      } else if (gateErr instanceof EmailVerificationRequired) {
-        return reply({error: gateErr.message}, 403);
-      } else {
-        throw gateErr;
-      }
-    }
+    const startedBy=action==='start'?await requireVerifiedEmailStart(req):null;
+    const {candidateId,email}=startedBy??await requireVerifiedSession(req);
+    const emailVerificationId=startedBy?.verificationId??null;
 
     const sb = stagingDb();
 

@@ -11,8 +11,8 @@ function signedText(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (value === true) return "true";
   if (value === false) return "false";
-  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid sandbox HMAC field");
-  if (typeof value === "number" && !Number.isFinite(value)) throw new Error("Invalid sandbox HMAC number");
+  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid Paymob HMAC field");
+  if (typeof value === "number" && !Number.isFinite(value)) throw new Error("Invalid Paymob HMAC number");
   return String(value);
 }
 export function paymobSignedMessage(body: Record<string, unknown>): string {
@@ -25,7 +25,7 @@ function fixedTimeHexMatch(actual: string, expected: string): boolean {
   for (let i=0; i<actual.length; i++) difference |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
   return difference === 0;
 }
-export async function verifyPaymobSandboxHmac(body: Record<string, unknown>, hmacHex: unknown, secret: unknown): Promise<boolean> {
+export async function verifyPaymobHmac(body: Record<string, unknown>, hmacHex: unknown, secret: unknown): Promise<boolean> {
   if (typeof hmacHex !== "string" || !/^[0-9a-fA-F]{128}$/.test(hmacHex) || typeof secret !== "string" || secret.length < 16) return false;
   const message = paymobSignedMessage(body);
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-512"}, false, ["sign"]);
