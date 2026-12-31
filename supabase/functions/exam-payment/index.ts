@@ -14,12 +14,13 @@ import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/r
 import {domainStatsFromOfficialResult,reportEvidence} from './_shared/report-evidence.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
+import {checkOfficialPaper} from '../_shared/official-paper.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const SITTING_FIELDS = 'candidate_no,submitted,answers,remaining_ms,expires_at,clock_checkpoint_at';
 const REPORT_FIELDS = 'candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no';
 type SittingStatus = {candidate_no:string;submitted:boolean;answers:unknown;remaining_ms:number|null;
-  expires_at:string;clock_checkpoint_at:string|null;lifecycle_state?:string;exam_tag?:string;language?:string};
+  expires_at:string;clock_checkpoint_at:string|null;lifecycle_state?:string;exam_tag?:string;language?:string;item_codes?:string[]};
 type ReportSitting = {candidate_name:string;result:Record<string,unknown>;submitted:boolean;answers:(number|null)[];
   domains:string[];answer_key:number[];submitted_at:string;started_at:string;language:string;exam_tag:string;
   settings_version:number;candidate_name_ar:string|null;candidate_no:string;lifecycle_state?:string};
@@ -81,11 +82,22 @@ Deno.serve(async (req) => {
         checkoutUrl:['ready','pending'].includes(row.state) ? row.checkout_url ?? null : null, mode:'sandbox'},200);
 
     const readSitting = (testId: string) => db.from('university_challenge_sessions')
-      .select(SITTING_FIELDS+(payFirst?',lifecycle_state,exam_tag,language':''))
+      .select(SITTING_FIELDS+(payFirst?',lifecycle_state,exam_tag,language,item_codes':''))
       .eq('id',testId).eq('candidate_id',candidateId).maybeSingle().overrideTypes<SittingStatus|null,{merge:false}>();
     const hasAnswers = (answers: unknown) => Array.isArray(answers) && answers.some(a => Number.isInteger(a));
     const notPayable = () => reply({error:'This sitting cannot accept a payment.'},409);
     const payable = (s: SittingStatus | null) => s?.lifecycle_state ? s.lifecycle_state==='REGISTERED' : s?.submitted && hasAnswers(s.answers);
+    const checkBeforeCheckout = async (s: SittingStatus) => {
+      if(s.lifecycle_state!=='REGISTERED')return null;
+      const paper=await checkOfficialPaper(db,s.item_codes,s.language);
+      if(paper==='ok')return null;
+      const ar=s.language==='ar';
+      if(paper==='unavailable')return reply({error:ar?'تعذّر التحقق من أسئلة الاختبار حاليًا.':'Assessment questions could not be verified right now.'},503);
+      return reply({error:ar
+        ? 'أسئلة هذه الجلسة غير مكتملة. الدفع غير متاح لهذه الجلسة.'
+        : 'This sitting has incomplete assessment questions. Checkout is unavailable for this sitting.',
+        code:'PAPER_INCOMPLETE'},409);
+    };
 
     if (b.action === 'quote') {
       if (b.testId !== undefined) {
@@ -93,6 +105,8 @@ Deno.serve(async (req) => {
         const {data,error} = await readSitting(b.testId);
         if (error) return reply({error:'Could not verify sitting'},503);
         if (!data || (!data.lifecycle_state && !payable(data))) return notPayable();
+        const paperError=await checkBeforeCheckout(data);
+        if(paperError)return paperError;
       }
       try { return reply({price: await currentSignedPrice(db)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
@@ -105,6 +119,8 @@ Deno.serve(async (req) => {
       if (!sitting) return reply({error:'Sitting not found'},404);
       const identity = {candidate_no:sitting.candidate_no, testId:b.testId};
       if (sitting.lifecycle_state) {
+        const paperError=await checkBeforeCheckout(sitting);
+        if(paperError)return paperError;
         const {data,error} = await payableRow(b.testId);
         if (error) return reply({error:'Could not read payment status'},503);
         return reply({...identity,state:sitting.lifecycle_state,payment:data ? {...data,currency:'EGP',
@@ -133,6 +149,8 @@ Deno.serve(async (req) => {
       const {data:sitting,error:sittingError} = await readSitting(b.testId);
       if (sittingError) return reply({error:'Could not verify sitting'},503);
       if (!sitting) return notPayable();
+      const paperError=await checkBeforeCheckout(sitting);
+      if(paperError)return paperError;
       if (recoveryCheckout) {
         const previous = await payableRow(b.testId);
         if (previous.error) return reply({error:'Could not read the existing payment.'},503);
