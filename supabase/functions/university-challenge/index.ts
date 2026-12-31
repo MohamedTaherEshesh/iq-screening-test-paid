@@ -130,6 +130,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     const screen = {REGISTERED:'pay',PAID_READY:'ready',IN_PROGRESS:'resume',SUBMITTING:'processing',COMPLETED:'result'}[state as string];
     return {
       testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no, language, state, screen,
+      startedAt:row.started_at??null,
       ...(state==='COMPLETED' ? {documentTitle:documentExamName(row.exam_tag,language)} : {}),
       paidRegistrationRequired:row.paid_registration_required===true && !row.paid_registration_at,
       policy:{...sessionPolicy(row),durationSeconds:row.lifecycle_duration_seconds},
