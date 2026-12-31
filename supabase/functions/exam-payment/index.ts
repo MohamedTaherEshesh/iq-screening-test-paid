@@ -238,7 +238,6 @@ Deno.serve(async (req) => {
         email, name, runId: String(b.testId), correct, total, attempted, skipped,
         submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
         domainStats, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
-        verifyCode: verification.code, verifyUrl: verification.url,
       };
       if (b.action === 'report') {
         try {
