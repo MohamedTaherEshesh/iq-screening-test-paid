@@ -9,8 +9,9 @@ import { loadBrand, OMS, SIGNER } from './omsaze-pdf-brand.ts';
 import { hasArabic, loadArabicFonts, mirrorPage } from './rtl-pdf.ts';
 import { examName } from './exam-names.ts';
 import qrcode from 'npm:qrcode-generator@1.4.4';
+import {reportEvidence, type DomainStat} from './report-evidence.ts';
 
-export type DomainStat = { domain: string; correct: number; attempted: number; skipped: number; total: number };
+export type {DomainStat};
 
 const DOMAIN_LABEL: Record<string, string> = {
   numerical: 'Numerical', analytical: 'Analytical', visual: 'Visual', spatial: 'Spatial',
@@ -59,21 +60,13 @@ export function computeDomainStats(answers: (number | null | undefined)[], domai
 
 function band(correct: number, attempted: number, total: number, ar = false) {
   const t = (en: string, a: string) => (ar ? a : en);
-  if (attempted === 0) return { label: t('No response evidence', 'لا توجد إجابات مسجلة'), color: rgb(0.8, 0.82, 0.84), text: rgb(0.4, 0.44, 0.48), takeaway: t('No attempts recorded here yet -- reviewed items in this domain would give this report something to read.', 'لم تسجل محاولات في هذا المجال بعد، وحل أسئلة فيه سيعطي التقرير ما يقرؤه.') };
+  if (total<5 || attempted/total<.6) return {label:t('Limited response evidence','أدلة الإجابة محدودة'),
+    color:rgb(.8,.82,.84),text:rgb(.4,.44,.48),
+    takeaway:t('Collect more responses before interpreting this domain.','اجمع إجابات إضافية قبل تفسير هذا المجال.')};
   const pct = total > 0 ? (correct / total) * 100 : 0;
   if (pct >= 75) return { label: t('Higher percentage correct', 'نسبة إجابات صحيحة مرتفعة'), color: rgb(0, 0.651, 0.651), text: rgb(0.055, 0.5, 0.455), takeaway: t('Already a strength in this sample -- occasional review keeps it sharp.', 'نقطة قوة في هذه العينة، والمراجعة من وقت لآخر تحافظ عليها.') };
   if (pct >= 40) return { label: t('Moderate percentage correct', 'نسبة إجابات صحيحة متوسطة'), color: rgb(0.78, 0.54, 0.09), text: rgb(0.706, 0.325, 0.035), takeaway: t('On track -- a few more reviewed items here would sharpen this further.', 'على الطريق الصحيح، وبعض الأسئلة الإضافية هنا ستحسنه أكثر.') };
   return { label: t('Review recommended', 'يوصى بالمراجعة'), color: rgb(0.753, 0.314, 0.302), text: rgb(0.706, 0.137, 0.094), takeaway: t('Priority for focused review -- revisit the method itself, not just more attempts.', 'أولوية للمراجعة المركزة: راجع طريقة الحل نفسها، وليس فقط عدد المحاولات.') };
-}
-
-function priorityDomains(stats: DomainStat[]): DomainStat[] {
-  return [...stats].sort((a, b) => {
-    const ra = a.total ? a.correct / a.total : 0, rb = b.total ? b.correct / b.total : 0;
-    if (ra !== rb) return ra - rb;
-    const sa = a.total ? a.skipped / a.total : 0, sb = b.total ? b.skipped / b.total : 0;
-    if (sa !== sb) return sb - sa;
-    return a.domain.localeCompare(b.domain);
-  }).slice(0, 3);
 }
 
 export type ReportMail = {
@@ -172,22 +165,24 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
   const display = ar && AR ? AR.bold : B.display;
   const nameFont = arabicName && AR ? AR.bold : bold;
 
-  const N = d.total, C = d.correct, A = d.attempted, S = d.skipped, W = Math.max(0, A - C);
   const domains = d.domainStats;
+  const evidenceModel = reportEvidence(domains);
+  const {total:N,correct:C,attempted:A,skipped:S,incorrect:W} = evidenceModel.totals;
   const nD = domains.length;
-  const top3 = priorityDomains(domains);
-  const strongest = domains.length
-    ? [...domains].sort((a, b) => (b.total ? b.correct / b.total : 0) - (a.total ? a.correct / a.total : 0) || a.domain.localeCompare(b.domain))[0]
-    : null;
-  const rates = domains.map(x => (x.total ? x.correct / x.total : 0));
+  const top3 = evidenceModel.gaps;
+  const strongest = evidenceModel.strengths[0] ?? null;
+  const covered = evidenceModel.covered;
+  const coverageLimited = evidenceModel.lowCoverage;
+  const rates = covered.map(x => (x.total ? x.correct / x.total : 0));
   const minRate = rates.length ? Math.min(...rates) : 0, maxRate = rates.length ? Math.max(...rates) : 0;
-  const minDomain = domains.find(x => (x.total ? x.correct / x.total : 0) === minRate);
-  const maxDomain = domains.find(x => (x.total ? x.correct / x.total : 0) === maxRate);
+  const minDomain = covered.find(x => (x.total ? x.correct / x.total : 0) === minRate);
+  const maxDomain = covered.find(x => (x.total ? x.correct / x.total : 0) === maxRate);
   const meanRate = rates.length ? rates.reduce((s, r) => s + r, 0) / rates.length : 0;
   const variance = rates.length ? rates.reduce((s, r) => s + (r - meanRate) ** 2, 0) / rates.length : 0;
   const stdevPct = Math.sqrt(variance) * 100;
-  const consistency = stdevPct < 12 ? t('Even', 'متقارب') : stdevPct < 24 ? t('Moderate spread', 'تفاوت متوسط') : t('Wide spread', 'تفاوت كبير');
-  const consistencyNote = !domains.length
+  const consistency = covered.length<2 ? t('Insufficient evidence','أدلة غير كافية')
+    : stdevPct < 12 ? t('Even', 'متقارب') : stdevPct < 24 ? t('Moderate spread', 'تفاوت متوسط') : t('Wide spread', 'تفاوت كبير');
+  const consistencyNote = covered.length<2
     ? t('No domain data is available to assess consistency in this run.', 'لا توجد بيانات مجالات كافية لتقييم الاتساق في هذه المحاولة.')
     : stdevPct < 12
       ? t('Domain rates stayed close together in this sample -- no domain stood far apart from the rest.', 'بقيت نسب المجالات متقاربة في هذه العينة، ولم يبتعد أي مجال كثيرا عن البقية.')
@@ -282,11 +277,17 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     let insight1: string;
     if (A === 0) {
       insight1 = t('Answered-item performance cannot be described: no saved selections were recorded in this run. Attempting reviewed items across domains would give this report something to describe.', 'لا يمكن وصف الأداء لأنه لم تسجل أي إجابات محفوظة في هذه المحاولة. حل أسئلة في مختلف المجالات سيعطي هذا التقرير ما يصفه.');
+    } else if (coverageLimited) {
+      insight1 = t('Insufficient response evidence. This attempt does not establish skill gaps or strengths.',
+        'أدلة الإجابة غير كافية. لا تثبت هذه المحاولة فجوات أو نقاط قوة في المهارات.');
     } else if (C === N) {
       insight1 = t('You answered every question correctly. Use the practice plan to maintain your skills and apply them to new questions.', 'جميع الإجابات المحفوظة صحيحة في هذه العينة. استخدم خطة التدريب للمحافظة على المستوى، فلم يظهر مجال أضعف في هذه المحاولة.');
-    } else {
+    } else if (top3.length) {
       const first = top3[0];
       insight1 = t(`Start with ${DL[first.domain] ?? first.domain}: ${first.correct}/${first.total} answers were correct. Start your review here based on this attempt.`, `ابدأ بمجال ${DL[first.domain] ?? first.domain}: سجلت فيه ${first.correct} إجابة صحيحة من ${first.total}. هذه أول أولوية للمراجعة حسب قواعد التقرير، وليست تشخيصا ولا نقطة ضعف ثابتة.`);
+    } else {
+      insight1 = t('No development priority meets the evidence rule. Compare your methods on a new set of tasks.',
+        'لا توجد أولوية تطوير تستوفي قاعدة الأدلة. قارن طرق الحل على مجموعة جديدة من المهام.');
     }
     y = drawParagraph(page, insight1, MARGIN, y, PAGE_W - 2 * MARGIN, 10, font, BODY, 13) - 8;
 
@@ -319,7 +320,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     y -= 26;
     y = drawParagraph(page, t('Each spoke represents one skill area. Points farther from the center show a higher percentage of correct answers.', 'كل محور يمثل مجالا واحدا، والمسافة من المركز هي نسبة الإجابات الصحيحة في ذلك المجال. الشكل قراءة بصرية سريعة وليس ملفا مقيسا بدرجات.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 10;
 
-    if (nD >= 3) {
+    if (covered.length >= 3) {
       const cx = PAGE_W / 2, cy = y - 190, maxR = 150;
       [0.25, 0.5, 0.75, 1.0].forEach(frac => {
         page.drawCircle({ x: cx, y: cy, size: maxR * frac, borderColor: GRAY_LINE, borderWidth: 0.7 });
@@ -327,7 +328,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
       const pts = domains.map((dm, i) => ({ ...polar(cx, cy, i * (360 / nD), maxR), angle: i * (360 / nD), dm }));
       pts.forEach(p => {
         page.drawLine({ start: { x: cx, y: cy }, end: { x: p.x, y: p.y }, thickness: 0.7, color: GRAY_LINE });
-        const label = DL[p.dm.domain] ?? p.dm.domain;
+        const label = (DL[p.dm.domain] ?? p.dm.domain)+(covered.includes(p.dm)?'':' *');
         const lp = polar(cx, cy, p.angle, maxR + 18);
         const w = bold.widthOfTextAtSize(label, 8.5);
         let lx = lp.x - w / 2;
@@ -335,12 +336,18 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
         if (p.angle > 250 && p.angle < 290) lx = lp.x - w + 2;
         page.drawText(label, { x: lx, y: lp.y - 3, size: 8.5, font: bold, color: NAVY });
       });
-      const dataPts = domains.map((dm, i) => polar(cx, cy, i * (360 / nD), (dm.total ? dm.correct / dm.total : 0) * maxR));
+      const dataPts = domains.map((dm, i) => covered.includes(dm)
+        ? polar(cx, cy, i * (360 / nD), (dm.correct / dm.total) * maxR) : null);
       for (let i = 0; i < dataPts.length; i++) {
-        page.drawLine({ start: dataPts[i], end: dataPts[(i + 1) % dataPts.length], thickness: 1.8, color: TEAL });
+        const start=dataPts[i],end=dataPts[(i + 1) % dataPts.length];
+        if(start&&end)page.drawLine({start,end,thickness:1.8,color:TEAL});
       }
-      dataPts.forEach(p => page.drawCircle({ x: p.x, y: p.y, size: 3.2, color: TEAL }));
+      dataPts.forEach(p => {if(p)page.drawCircle({ x: p.x, y: p.y, size: 3.2, color: TEAL })});
       y = cy - maxR - 46;
+      if(covered.length!==nD){
+        page.drawText(t('* Insufficient evidence for this domain.','* لا توجد أدلة كافية لهذا المجال.'),{x:MARGIN,y,size:9,font,color:MUTED});
+        y-=19;
+      }
     } else {
       y -= 40;
       page.drawText(t('This attempt covered too few skill areas to draw a performance map.', 'لم تسجل مجالات كافية في هذه المحاولة لرسم خريطة الأداء.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
@@ -363,7 +370,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     y = drawParagraph(page, t('Each bar shows the percentage of all questions you answered correctly in that skill area. The note suggests what to review.', 'يوضح كل شريط نسبة الإجابات الصحيحة من كل أسئلة المجال، مع سطر واحد يشرح ما تعنيه هذه النسبة لذلك المجال.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 14;
 
     domains.forEach((s) => {
-      const b = band(s.correct, s.attempted, s.total, ar);
+      const b = band(s.correct, coverageLimited?0:s.attempted, s.total, ar);
       const p = pct1(s.correct, s.total);
       const label = DL[s.domain] ?? s.domain;
       page.drawText(label, { x: MARGIN, y, size: 10.5, font: bold, color: NAVY });
@@ -394,10 +401,13 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     let y = PAGE_H - 110;
     page.drawText(t('Turn results into practice', 'حول النتائج إلى تدريب'), { x: MARGIN, y, size: 24, font: display, color: NAVY });
     y -= 26;
-    y = drawParagraph(page, t('Start with the skill areas where you answered the fewest questions correctly as a percentage. If two percentages are equal, start with the area where you skipped more questions.', 'رتبت الأولويات من أقل نسبة إجابات صحيحة في المجال، وعند التساوي حسب نسبة الأسئلة المتروكة الأعلى.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 18;
+    y = drawParagraph(page, t('Start with the lowest scores among domains with enough responses to interpret. A skipped question alone gives no evidence of a skill gap.', 'ابدأ بأقل الدرجات في المجالات التي تتوفر فيها إجابات كافية للتفسير. لا يكفي ترك سؤال لإثبات فجوة في المهارة.'), MARGIN, y, PAGE_W - 2 * MARGIN, 9.5, font, rgb(0.278, 0.325, 0.4), 13) - 18;
 
-    if (A === 0 || C === N) {
-      page.drawText(t('No domain-level practice priorities apply to this run -- see the note on the profile page.', 'لا توجد أولويات تدريب على مستوى المجالات لهذه المحاولة، راجع الملاحظة في صفحة الملف التدريبي.'), { x: MARGIN, y, size: 9.5, font, color: MUTED });
+    if (!top3.length) {
+      const guidance=coverageLimited?t('Insufficient response evidence. Build coverage before choosing a learning path.',
+        'أدلة الإجابة غير كافية. زد تغطية الإجابات قبل اختيار مسار تعلم.'):
+        t('No domain-level practice priority meets the evidence rule.','لا توجد أولوية تدريب في المجالات تستوفي قاعدة الأدلة.');
+      page.drawText(guidance, { x: MARGIN, y, size: 9.5, font, color: MUTED });
       y -= 22;
     } else {
       top3.forEach((s, i) => {
@@ -430,12 +440,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
 
 
   // OMS-DEV-063: evidence-based development appendix; no changes to mail transport.
-  const evidence = domains.filter(s => s.total >= 5 && s.attempted / s.total >= 0.6);
-  const rate = (s: DomainStat) => s.correct / s.total;
-  const ranked = [...evidence].sort((a,b) => rate(b)-rate(a) || a.domain.localeCompare(b.domain));
-  const strengths = ranked.filter(s => rate(s) >= .75).slice(0,3);
-  const gaps = [...ranked].reverse().filter(s => rate(s) < .75).slice(0,3);
-  const limited = domains.filter(s => !evidence.includes(s));
+  const {strengths,gaps,limited,lowCoverage} = evidenceModel;
   const label = (s: DomainStat) => (DL[s.domain] ?? t('Other assessed domain','مجال آخر مقاس')) + ': ' + s.correct + '/' + s.total;
   const names = (ss: DomainStat[]) => ss.map(label).join(' | ');
   const exposure: Record<string,[string,string]> = {
@@ -449,6 +454,20 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     critical: ['Compare sources and challenge assumptions in a short case.','قارن المصادر واختبر الافتراضات في حالة قصيرة.']
   };
   const practice = (s: DomainStat) => {const v = exposure[s.domain]; return v ? t(v[0],v[1]) : t('Review new items in this domain with a qualified reviewer.','راجع أسئلة جديدة في هذا المجال مع مراجع مؤهل.');};
+  const paths:Record<string,[string,string]>={
+    numerical:['Quantitative Checks','التحقق الكمي'],analytical:['Constraint Mapping','تحديد القيود'],
+    visual:['Pattern Verification','التحقق من الأنماط'],spatial:['Rotation and Layout','الدوران وتخطيط المساحات'],
+    logical:['Decision Trees and Counterexamples','أشجار القرار والأمثلة المضادة'],
+    linguistic:['Claims and Evidence','الادعاءات والأدلة'],creative:['Alternative Solutions','الحلول البديلة'],
+    critical:['Source Evaluation','تقييم المصادر'],
+  };
+  const pathName=(s:DomainStat)=>paths[s.domain]?t(...paths[s.domain]):t('Guided Domain Practice','التدريب الموجّه في المجال');
+  const tierContext=(() => {
+    if(d.examTag?.startsWith('junior-'))return t('Use familiar school tasks and explain one worked example to a mentor.','استخدم مهام مدرسية مألوفة واشرح مثالًا محلولًا لمرشد.');
+    if(d.examTag?.startsWith('university-'))return t('Apply the method to a course assignment and compare two approaches in a study group.','طبّق الطريقة على واجب دراسي وقارن نهجين ضمن مجموعة دراسة.');
+    if(d.examTag?.startsWith('manager-'))return t('Apply the method to a team handover or an operational decision.','طبّق الطريقة على تسليم مهام الفريق أو على قرار تشغيلي.');
+    return t('Apply the method to a cross-team decision with competing constraints and document your assumptions.','طبّق الطريقة على قرار بين الفرق بقيود متنافسة ووثّق افتراضاتك.');
+  })();
   function insightPage(title: string, eyebrow: string, sections: [string,string][], key: string) {
     let page = newPage(key); header(page, eyebrow);
     let y = PAGE_H-110;
@@ -475,10 +494,14 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     [t('Career interpretation','التفسير المهني'),t('Use these examples to explore academic or workplace activities appropriate to your experience. Interests, qualifications, motivation and interpersonal skills need separate evidence. Do not use this report for hiring or exclusion decisions.','استخدم الأمثلة لاستكشاف أنشطة دراسية أو مهنية تناسب خبرتك. تتطلب الميول والمؤهلات والدافعية والمهارات الشخصية أدلة مستقلة. لا يستخدم التقرير لاتخاذ قرارات التوظيف أو الاستبعاد.')]
   ],'career');
   if (section.includes('plan90')) insightPage(t('30-60-90 day action plan','خطة تطوير لمدة 90 يوما'),t('DEVELOPMENT / ACTION','التطوير / العمل'),[
+    [t('Learning paths and transfer','مسارات التعلم ونقل المهارة'),gaps.length
+      ? gaps.slice(0,2).map(s=>pathName(s)+': '+practice(s)).join(' ')+
+        (strengths.length?t(' Transfer a method from ',' انقل طريقة من ')+label(strengths[0])+'. ':' ')+tierContext
+      : t('Evidence Building: gather new responses before assigning skill-specific practice.','بناء الأدلة: اجمع إجابات جديدة قبل تخصيص تدريب لمهارة بعينها.')+' '+tierContext],
     [t('Days 1-30 | Foundation','الأيام 1-30 | الأساس'),t('Establish a baseline using new reviewed tasks. Schedule three short practice sessions weekly. ','حدد خط أساس بمهام جديدة مراجعة وحدد ثلاث جلسات تدريب قصيرة أسبوعيا. ')+(gaps.length?names(gaps.slice(0,2)):t('Explore all measured domains.','استكشف جميع المجالات المقاسة.'))],
     [t('Days 31-60 | Application','الأيام 31-60 | التطبيق'),(gaps.length?gaps.slice(0,2).map(practice).join(' '):t('Complete a practical case and explain the reasoning to a mentor.','أنجز حالة عملية واشرح التفكير لمرشد.'))],
     [t('Days 61-90 | Consolidation','الأيام 61-90 | التثبيت'),t('Complete a new comparable practice assessment. Compare correct, attempted and skipped counts, and document one practical example of progress.','أكمل تقييما تدريبيا جديدا قابلا للمقارنة وقارن عدد الإجابات الصحيحة والمحاولات والأسئلة المتروكة ووثق مثالا عمليا للتقدم.')],
-    [t('Review with a mentor','المراجعة مع مرشد'),t('Review progress every two weeks. Adjust learning goals based on work samples and feedback, not this score alone.','راجع التقدم كل أسبوعين وعدل أهداف التعلم بناء على نماذج العمل والتغذية الراجعة وليس الدرجة وحدها.')]
+    [t('Guide for team leaders','دليل لقادة الفرق'),t('Discuss one strength the candidate can share with peers. Verify any proposed growth area with a work sample. Choose a coached task and review it in two weeks. Treat limited evidence as a prompt to gather observations.','ناقش نقطة قوة يمكن للمتقدم مشاركتها مع زملائه. تحقّق من مجال التطوير المقترح عبر عينة عمل. اختر مهمة بإشراف وراجعها بعد أسبوعين. عند ضعف الأدلة اجمع ملاحظات إضافية.')]
   ],'plan90');
 
   // ======== OMS-DEV-063: full 15-page report (cover, contents, charts, deep dives, risk, schedule, verification) ========
@@ -677,11 +700,19 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     });
     f.done();
   }
-  const byRateDesc = [...domains].sort((a, b) => rateOf(b) - rateOf(a) || a.domain.localeCompare(b.domain));
-  const strengthList = byRateDesc.filter(s => s.attempted > 0 && rateOf(s) >= 0.6).slice(0, 4);
-  const gapList = [...byRateDesc].reverse().filter(s => rateOf(s) < 0.6).slice(0, 4);
-  if (section.includes('strengths')) detailPages('strengths', t('DEVELOPMENT / STRENGTHS', 'التطوير / نقاط القوة'), t('Strengths in detail', 'نقاط القوة بالتفصيل'), t('Domains with 60% or more correct in this attempt, highest first. Ranking is within your own results, not against other people.', 'المجالات التي وصلت إلى 60% أو أكثر صحيحة في هذه المحاولة، من الأعلى. الترتيب داخل نتائجك أنت، وليس مقارنة بغيرك.'), strengthList, t('No domain reached 60% correct in this attempt, so no strength is listed yet.', 'لم يصل أي مجال إلى 60% صحيحة في هذه المحاولة، لذلك لا توجد نقطة قوة مسجلة بعد.'), TEAL, 'strength');
-  if (section.includes('gaps')) detailPages('gaps', t('DEVELOPMENT / GROWTH AREAS', 'التطوير / مجالات التحسين'), t('Development areas in detail', 'مجالات التطوير بالتفصيل'), t('Domains under 60% correct in this attempt, lowest first, each with a method and a practical exercise.', 'المجالات التي أقل من 60% صحيحة في هذه المحاولة، من الأقل، ومع كل منها طريقة وتمرين عملي.'), gapList, t('Every domain reached 60% or more correct. Keep practicing with new items to hold the level.', 'وصلت كل المجالات إلى 60% أو أكثر. واصل التدريب على أسئلة جديدة للحفاظ على المستوى.'), CORAL, 'gap');
+  const strengthList = strengths;
+  const gapList = gaps;
+  const insufficient = t('Insufficient response evidence. Complete more of a comparable assessment before judging skills.',
+    'أدلة الإجابة غير كافية. أجب عن مزيد من الأسئلة في تقييم مماثل قبل الحكم على المهارات.');
+  if (section.includes('strengths')) detailPages('strengths', t('DEVELOPMENT / STRENGTHS', 'التطوير / نقاط القوة'),
+    t('Strengths in detail', 'نقاط القوة بالتفصيل'),
+    t('Domains with sufficient coverage and at least 75% correct in this attempt.', 'المجالات التي تتوفر فيها تغطية كافية وبلغت فيها نسبة الصحيح 75% على الأقل.'),
+    strengthList,lowCoverage?insufficient:t('There is no evidenced strength under the current rule.','لا توجد نقطة قوة مثبتة وفق القاعدة الحالية.'),TEAL,'strength');
+  if (section.includes('gaps')) detailPages('gaps',t('DEVELOPMENT / GROWTH AREAS', 'التطوير / مجالات التحسين'),
+    t('Development areas in detail', 'مجالات التطوير بالتفصيل'),
+    t('Domains with sufficient coverage and less than 75% correct, with a practice task for each.',
+      'المجالات التي تتوفر فيها تغطية كافية وكانت نسبة الصحيح فيها أقل من 75%، مع تمرين لكل مجال.'),
+    gapList,lowCoverage?insufficient:t('There is no evidenced development priority under the current rule.','لا توجد أولوية تطوير مثبتة وفق القاعدة الحالية.'),CORAL,'gap');
 
   // ---------------- Risks and interpretation limits ----------------
   if (section.includes('risk')) {

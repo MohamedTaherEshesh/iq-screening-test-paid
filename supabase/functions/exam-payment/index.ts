@@ -11,10 +11,18 @@ import {isUuid, resolveVerificationSecret} from './_shared/email-verification.ts
 import {certificateVerification} from './_shared/certificate-verify.ts';
 import {certificatePdfBytes} from './_shared/certificate.ts';
 import {deliverReportMail, computeDomainStats, reportPdfBytes} from './_shared/report-mail.ts';
+import {domainStatsFromOfficialResult,reportEvidence} from './_shared/report-evidence.ts';
 import {safeFileName, isoDateUtc} from './_shared/brand.ts';
 import {notifyOwner} from './_shared/owner-notify.ts';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const SITTING_FIELDS = 'candidate_no,submitted,answers,remaining_ms,expires_at,clock_checkpoint_at';
+const REPORT_FIELDS = 'candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no';
+type SittingStatus = {candidate_no:string;submitted:boolean;answers:unknown;remaining_ms:number|null;
+  expires_at:string;clock_checkpoint_at:string|null;lifecycle_state?:string;exam_tag?:string;language?:string};
+type ReportSitting = {candidate_name:string;result:Record<string,unknown>;submitted:boolean;answers:(number|null)[];
+  domains:string[];answer_key:number[];submitted_at:string;started_at:string;language:string;exam_tag:string;
+  settings_version:number;candidate_name_ar:string|null;candidate_no:string;lifecycle_state?:string};
 
 function json(body: unknown, status: number, cors: Record<string,string>) {
   return new Response(JSON.stringify(body), {status, headers:{'content-type':'application/json','cache-control':'no-store','vary':'origin',...cors}});
@@ -41,6 +49,15 @@ Deno.serve(async (req) => {
     try { body = JSON.parse(raw); } catch { return reply({error:'Invalid JSON'}, 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({error:'Invalid request'}, 400);
     const b = body as Record<string, unknown>;
+    const payFirst = Deno.env.get('OMSAZE_ENVIRONMENT') === 'dev';
+    if (payFirst && origin==='https://dev.omsaze.com' && b.action==='disclosure') {
+      try {
+        const disclosure = await currentSignedPrice(stagingDb());
+        return reply({amountCents:disclosure.quote.amountCents,currency:disclosure.quote.currency},200);
+      } catch {
+        return reply({error:'The assessment price is currently unavailable.'},503);
+      }
+    }
 
     let candidateId: string; let email: string;
     try {
@@ -64,17 +81,18 @@ Deno.serve(async (req) => {
         checkoutUrl:['ready','pending'].includes(row.state) ? row.checkout_url ?? null : null, mode:'sandbox'},200);
 
     const readSitting = (testId: string) => db.from('university_challenge_sessions')
-      .select('candidate_no,submitted,answers,remaining_ms,expires_at,clock_checkpoint_at')
-      .eq('id',testId).eq('candidate_id',candidateId).maybeSingle();
+      .select(SITTING_FIELDS+(payFirst?',lifecycle_state,exam_tag,language':''))
+      .eq('id',testId).eq('candidate_id',candidateId).maybeSingle().overrideTypes<SittingStatus|null,{merge:false}>();
     const hasAnswers = (answers: unknown) => Array.isArray(answers) && answers.some(a => Number.isInteger(a));
-    const notPayable = () => reply({error:'This sitting has no submitted answers to pay for.'},409);
+    const notPayable = () => reply({error:'This sitting cannot accept a payment.'},409);
+    const payable = (s: SittingStatus | null) => s?.lifecycle_state ? s.lifecycle_state==='REGISTERED' : s?.submitted && hasAnswers(s.answers);
 
     if (b.action === 'quote') {
       if (b.testId !== undefined) {
         if (!isUuid(b.testId)) return reply({error:'Invalid test reference'},400);
         const {data,error} = await readSitting(b.testId);
         if (error) return reply({error:'Could not verify sitting'},503);
-        if (!data?.submitted || !hasAnswers(data.answers)) return notPayable();
+        if (!data || (!data.lifecycle_state && !payable(data))) return notPayable();
       }
       try { return reply({price: await currentSignedPrice(db)}, 200); }
       catch { return reply({error:'The live USD→EGP conversion quote is unavailable right now.'}, 503); }
@@ -86,6 +104,12 @@ Deno.serve(async (req) => {
       if (sittingError) return reply({error:'Could not verify sitting'},503);
       if (!sitting) return reply({error:'Sitting not found'},404);
       const identity = {candidate_no:sitting.candidate_no, testId:b.testId};
+      if (sitting.lifecycle_state) {
+        const {data,error} = await payableRow(b.testId);
+        if (error) return reply({error:'Could not read payment status'},503);
+        return reply({...identity,state:sitting.lifecycle_state,payment:data ? {...data,currency:'EGP',
+          checkout_url:sitting.lifecycle_state==='REGISTERED' && ['ready','pending'].includes(data.state) ? data.checkout_url : null} : null},200);
+      }
       if (!hasAnswers(sitting.answers)) {
         const remaining = sitting.remaining_ms ?? Date.parse(sitting.expires_at) - Date.now();
         const running = sitting.clock_checkpoint_at ? Math.max(0, Date.now() - Date.parse(sitting.clock_checkpoint_at)) : 0;
@@ -108,19 +132,20 @@ Deno.serve(async (req) => {
       if (!isUuid(b.testId)) return reply({error:'Invalid test reference'}, 400);
       const {data:sitting,error:sittingError} = await readSitting(b.testId);
       if (sittingError) return reply({error:'Could not verify sitting'},503);
-      if (!sitting?.submitted || !hasAnswers(sitting.answers)) return notPayable();
+      if (!sitting) return notPayable();
       if (recoveryCheckout) {
         const previous = await payableRow(b.testId);
         if (previous.error) return reply({error:'Could not read the existing payment.'},503);
         if (previous.data) return existingCheckout(previous.data);
       }
+      if (!payable(sitting)) return notPayable();
       const config = paymentTestConfig();
       if (!config.enabled || !config.configured) return reply({error:'Payment is not configured. No checkout was created.', code:'SANDBOX_NOT_CONFIGURED'}, 503);
       let quote; try { quote = await verifyPriceQuote(b.price, await resolveVerificationSecret()); }
       catch { return reply({error:'Refresh the conversion quote and try again.', code:'QUOTE_REFRESH_REQUIRED'}, 409); }
 
       const { data: reserved, error: reserveError } = await db.rpc('reserve_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_quote: quote});
-      if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment (not found, not yours, or not finished yet).'}, 409);
+      if (reserveError || !reserved) return reply({error:'This exam session is not eligible for payment.'}, 409);
       if (reserved.existing) {
         if (recoveryCheckout) return existingCheckout(reserved);
         if (reserved.amount_cents !== quote.amountCents) {
@@ -131,7 +156,10 @@ Deno.serve(async (req) => {
         return reply({id:reserved.id,state:reserved.state,error:'This payment attempt already exists. Check its status.'},409);
       }
       try {
-        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', '/exam-payment/');
+        const returnPath = sitting.lifecycle_state
+          ? '/mindproof/?' + new URLSearchParams({sitting:b.testId,exam:sitting.exam_tag??'',lang:sitting.language??'en',pay:'1'})
+          : '/exam-payment/';
+        const intention = await createPaymentTestIntention(reserved.id, email, paymentReturnConfig(config, origin), reserved.amount_cents, fetch, 'exam-payment-webhook', returnPath);
         const { data: attached, error } = await db.rpc('attach_exam_payment', {p_test_id: b.testId, p_candidate: candidateId, p_order: intention.orderId, p_integration: config.integration, p_checkout: intention.url});
         if (error || ['conflict','invalid'].includes(attached)) throw Error('Unable to attach payment order');
         const checkout = {id:reserved.id,checkoutUrl:intention.url,mode:'sandbox',amountCents:reserved.amount_cents};
@@ -173,19 +201,16 @@ Deno.serve(async (req) => {
       const { data: payment } = await db.from('exam_payments').select('id,state').eq('test_id', b.testId).eq('candidate_id', candidateId).maybeSingle();
       if (!payment || payment.state !== 'paid') return reply({error:'Payment has not been confirmed yet. The report cannot be emailed.'}, 403);
       const { data: session } = await db.from('university_challenge_sessions')
-        .select('candidate_name,result,submitted,answers,domains,answer_key,submitted_at,started_at,language,exam_tag,settings_version,candidate_name_ar,candidate_no')
-        .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle();
+        .select(REPORT_FIELDS+(dev?',lifecycle_state':''))
+        .eq('id', b.testId).eq('candidate_id', candidateId).maybeSingle().overrideTypes<ReportSitting|null,{merge:false}>();
       if (!session || !session.submitted || !session.result) return reply({error:'Exam result not found.'}, 404);
       const r = session.result as Record<string, unknown>;
-      const correct = Number(r.correct);
       const answerKey = (session.answer_key ?? []) as number[];
-      const total = answerKey.length;
-      if (!Number.isInteger(correct) || correct < 0 || correct > total || total < 1) return reply({error:'Score unavailable.'}, 500);
       const answersArr = (session.answers ?? []) as (number|null)[];
       const domainsArr = (session.domains ?? []) as string[];
-      const domainStats = computeDomainStats(answersArr, domainsArr, answerKey);
-      const attempted = domainStats.reduce((s, x) => s + x.attempted, 0);
-      const skipped = total - attempted;
+      const domainStats = session.lifecycle_state ? domainStatsFromOfficialResult(r) : computeDomainStats(answersArr,domainsArr,answerKey);
+      const {correct,total,attempted,skipped} = reportEvidence(domainStats).totals;
+      if (total<1) return reply({error:'Score unavailable.'},500);
       const name = (session.candidate_name as string) || email;
       const lang = session.language === 'ar' ? 'ar' as const : 'en' as const;
       const verification = await certificateVerification(db, String(b.testId), session);
