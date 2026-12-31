@@ -132,7 +132,8 @@ Deno.test('existing test credentials remain usable without the retired test-enab
   assert.equal(paymobConfig(get)?.mode,'test');
   env.PAYMOB_SECRET_KEY='sk_test_partial_config';
   assert.equal(paymobConfig(get),null);
-  delete env.PAYMOB_SECRET_KEY;
+  env.OMSAZE_PAYMOB_CREDENTIAL_PROFILE='legacy-test';
+  assert.equal(paymobConfig(get)?.secret,'sk_test_fixture');
   env.OMSAZE_PAYMENTS_MODE='live';
   assert.equal(paymobConfig(get),null);
 });

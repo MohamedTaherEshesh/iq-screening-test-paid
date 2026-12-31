@@ -28,7 +28,9 @@ export function paymobConfig(env: ReadEnv = runtimeEnv) {
   const mode: 'live' | 'test' = requested === 'live' ? 'live' : 'test';
   const names = ['SECRET_KEY', 'PUBLIC_KEY', 'INTEGRATION_ID', 'HMAC_SECRET'] as const;
   const current = names.map(name => env('PAYMOB_' + name));
-  const legacy = mode === 'test' && current.every(value => value === undefined);
+  const profile = env('OMSAZE_PAYMOB_CREDENTIAL_PROFILE');
+  if (profile !== undefined && (profile !== 'legacy-test' || mode !== 'test')) return null;
+  const legacy = mode === 'test' && (profile === 'legacy-test' || current.every(value => value === undefined));
   const [secret = '', publicKey = '', integrationId = '', hmac = ''] =
     legacy ? names.map(name => env('PAYMOB_SANDBOX_' + name)) : current;
   const integration = Number(integrationId);
