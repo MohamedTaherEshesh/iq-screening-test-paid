@@ -128,6 +128,7 @@ async function sittingView(db: ReturnType<typeof stagingDb>, row: Record<string,
     const screen = {REGISTERED:'pay',PAID_READY:'ready',IN_PROGRESS:'resume',SUBMITTING:'processing',COMPLETED:'result'}[state as string];
     return {
       testId:row.id, examTag:row.exam_tag, candidate_no:row.candidate_no, language, state, screen,
+      paidRegistrationRequired:row.paid_registration_required===true && !row.paid_registration_at,
       policy:{...sessionPolicy(row),durationSeconds:row.lifecycle_duration_seconds},
       questions:[], submitted:state==='COMPLETED', result:state==='COMPLETED'?row.result:null,
     };
@@ -218,6 +219,36 @@ Deno.serve(async (req) => {
 
     const sb = stagingDb();
 
+    if (action==='register-paid' && payFirst) {
+      if (!isUuid(b.testId) || !isUuid(b.operationId)) return reply({error:'Invalid registration reference.'},400);
+      const {data:row,error:lookupError}=await sb.from('university_challenge_sessions').select('*')
+        .eq('id',b.testId).eq('candidate_id',candidateId).eq('exam_tag',EXAM_TAG).maybeSingle();
+      if (lookupError) return reply({error:'Unable to read registration.'},503);
+      if (!row || !row.paid_registration_required) return reply({error:'Registration unavailable.'},404);
+      const ar=row.language==='ar';
+      const badDetails=()=>reply({error:ar?'راجع بيانات التسجيل وحاول مجددًا.':'Review your registration details and try again.'},400);
+      const profile={
+        name:cleanOptionalText(b.candidateName,120),nameAr:cleanOptionalText(b.candidateNameAr,120),
+        date:typeof b.candidateBirthdate==='string'?b.candidateBirthdate:'',
+        country:cleanOptionalText(b.candidateCountry,64),city:cleanOptionalText(b.candidateCity,80),
+      };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(profile.date))return badDetails();
+      const date=new Date(profile.date+'T00:00:00Z');
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==profile.date)return badDetails();
+      const {data:status,error}=await sb.rpc('mindproof_complete_paid_registration',{
+        p_id:row.id,p_candidate:candidateId,p_key:b.operationId,p_name:profile.name,p_name_ar:profile.nameAr,
+        p_birthdate:profile.date,p_country:profile.country,p_city:profile.city,
+      });
+      if (error)return reply({error:ar?'تعذّر حفظ التسجيل.':'Registration could not be saved.'},503);
+      if (status==='invalid')return badDetails();
+      if (status==='payment_required')return reply({error:ar?'يلزم تأكيد الدفع قبل تسجيل البيانات.':'Payment must be verified before completing registration.'},409);
+      if (!['ok','replayed','already_registered'].includes(status))return reply({error:'Registration unavailable.'},404);
+      const {data:updated,error:reloadError}=await sb.from('university_challenge_sessions').select('*')
+        .eq('id',row.id).eq('candidate_id',candidateId).eq('exam_tag',EXAM_TAG).maybeSingle();
+      if (reloadError || !updated) return reply({error:'Unable to read registration.'},503);
+      return reply(await sittingView(sb,updated,candidateId),200);
+    }
+
     if (action === 'candidate') {
       const { data, error } = await sb.from('university_challenge_sessions').select('candidate_no')
         .eq('candidate_id', candidateId).order('started_at', {ascending: false}).limit(1).maybeSingle();
@@ -260,16 +291,16 @@ Deno.serve(async (req) => {
       }
 
       const candidateName = typeof b.candidateName === 'string' ? b.candidateName.trim() : '';
-      if (candidateName.length < 2 || candidateName.length > 120) return reply({error:'Enter your full name.'}, 400);
+      if (!payFirst && (candidateName.length < 2 || candidateName.length > 120)) return reply({error:'Enter your full name.'}, 400);
       const candidateNameAr = typeof b.candidateNameAr === 'string' ? b.candidateNameAr.trim() : '';
-      if (candidateNameAr && (candidateNameAr.length < 2 || candidateNameAr.length > 120 || !/[\u0600-\u06FF]/.test(candidateNameAr))) {
+      if (!payFirst && candidateNameAr && (candidateNameAr.length < 2 || candidateNameAr.length > 120 || !/[\u0600-\u06FF]/.test(candidateNameAr))) {
         return reply({error: language === 'ar' ? 'أدخل اسمك بالعربية كما يظهر في هويتك.' : 'Enter the Arabic name as it appears on your ID.'}, 400);
       }
       const candidateBirthdate = typeof b.candidateBirthdate === 'string' ? b.candidateBirthdate : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(candidateBirthdate)) return reply({error:'Enter a valid date of birth.'}, 400);
+      if (!payFirst && !/^\d{4}-\d{2}-\d{2}$/.test(candidateBirthdate)) return reply({error:'Enter a valid date of birth.'}, 400);
       const nowMs = Date.now();
       const age = ageYearsOf(candidateBirthdate, nowMs);
-      if (!Number.isFinite(age) || age < 5 || age > 100) return reply({error:'Age must be between 5 and 100 years.'}, 400);
+      if (!payFirst && (!Number.isFinite(age) || age < 5 || age > 100)) return reply({error:'Age must be between 5 and 100 years.'}, 400);
       // Optional pilot demographics only - never used for scoring, access control, or question selection.
       const candidateCountry = cleanOptionalText(b.candidateCountry, 64);
       const candidateCity = cleanOptionalText(b.candidateCity, 80);
@@ -373,7 +404,7 @@ Deno.serve(async (req) => {
       const { data: inserted, error: insertErr } = await sb.from('university_challenge_sessions')
         .insert({
           id: sessionId,
-          ...(payFirst ? {lifecycle_duration_seconds:policy.durationSeconds} : {}),
+          ...(payFirst ? {lifecycle_duration_seconds:policy.durationSeconds,paid_registration_required:true} : {}),
           started_at: new Date(nowMs).toISOString(),
           candidate_id: candidateId,
           email_verification_id: emailVerificationId,
@@ -381,12 +412,12 @@ Deno.serve(async (req) => {
           remaining_ms: requestId ? policy.durationSeconds * 1000 : null,
           exam_tag: EXAM_TAG,
           language,
-          candidate_name: candidateName,
-          candidate_name_ar: candidateNameAr || null,
+          candidate_name: payFirst ? null : candidateName,
+          candidate_name_ar: payFirst ? null : candidateNameAr || null,
           ...(policy.settingsVersion ? { settings_version: policy.settingsVersion } : {}),
-          candidate_birthdate: candidateBirthdate,
-          candidate_country: candidateCountry,
-          candidate_city: candidateCity,
+          candidate_birthdate: payFirst ? null : candidateBirthdate,
+          candidate_country: payFirst ? null : candidateCountry,
+          candidate_city: payFirst ? null : candidateCity,
           item_codes: itemCodes,
           domains: domainsArr,
           answer_key: answerKey,
@@ -510,6 +541,8 @@ Deno.serve(async (req) => {
         let questions: Awaited<ReturnType<typeof buildQuestionsFor>> = [];
         if (action==='open') {
           if (row.lifecycle_state==='REGISTERED') return reply({error:'Verify payment before opening the assessment.'},409);
+          if (row.paid_registration_required && !row.paid_registration_at)
+            return reply({error:row.language==='ar'?'أكمل بيانات التسجيل قبل فتح السؤال الأول.':'Complete registration before opening question 1.',code:'REGISTRATION_REQUIRED'},409);
           if (['SUBMITTING','COMPLETED'].includes(row.lifecycle_state))
             return reply({status:'processing',state:row.lifecycle_state},200);
           questions=await buildQuestionsFor(sb,row,row.language);
