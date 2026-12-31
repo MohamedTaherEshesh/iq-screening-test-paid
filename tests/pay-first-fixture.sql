@@ -24,6 +24,11 @@ CREATE TABLE public.exam_payments (
   paymob_order_id bigint UNIQUE, integration_id bigint, transaction_id bigint, updated_at timestamptz,
   usd_cents integer, fx_rate numeric, fx_as_of timestamptz, fx_source text, price_id bigint
 );
+CREATE TABLE public.exam_results (
+  session_id uuid PRIMARY KEY REFERENCES public.university_challenge_sessions(id),
+  candidate_name text NOT NULL, submitted_at timestamptz NOT NULL,
+  certificate_status text NOT NULL, certificate_valid_until timestamptz NOT NULL
+);
 CREATE FUNCTION public.mindproof_supersede_open_attempt() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;
 CREATE FUNCTION public.queue_mindproof_sitting_notice() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;
 CREATE TRIGGER mindproof_supersede_open_attempt AFTER INSERT ON public.university_challenge_sessions
