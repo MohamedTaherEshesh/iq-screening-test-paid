@@ -185,6 +185,7 @@ export async function certificatePdfBytes(d: CertData): Promise<Uint8Array> {
   const boxW = 230, boxH = 46, boxY = 192;
   page.drawRectangle({ x: X((W2 - boxW) / 2, boxW), y: boxY, width: boxW, height: boxH, color: CREAM, borderColor: OMS.GOLD, borderWidth: 0.8 });
   centerText(t(`Score: ${C} of ${N}`, `الدرجة: ${C} من ${N}`), boxY + 16, 15, B.bold, OMS.NAVY);
+  centerText(t('Percentile band: not yet normed','النطاق المئيني: لم تُحدّد له معايير مرجعية بعد'), 175, 9, B.font, OMS.MUTED);
 
   // Signature: the name only. The owner ruled out any position title (2026-12-04), and the title the
   // engine used to print (Founder & CEO) contradicted the site (Founder and Managing Director).

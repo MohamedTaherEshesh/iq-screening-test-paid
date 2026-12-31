@@ -38,7 +38,6 @@ export async function deliverPaidReport(db: ReturnType<typeof stagingDb>, paymen
     email, name, runId: String(payment.test_id), correct, total, attempted, skipped,
     submittedAt: (session.submitted_at as string) || (session.started_at as string) || new Date().toISOString(),
     domainStats, certificateBytes: certBytes, lang, candidateNo: session.candidate_no, examTag: session.exam_tag as string,
-    verifyCode: verification.code, verifyUrl: verification.url,
   }, renderPaidReport, payment.id);
   const { error } = await db.from('exam_payments').update({report_emailed_at: new Date().toISOString()})
     .eq('id', payment.id).is('report_emailed_at', null);

@@ -30,8 +30,7 @@ for (const attempts of [0,1,40]) {
       const bytes=await reportPdfBytes({
         email:'fixture@example.test',name:lang==='ar'?'مريم حسن':'DEV Synthetic Candidate',runId:'fixture',
         ...evidence.totals,submittedAt:'2026-12-31T00:00:00Z',domainStats:domains,lang,
-        candidateNo:'MP-2026-000001',examTag:'junior-cognitive-assessment',verifyCode:'MP-TEST-TEST-TEST',
-        verifyUrl:'https://dev.omsaze.com/mindproof/verify-certificate.html?code=MP-TEST-TEST-TEST',
+        candidateNo:'MP-2026-000001',examTag:'junior-cognitive-assessment',
       });
       check((await PDFDocument.load(bytes)).getPageCount()===15,'Report pagination changed');
     });

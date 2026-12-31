@@ -8,7 +8,6 @@ import { safeFileName, isoDateUtc, winAnsiSafe } from './brand.ts';
 import { loadBrand, OMS, SIGNER } from './omsaze-pdf-brand.ts';
 import { hasArabic, loadArabicFonts, mirrorPage } from './rtl-pdf.ts';
 import { examName } from './exam-names.ts';
-import qrcode from 'npm:qrcode-generator@1.4.4';
 import {reportEvidence, type DomainStat} from './report-evidence.ts';
 
 export type {DomainStat};
@@ -79,8 +78,6 @@ export type ReportMail = {
   lang?: 'en' | 'ar';
   // OMS-MND-261126-08: exam ID, used only to print the exam's display name.
   examTag?: string | null;
-  // OMS-DEV-063: the certificate verification code and URL; the report prints the same ID and QR.
-  verifyCode?: string; verifyUrl?: string;
 };
 
 function fmtDate(iso: string): string {
@@ -190,8 +187,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
         ? t('A handful of domains ran noticeably ahead of the others -- common for an early, unweighted practice run.', 'تقدمت بعض المجالات بشكل واضح على غيرها، وهذا شائع في محاولة تدريب مبكرة غير موزونة.')
         : t('Domain rates varied widely in this run. A spread this size is still within range for a short, unweighted practice sample, but it is worth a second attempt before drawing conclusions about any single domain.', 'تفاوتت نسب المجالات كثيرا في هذه المحاولة. هذا التفاوت ما زال مقبولا في عينة تدريب قصيرة غير موزونة، لكن الأفضل إجراء محاولة ثانية قبل الحكم على أي مجال منفرد.');
 
-  const reportId = d.verifyCode && /^[A-Za-z0-9-]{4,64}$/.test(d.verifyCode) ? d.verifyCode : String(d.runId).slice(0, 36);
-  const verifyUrl = d.verifyUrl && /^https:\/\//.test(d.verifyUrl) ? d.verifyUrl : '';
+  const reportId = String(d.runId).slice(0, 36);
 
   // OMS-DEV-063: pages are registered by key, put in reading order at the end, and numbered then.
   const pageReg: { key: string; raw: any; page: any }[] = [];
@@ -510,17 +506,6 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
   const GREY_SKIP = rgb(0.8, 0.82, 0.84);
   const AMBER = rgb(0.78, 0.54, 0.09);
   const rawOf = (page: any) => pageReg.find(r => r.page === page)!.raw;
-  // QR drawn on the raw page (never mirrored) with a 4-module quiet zone so phone cameras read it.
-  function drawQr(page: any, x: number, y: number, size: number, url: string) {
-    const raw = rawOf(page);
-    const qx = ar ? PAGE_W - x - size : x;
-    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-    const n = qr.getModuleCount(), cell = size / (n + 8);
-    raw.drawRectangle({ x: qx, y, width: size, height: size, color: OMS.WHITE, borderColor: GRAY_LINE, borderWidth: 0.6 });
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      if (qr.isDark(r, c)) raw.drawRectangle({ x: qx + (c + 4) * cell, y: y + size - (r + 5) * cell, width: cell + 0.02, height: cell + 0.02, color: NAVY });
-    }
-  }
   function title(page: any, text: string, y: number, lead?: string): number {
     page.drawText(text, { x: MARGIN, y, size: 24, font: display, color: NAVY });
     y -= 26;
@@ -588,11 +573,8 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
     page.drawText(result, { x: x + 20, y: y + 15, size: 12, font, color: MUTED });
     page.drawText(t(C + ' of ' + N, C + ' من ' + N), { x: x + 72, y: y + 15, size: 13, font: bold, color: NAVY });
 
-    if (verifyUrl) drawQr(page, x + 4, 148, 86, verifyUrl);
-    const verifyX = verifyUrl ? x + 114 : x;
-    page.drawText(t('Verify this report', 'تحقق من هذا التقرير'), { x: verifyX, y: 207, size: 12, font: ar ? bold : coverDisplay, color: NAVY });
-    page.drawText(reportId, { x: verifyX, y: 185, size: 11, font: bold, color: NAVY });
-    if (verifyUrl) drawParagraph(page, winAnsiSafe(verifyUrl.replace(/^https:\/\//, '')), verifyX, 165, width - (verifyX - x), 8.5, font, SUB, 11);
+    page.drawText(t('Report reference', 'مرجع التقرير'), { x, y: 207, size: 12, font: ar ? bold : coverDisplay, color: NAVY });
+    drawParagraph(page, reportId, x, 185, width, 10, B.font, NAVY, 13);
 
     page.drawRectangle({ x, y: 85, width: 1.2, height: 25, color: OMS.GOLD_DARK });
     drawParagraph(page, t('Practice and developmental assessment performance. No validated score, norms or percentiles are given.', 'أداء تدريبي وتطويري في التقييم. لا يتضمن درجة معتمدة أو معايير مرجعية أو رتبا مئوية.'), x + 9, 101, width - 12, 8.5, font, SUB, 11);
@@ -610,7 +592,7 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
       [t('Personal SWOT profile', 'تحليل شخصي للقدرات'), 'swot'], [t('Talent and career exploration', 'استكشاف المواهب والمسار المهني'), 'career'],
       [t('Risks and interpretation limits', 'المخاطر وحدود التفسير'), 'risk'], [t('Turn results into practice', 'حول النتائج إلى تدريب'), 'plan'],
       [t('30-60-90 day action plan', 'خطة تطوير لمدة 90 يوما'), 'plan90'], [t('12-week practice schedule', 'جدول تدريب لمدة 12 أسبوعا'), 'weeks'],
-      [t('Verification and sign-off', 'التحقق والاعتماد'), 'verify'],
+      [t('Report reference and sign-off', 'مرجع التقرير والاعتماد'), 'verify'],
     ];
     for (const [label, key] of toc) {
       contents.push({ y, key });
@@ -780,19 +762,19 @@ export async function renderReportSection(d: ReportMail, section: readonly PageK
   // ---------------- Verification and sign-off ----------------
   if (section.includes('verify')) {
     const page = newPage('verify');
-    header(page, t('VERIFICATION / SIGN-OFF', 'التحقق / الاعتماد'));
-    let y = title(page, t('Verification and sign-off', 'التحقق والاعتماد'), PAGE_H - 110, t('This report and the completion certificate carry the same ID. Anyone you share them with can check the record online.', 'يحمل هذا التقرير وشهادة الإتمام الرقم نفسه. يمكن لأي شخص تشاركهما معه التحقق من السجل على الإنترنت.'));
+    header(page, t('REPORT / SIGN-OFF', 'التقرير / الاعتماد'));
+    let y = title(page, t('Report reference and sign-off', 'مرجع التقرير والاعتماد'), PAGE_H - 110,
+      t('Sign in to your assessment account to open your report.', 'سجّل الدخول إلى حساب التقييم لفتح تقريرك.'));
     const boxH = 150;
     page.drawRectangle({ x: MARGIN, y: y - boxH, width: W_, height: boxH, color: GRAY_BG });
-    if (verifyUrl) drawQr(page, MARGIN + 16, y - boxH + 16, 118, verifyUrl);
-    const tx = MARGIN + (verifyUrl ? 150 : 16);
+    const tx = MARGIN + 16;
     page.drawText(t('REPORT ID', 'رقم التقرير'), { x: tx, y: y - 28, size: 8, font: bold, color: MUTED });
-    page.drawText(reportId, { x: tx, y: y - 48, size: 16, font: bold, color: NAVY });
-    drawParagraph(page, verifyUrl ? t('Scan the code or open the verification page and enter the ID. A valid record shows the name, assessment and date. The ID stays the same if the report is sent again.', 'امسح الرمز أو افتح صفحة التحقق وأدخل الرقم. السجل الصحيح يعرض الاسم والاختبار والتاريخ. يبقى الرقم كما هو إذا أعيد إرسال التقرير.') : t('Verification is not available for this run yet. Keep the run number for any enquiry.', 'التحقق غير متاح لهذه المحاولة بعد. احتفظ برقم المحاولة لأي استفسار.'), tx, y - 70, W_ - (tx - MARGIN) - 16, 9, font, SUB, 12.5);
+    const refBottom=drawParagraph(page, reportId, tx, y - 48, W_ - 32, 12, B.font, NAVY, 15);
+    drawParagraph(page, t('Use this reference if you contact us about the report.', 'استخدم هذا المرجع إذا تواصلت معنا بخصوص التقرير.'), tx, refBottom - 8, W_ - 32, 9, font, SUB, 12.5);
     y -= boxH + 26;
     page.drawText(t('Your data', 'بياناتك'), { x: MARGIN, y, size: 12, font: bold, color: NAVY });
     y -= 18;
-    y = drawParagraph(page, t('The verification page shows only the name, assessment, date and status. Your answers and email address are never shown there. To ask for a copy or a correction, reply to the email that carried this report.', 'تعرض صفحة التحقق الاسم والاختبار والتاريخ والحالة فقط، ولا تعرض إجاباتك ولا بريدك الإلكتروني أبدا. لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.'), MARGIN, y, W_, 10, font, BODY, 13.5);
+    y = drawParagraph(page, t('To ask for a copy or a correction, reply to the email that carried this report.', 'لطلب نسخة أو تصحيح، رد على الرسالة التي وصلك فيها هذا التقرير.'), MARGIN, y, W_, 10, font, BODY, 13.5);
     const sigY = MARGIN + 60;
     const fit = (img: any, maxW: number, maxH: number) => { const k = Math.min(maxW / img.width, maxH / img.height); return { width: img.width * k, height: img.height * k }; };
     const sigBlockW = 210, rightX = PAGE_W - MARGIN - sigBlockW;
@@ -908,7 +890,7 @@ function reportSummaryHtml(d: ReportMail): string {
     return `<div dir="rtl" lang="ar" style="font-family:Tahoma,Arial,sans-serif;color:#1D2939;max-width:560px;text-align:right">
   <p>مرحبا ${esc(d.name)}،</p>
   <p>شكرا لإتمامك اختبار التدريب من OMSAZE: <b>${esc(examName(d.examTag, 'ar'))}</b>. عدد إجاباتك الصحيحة: <b dir="ltr">${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>تجد مرفقا بهذه الرسالة ملفين PDF: تقرير التدريب الكامل في 15 صفحة، ويشمل ملفك والرسوم البيانية للمجالات ونقاط القوة ومجالات التطوير وتحليل القدرات والمسار المهني والمخاطر وخطة 90 يوما وجدول 12 أسبوعا ورمز تحقق، وشهادة الإتمام.</p>
+  <p>مرفق تقرير التدريب من 15 صفحة وشهادة الإتمام بصيغة PDF. يظهر رمز التحقق على الشهادة.</p>
   <p style="color:#667085;font-size:12px">هذه محاولة تدريب تقنية ببنك أسئلة تجريبي. ليست اختبار ذكاء معتمدا ولا ترتيبا مئينيا ولا قرار نجاح أو رسوب ولا شهادة معتمدة.</p>
   <div dir="ltr">${sigs}</div>
   </div>`;
@@ -916,7 +898,7 @@ function reportSummaryHtml(d: ReportMail): string {
   return `<div style="font-family:Arial,sans-serif;color:#1D2939;max-width:560px">
   <p>Hi ${esc(d.name)},</p>
   <p>Thanks for completing the OMSAZE practice test: <b>${esc(examName(d.examTag, 'en'))}</b>. Correct answers: <b>${esc(d.correct)} / ${esc(d.total)}</b>.</p>
-  <p>Your full 15-page practice report (profile, domain charts, strengths and development areas, SWOT, career exploration, risks, a 90-day plan, a 12-week schedule and a verification QR) and your completion certificate are both attached to this email as PDF files.</p>
+  <p>Your 15-page practice report and completion certificate are attached as PDF files. The verification QR appears on the certificate.</p>
   <p style="color:#667085;font-size:12px">These practice results are for learning and do not provide a validated intelligence score, percentile, pass/fail decision or accredited credential.</p>
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:2px solid #D7B56D;padding-top:12px"><tr>
     <td style="padding-right:24px;vertical-align:bottom"><img src="${documentOrigin()}/assets/signature-en.png" alt="Mohamed Taher Eshesh" width="170" style="display:block;max-width:170px;height:auto"><div style="font-size:12px;color:#102D46;font-weight:bold;margin-top:4px">Mohamed Taher Eshesh</div></td>
