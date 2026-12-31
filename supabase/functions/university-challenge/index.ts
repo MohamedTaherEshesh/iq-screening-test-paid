@@ -52,6 +52,11 @@ function cleanOptionalText(raw: unknown, maxLen: number): string | null {
   return trimmed.length ? trimmed : null;
 }
 
+function renderableQuestion(prompt: unknown, options: unknown): boolean {
+  return typeof prompt==='string' && !!prompt.trim() && Array.isArray(options) && options.length===4
+    && options.every(option=>typeof option==='string'&&!!option.trim());
+}
+
 // Pay-to-reveal (owner decision 2026-11-25): the score is never sent to the browser until the
 // exam's payment is confirmed as paid. Before that, only completion facts are returned.
 async function isPaid(sb: ReturnType<typeof stagingDb>, testId: string, candidateId: string): Promise<boolean> {
@@ -327,7 +332,9 @@ Deno.serve(async (req) => {
           .not('legacy_id', 'is', null)
           .not(promptCol, 'is', null);
         if (poolErr) return reply({error:'Question bank unavailable'}, 503);
-        approvedPool[domain] = pool ?? [];
+        approvedPool[domain] = (pool ?? []).filter(q => !payFirst ||
+          (renderableQuestion(q[promptCol],language==='ar'?q.options_ar:q.options_en) &&
+            Number.isInteger(q.correct_index) && q.correct_index>=0 && q.correct_index<=3));
         unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !wasSeen(q)));
       }
       const byCapacity = [...sections].sort((a, b) =>
@@ -500,9 +507,16 @@ Deno.serve(async (req) => {
         if (lookupError) return reply({error:'Unable to read sitting'},503);
         if (!row?.lifecycle_state) return reply({error:'This sitting cannot be opened.'},409);
         // Load the paper before starting the server clock. It is sent only after the atomic payment gate.
-        const questions = action==='open' && ['PAID_READY','IN_PROGRESS'].includes(row.lifecycle_state)
-          ? await buildQuestionsFor(sb,row,row.language) : [];
-        if (!questions) return reply({error:'Unable to load questions'},503);
+        let questions: Awaited<ReturnType<typeof buildQuestionsFor>> = [];
+        if (action==='open') {
+          if (row.lifecycle_state==='REGISTERED') return reply({error:'Verify payment before opening the assessment.'},409);
+          if (['SUBMITTING','COMPLETED'].includes(row.lifecycle_state))
+            return reply({status:'processing',state:row.lifecycle_state},200);
+          questions=await buildQuestionsFor(sb,row,row.language);
+          if (!questions || questions.length!==row.item_codes.length ||
+            questions.some(question=>!renderableQuestion(question.prompt,question.options)))
+            return reply({error:'Unable to load questions'},503);
+        }
         const {data,error}=await sb.rpc('mindproof_official_action',{
           p_id:b.testId,p_candidate:candidateId,p_action:action==='finish'?'submit':action==='checkpoint'?'heartbeat':action,
           p_key:b.operationId,p_lease:b.lease,p_index:b.index ?? null,p_answer:b.answer ?? null,
