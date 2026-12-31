@@ -4,6 +4,7 @@ import {isKnownStagingOrigin} from './_shared/staging-origins.ts';
 import {verifyChallengeTestToken} from './_shared/university-challenge-test-access.ts';
 import {queueSittingDelivery} from './_shared/sitting-notice.ts';
 import {optionOrder, shuffledOptions, shownCorrectIndex} from './_shared/option-order.ts';
+import {renderableQuestion} from '../_shared/official-paper.ts';
 
 const KNOWN_EXAM_TAGS = ['university-cognitive-skills', 'university-iq-preparation',
   'junior-reasoning-score', 'junior-cognitive-assessment',
@@ -50,11 +51,6 @@ function cleanOptionalText(raw: unknown, maxLen: number): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().slice(0, maxLen);
   return trimmed.length ? trimmed : null;
-}
-
-function renderableQuestion(prompt: unknown, options: unknown): boolean {
-  return typeof prompt==='string' && !!prompt.trim() && Array.isArray(options) && options.length===4
-    && options.every(option=>typeof option==='string'&&!!option.trim());
 }
 
 // Pay-to-reveal (owner decision 2026-11-25): the score is never sent to the browser until the
@@ -333,7 +329,7 @@ Deno.serve(async (req) => {
           .not(promptCol, 'is', null);
         if (poolErr) return reply({error:'Question bank unavailable'}, 503);
         approvedPool[domain] = (pool ?? []).filter(q => !payFirst ||
-          (renderableQuestion(q[promptCol],language==='ar'?q.options_ar:q.options_en) &&
+          (renderableQuestion(q[promptCol],language==='ar'?q.options_ar:q.options_en,q.visual_grid) &&
             Number.isInteger(q.correct_index) && q.correct_index>=0 && q.correct_index<=3));
         unseenPool[domain] = shuffle(approvedPool[domain].filter((q: any) => !wasSeen(q)));
       }
@@ -344,6 +340,10 @@ Deno.serve(async (req) => {
       for (const domain of sections) {
         const required = baseCount + (bumped.has(domain) ? 1 : 0);
         if (approvedPool[domain].length < required) {
+          if(payFirst)return reply({error:language==='ar'
+            ? 'الاختبار غير متاح مؤقتًا حتى تكتمل الأسئلة القابلة للعرض. لن يُفتح الدفع لهذه المحاولة.'
+            : 'This exam is temporarily unavailable while its questions are checked. Checkout will not open for this attempt.',
+            code:'PAPER_INCOMPLETE'},503);
           return reply({error: `Insufficient approved ${language} content for domain ${domain}: ${approvedPool[domain].length} available, ${required} required`}, 503);
         }
         // Owner rule 2026-11-26: no repeats at all. If a section holds fewer unseen questions than
@@ -514,8 +514,10 @@ Deno.serve(async (req) => {
             return reply({status:'processing',state:row.lifecycle_state},200);
           questions=await buildQuestionsFor(sb,row,row.language);
           if (!questions || questions.length!==row.item_codes.length ||
-            questions.some(question=>!renderableQuestion(question.prompt,question.options)))
-            return reply({error:'Unable to load questions'},503);
+            questions.some(question=>!renderableQuestion(question.prompt,question.options,question.grid)))
+            return reply({error:row.language==='ar'
+              ? 'تعذّر تحميل كل الأسئلة. لم يبدأ عداد الاختبار.'
+              : 'The full paper could not be loaded. The assessment clock did not start.',code:'PAPER_INCOMPLETE'},503);
         }
         const {data,error}=await sb.rpc('mindproof_official_action',{
           p_id:b.testId,p_candidate:candidateId,p_action:action==='finish'?'submit':action==='checkpoint'?'heartbeat':action,
